@@ -208,16 +208,21 @@ public partial class MainWindow : Window
         if (profileSkinBitmap is null)
             return;
 
+        // Windows screenshot overlays (for example Win+Shift+S) deactivate
+        // the launcher. Keep the current camera zoom so the artwork does not
+        // snap back to its unzoomed size when the preview is reconstructed.
+        var preservedZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
         var replacement = new MinecraftSkinViewer(profileSkinBitmap)
         {
             Height = 560,
             MinHeight = 500
         };
+        replacement.SetZoomFactor(preservedZoomFactor);
 
         // Rebuild both visual layers after activation recovery; replacing the
         // host child with the 3D viewer alone drops the person.webp background.
-        // Restore the complete background image together with the 3D viewer.
-        var artworkScale = new ScaleTransform(1.0, 1.0);
+        // Start the artwork at the exact zoom already restored on the viewer.
+        var artworkScale = new ScaleTransform(preservedZoomFactor, preservedZoomFactor);
         var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
         var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
         replacement.ZoomChanged += zoom =>
