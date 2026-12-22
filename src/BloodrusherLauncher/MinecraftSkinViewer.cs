@@ -556,17 +556,6 @@ public sealed class MinecraftSkinViewer : UserControl
             QuadraticAttenuation = 0.004
         });
 
-        // A restrained red bounce from the illuminated platform below.
-        scene.Children.Add(new PointLight
-        {
-            Color = Color.FromRgb(176,  55,  62),
-            Position = new Point3D(0, -15, 5),
-            Range = 22,
-            ConstantAttenuation = 1.0,
-            LinearAttenuation = 0.045,
-            QuadraticAttenuation = 0.012
-        });
-
         character.Children.Clear();
         var transformGroup = new Transform3DGroup();
         transformGroup.Children.Add(new RotateTransform3D(idleSway));
