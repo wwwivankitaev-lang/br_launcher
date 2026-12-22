@@ -20,15 +20,15 @@ public enum LeafParticleDepth
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
-    // Five compact 8x8 red-leaf sprites. Digits map to transparent + four
-    // crimson shades; every cell is drawn independently for hard pixel edges.
+    // Five distinct compact 8x8 red-leaf sprites. Digits map to transparent
+    // and four crimson shades; each character is one hard-edged pixel.
     private static readonly string[][] LeafShapes =
     {
-        new[] { "00011000", "00122100", "01233210", "12344321", "01233210", "00122100", "00011000", "00001000" },
         new[] { "00001000", "00012100", "00123210", "01234321", "12343210", "01232100", "00121000", "00010000" },
-        new[] { "00000000", "00011000", "00122100", "01233210", "12344321", "01233210", "00122100", "00011000" },
-        new[] { "00000000", "00110000", "01221000", "12332100", "01233210", "00123321", "00012310", "00001000" },
-        new[] { "00010000", "00121000", "01232100", "12343210", "01234321", "00123310", "00012100", "00001000" }
+        new[] { "00000000", "00111000", "01222100", "12333210", "12344321", "01233210", "00122100", "00011000" },
+        new[] { "00000010", "00000121", "00001232", "00012343", "00123432", "01234321", "12343210", "01000000" },
+        new[] { "00001000", "00112100", "01223210", "12334321", "01234321", "00123210", "00012100", "00001000" },
+        new[] { "00000100", "00001210", "00012321", "00123432", "01234321", "12343210", "01232100", "00100000" }
     };
 
     private readonly Particle[] particles;
