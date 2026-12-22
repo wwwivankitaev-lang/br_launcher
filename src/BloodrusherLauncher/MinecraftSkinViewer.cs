@@ -527,9 +527,45 @@ public sealed class MinecraftSkinViewer : UserControl
         // Recreate the scene graph only during an explicit activation recovery.
         // The skin bitmap and pixel buffer remain owned by this viewer.
         scene.Children.Clear();
-        scene.Children.Add(new AmbientLight(Color.FromRgb(155, 155, 155)));
-        scene.Children.Add(new DirectionalLight(Colors.White, new Vector3D(-1, -2, -3)));
-        scene.Children.Add(new DirectionalLight(Color.FromRgb(105, 115, 145), new Vector3D(2, -1, 2)));
+        // Subtle burgundy ambient fill keeps shadowed skin tones connected to the sunset scene.
+        scene.Children.Add(new AmbientLight(Color.FromRgb(92, 72, 78)));
+
+        // The sun is behind and to the character's right. Direction points from
+        // the light into the scene; the light itself stays in world coordinates.
+        scene.Children.Add(new DirectionalLight(
+            Color.FromRgb(224, 132, 92),
+            new Vector3D(-0.58, -0.22, 1.0)));
+
+        // Warm lanterns sit in front of the character, one on each side.
+        scene.Children.Add(new PointLight
+        {
+            Color = Color.FromRgb(255, 174, 105),
+            Position = new Point3D(-13, -1, 11),
+            Range = 30,
+            ConstantAttenuation = 1.0,
+            LinearAttenuation = 0.025,
+            QuadraticAttenuation = 0.004
+        });
+        scene.Children.Add(new PointLight
+        {
+            Color = Color.FromRgb(255, 174, 105),
+            Position = new Point3D(13, -1, 11),
+            Range = 30,
+            ConstantAttenuation = 1.0,
+            LinearAttenuation = 0.025,
+            QuadraticAttenuation = 0.004
+        });
+
+        // A restrained red bounce from the illuminated platform below.
+        scene.Children.Add(new PointLight
+        {
+            Color = Color.FromRgb(176,  55,  62),
+            Position = new Point3D(0, -15, 5),
+            Range = 22,
+            ConstantAttenuation = 1.0,
+            LinearAttenuation = 0.045,
+            QuadraticAttenuation = 0.012
+        });
 
         character.Children.Clear();
         var transformGroup = new Transform3DGroup();
