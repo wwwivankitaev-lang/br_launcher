@@ -128,7 +128,6 @@ public sealed class LeafParticleLayer : FrameworkElement
         for (var i = 0; i < particles.Length; i++)
         {
             var particle = particles[i];
-        {
             particle.Age += elapsed;
             particle.X += (particle.Drift +
                 Math.Sin(particle.Age * particle.WobbleFrequency + particle.Phase)
