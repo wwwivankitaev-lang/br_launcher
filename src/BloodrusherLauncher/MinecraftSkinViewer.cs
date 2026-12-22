@@ -229,7 +229,7 @@ public sealed class MinecraftSkinViewer : UserControl
         catch (Exception ex)
         {
             Debug.WriteLine($"Minecraft skin mesh generation failed: {ex}");
-            App.WriteException("Построение геометрии Minecraft-скина", ex, "profile-preview.log");
+            // Keep the preview failure isolated; the page remains usable.
         }
     }
 
