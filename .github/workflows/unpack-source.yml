@@ -1,0 +1,87 @@
+name: Unpack uploaded source archive
+
+on:
+  push:
+    paths:
+      - 'br_launcher-refactor-source-project.zip'
+      - '.github/workflows/unpack-source.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unpack:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate and unpack source archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, shutil, tempfile, zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("br_launcher-refactor-source-project.zip")
+          if not archive.is_file():
+              raise SystemExit("Source archive not found")
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Corrupt ZIP member: {bad}")
+              members = [i for i in z.infolist() if not i.is_dir()]
+              print(f"Archive contains {len(members)} files")
+              for item in members[:60]:
+                  print(item.filename)
+              with tempfile.TemporaryDirectory() as td:
+                  root = Path(td)
+                  for item in members:
+                      name = PurePosixPath(item.filename)
+                      if name.is_absolute() or ".." in name.parts:
+                          raise SystemExit(f"Unsafe archive path: {item.filename}")
+                      if ".git" in name.parts:
+                          continue
+                      target = root.joinpath(*name.parts)
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(item) as src, target.open("wb") as dst:
+                          shutil.copyfileobj(src, dst)
+
+                  entries = list(root.iterdir())
+                  if len(entries) == 1 and entries[0].is_dir():
+                      source_root = entries[0]
+                  else:
+                      source_root = root
+
+                  for item in source_root.iterdir():
+                      destination = Path(item.name)
+                      if destination.name == archive.name or destination.name == ".git":
+                          continue
+                      if destination.exists():
+                          if destination.is_dir():
+                              shutil.rmtree(destination)
+                          else:
+                              destination.unlink()
+                      if item.is_dir():
+                          shutil.copytree(item, destination)
+                      else:
+                          shutil.copy2(item, destination)
+
+          print("Unpack completed")
+          PY
+
+      - name: Commit unpacked project
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm --ignore-unmatch br_launcher-refactor-source-project.zip
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted changes to commit"
+            exit 0
+          fi
+          git commit -m "Extract launcher source project"
+          git push
