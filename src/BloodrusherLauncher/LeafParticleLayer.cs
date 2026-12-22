@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace BloodrusherLauncher;
 
@@ -14,22 +15,14 @@ public enum LeafParticleDepth
 }
 
 /// <summary>
-/// Pixel-art autumn leaves rendered in a separate compositing plane.
-/// Separate instances are placed behind the foreground artwork, between
-/// that artwork and the player, and in front of the player.
+/// Animated red pixel leaves. The six sprite variants are loaded from the
+/// supplied transparent PNG atlas; the artwork itself is never redrawn.
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
-    // Five distinct compact 8x8 red-leaf sprites. Digits map to transparent
-    // and four crimson shades; each character is one hard-edged pixel.
-    private static readonly string[][] LeafShapes =
-    {
-        new[] { "00001000", "00012100", "00123210", "01234321", "12343210", "01232100", "00121000", "00010000" },
-        new[] { "00000000", "00111000", "01222100", "12333210", "12344321", "01233210", "00122100", "00011000" },
-        new[] { "00000010", "00000121", "00001232", "00012343", "00123432", "01234321", "12343210", "01000000" },
-        new[] { "00001000", "00112100", "01223210", "12334321", "01234321", "00123210", "00012100", "00001000" },
-        new[] { "00000100", "00001210", "00012321", "00123432", "01234321", "12343210", "01232100", "00100000" }
-    };
+    private const int SpriteCellSize = 40;
+    private const double BaseSpriteSize = 20;
+    private static readonly BitmapSource[] Sprites = LoadSprites();
 
     private readonly Particle[] particles;
     private readonly LeafParticleDepth depth;
@@ -38,8 +31,6 @@ public sealed class LeafParticleLayer : FrameworkElement
     private readonly double minimumSpeed;
     private readonly double maximumSpeed;
     private readonly double horizontalDrift;
-    private readonly double cellSize;
-    private readonly Brush[] palette;
     private long previousTimestamp;
     private bool particlesInitialized;
 
@@ -49,13 +40,16 @@ public sealed class LeafParticleLayer : FrameworkElement
         IsHitTestVisible = false;
         Focusable = false;
         ClipToBounds = true;
+        SnapsToDevicePixels = true;
+        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
+        RenderOptions.SetEdgeMode(this, EdgeMode.Aliased);
 
         (int count, double minScale, double maxScale, double minSpeed,
-            double maxSpeed, double drift, double pixelSize, byte alpha) = depth switch
+            double maxSpeed, double drift) = depth switch
         {
-            LeafParticleDepth.Far => (10, 0.34, 0.52, 9, 17, 5, 1.55, (byte)150),
-            LeafParticleDepth.Middle => (3, 0.62, 0.92, 17, 29, 10, 1.65, (byte)205),
-            _ => (3, 1.05, 1.62, 27, 46, 16, 1.8, (byte)235)
+            LeafParticleDepth.Far => (10, 0.34, 0.52, 9, 17, 5),
+            LeafParticleDepth.Middle => (3, 0.62, 0.92, 17, 29, 10),
+            _ => (3, 1.05, 1.62, 27, 46, 16)
         };
 
         minimumScale = minScale;
@@ -63,34 +57,40 @@ public sealed class LeafParticleLayer : FrameworkElement
         minimumSpeed = minSpeed;
         maximumSpeed = maxSpeed;
         horizontalDrift = drift;
-        cellSize = pixelSize;
-        palette = CreatePalette(alpha);
         particles = new Particle[count];
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
-    private static Brush[] CreatePalette(byte alpha)
+    private static BitmapSource[] LoadSprites()
     {
-        var colors = new[]
-        {
-            Color.FromArgb(0, 0, 0, 0),
-            Color.FromArgb(alpha, 74, 18, 29),
-            Color.FromArgb(alpha, 112, 20, 35),
-            Color.FromArgb(alpha, 157, 27, 39),
-            Color.FromArgb(alpha, 190, 38, 43)
-        };
+        var uri = new Uri("pack://application:,,,/Assets/Leaves/leaf-sprites.png", UriKind.Absolute);
+        var resource = Application.GetResourceStream(uri)
+            ?? throw new InvalidOperationException("Не найден спрайт-лист листьев: Assets/Leaves/leaf-sprites.png");
 
-        var brushes = new Brush[colors.Length];
-        for (var i = 0; i < colors.Length; i++)
+        var atlas = new BitmapImage();
+        using (resource.Stream)
         {
-            var brush = new SolidColorBrush(colors[i]);
-            brush.Freeze();
-            brushes[i] = brush;
+            atlas.BeginInit();
+            atlas.CacheOption = BitmapCacheOption.OnLoad;
+            atlas.StreamSource = resource.Stream;
+            atlas.EndInit();
+        }
+        atlas.Freeze();
+
+        if (atlas.PixelWidth != SpriteCellSize * 6 || atlas.PixelHeight != SpriteCellSize)
+            throw new InvalidOperationException("Некорректный размер спрайт-листа листьев.");
+
+        var sprites = new BitmapSource[6];
+        for (var i = 0; i < sprites.Length; i++)
+        {
+            var sprite = new CroppedBitmap(atlas, new Int32Rect(i * SpriteCellSize, 0, SpriteCellSize, SpriteCellSize));
+            sprite.Freeze();
+            sprites[i] = sprite;
         }
 
-        return brushes;
+        return sprites;
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -159,20 +159,20 @@ public sealed class LeafParticleLayer : FrameworkElement
                 continue;
             }
 
-            if (particle.Y > ActualHeight + 36 * particle.Scale)
+            if (particle.Y > ActualHeight + 24 * particle.Scale)
             {
                 var replacement = CreateParticle(randomizeY: false);
                 replacement.Y = -12 * replacement.Scale;
                 replacement.X = Random.Shared.NextDouble() * ActualWidth;
                 particles[i] = replacement;
             }
-            else if (particle.X < -48)
+            else if (particle.X < -32)
             {
-                particle.X = ActualWidth + 24;
+                particle.X = ActualWidth + 20;
             }
-            else if (particle.X > ActualWidth + 48)
+            else if (particle.X > ActualWidth + 32)
             {
-                particle.X = -24;
+                particle.X = -20;
             }
         }
 
@@ -184,8 +184,6 @@ public sealed class LeafParticleLayer : FrameworkElement
         if (particlesInitialized || ActualWidth <= 0 || ActualHeight <= 0)
             return;
 
-        // Stratify particles across a shuffled grid so the first frame is spread
-        // over the full layer instead of clustering near the origin before layout.
         var columns = (int)Math.Ceiling(Math.Sqrt(particles.Length));
         var rows = (int)Math.Ceiling(particles.Length / (double)columns);
         var cells = Enumerable.Range(0, columns * rows).ToArray();
@@ -211,12 +209,12 @@ public sealed class LeafParticleLayer : FrameworkElement
     private Particle CreateParticle(bool randomizeY)
     {
         var scale = minimumScale + Random.Shared.NextDouble() * (maximumScale - minimumScale);
-        var particle = new Particle
+        return new Particle
         {
             X = Random.Shared.NextDouble() * Math.Max(ActualWidth, 1),
             Y = randomizeY ? Random.Shared.NextDouble() * Math.Max(ActualHeight, 1) : -24,
             Scale = scale,
-            ShapeIndex = Random.Shared.Next(LeafShapes.Length),
+            ShapeIndex = Random.Shared.Next(Sprites.Length),
             Speed = minimumSpeed + Random.Shared.NextDouble() * (maximumSpeed - minimumSpeed),
             Drift = (Random.Shared.NextDouble() - 0.5) * horizontalDrift,
             WobbleAmplitude = 5 + Random.Shared.NextDouble() * 11,
@@ -227,15 +225,11 @@ public sealed class LeafParticleLayer : FrameworkElement
             LandingY = ActualHeight * (0.70 + Random.Shared.NextDouble() * 0.20),
             Opacity = 1.0
         };
-        return particle;
     }
 
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);
-
-        // WPF may invoke OnRender during the first layout pass, before the
-        // layer has a usable size and before particle slots are populated.
         if (!particlesInitialized)
             return;
 
@@ -244,32 +238,12 @@ public sealed class LeafParticleLayer : FrameworkElement
             if (particle is null)
                 continue;
 
-            var cell = cellSize * particle.Scale;
-            var leafPixels = LeafShapes[particle.ShapeIndex];
+            var size = BaseSpriteSize * particle.Scale;
             drawingContext.PushOpacity(particle.Opacity);
-            drawingContext.PushTransform(new RotateTransform(
-                particle.Angle, particle.X, particle.Y));
-
-            for (var row = 0; row < leafPixels.Length; row++)
-            {
-                var pixels = leafPixels[row];
-                for (var column = 0; column < pixels.Length; column++)
-                {
-                    var paletteIndex = pixels[column] - '0';
-                    if (paletteIndex == 0)
-                        continue;
-
-                    drawingContext.DrawRectangle(
-                        palette[paletteIndex],
-                        null,
-                        new Rect(
-                            particle.X + (column - 4) * cell,
-                            particle.Y + (row - 4) * cell,
-                            cell + 0.15,
-                            cell + 0.15));
-                }
-            }
-
+            drawingContext.PushTransform(new RotateTransform(particle.Angle, particle.X, particle.Y));
+            drawingContext.DrawImage(
+                Sprites[particle.ShapeIndex],
+                new Rect(particle.X - size / 2, particle.Y - size / 2, size, size));
             drawingContext.Pop();
             drawingContext.Pop();
         }
