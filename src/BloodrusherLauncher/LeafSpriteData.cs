@@ -3,41 +3,63 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 
 namespace BloodrusherLauncher;
 
 /// <summary>
-/// Six 40x40 pixel-art leaf sprites embedded in the assembly.
-/// The launcher does not depend on external image files or pack URIs.
+/// Loads the five original leaf variants from the project's WebP resources.
+/// ImageSharp decodes WebP; WPF receives lossless BGRA pixel buffers.
 /// </summary>
 internal static class LeafSpriteData
 {
-    private const int SpriteSize = 40;
-    private const int SpriteCount = 6;
-    private const string AtlasPngBase64 = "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";
+    private static readonly string[] SpriteFiles =
+    [
+        "Красный пиксельный листок-4-converted.webp",
+        "Пиксельный красный листик-6-converted.webp",
+        "Пиксельный красный листок-2-converted.webp",
+        "Пиксельный красный листок-5-converted.webp",
+        "Пиксельный красный листочек-3-converted.webp"
+    ];
 
     public static BitmapSource[] CreateSprites()
     {
-        var bytes = Convert.FromBase64String(AtlasPngBase64);
-        using var stream = new MemoryStream(bytes);
-        var atlas = new BitmapImage();
-        atlas.BeginInit();
-        atlas.CacheOption = BitmapCacheOption.OnLoad;
-        atlas.StreamSource = stream;
-        atlas.EndInit();
-        atlas.Freeze();
-
-        if (atlas.PixelWidth != SpriteSize * SpriteCount || atlas.PixelHeight != SpriteSize)
-            throw new InvalidOperationException("Некорректный размер встроенного спрайт-листа листьев.");
-
-        var sprites = new BitmapSource[SpriteCount];
-        for (var i = 0; i < SpriteCount; i++)
-        {
-            var sprite = new CroppedBitmap(atlas, new Int32Rect(i * SpriteSize, 0, SpriteSize, SpriteSize));
-            sprite.Freeze();
-            sprites[i] = sprite;
-        }
+        var sprites = new BitmapSource[SpriteFiles.Length];
+        for (var i = 0; i < SpriteFiles.Length; i++)
+            sprites[i] = LoadSprite(SpriteFiles[i]);
 
         return sprites;
+    }
+
+    private static BitmapSource LoadSprite(string fileName)
+    {
+        var uri = new Uri($"pack://application:,,,/Assets/Leaves/{Uri.EscapeDataString(fileName)}");
+        var resource = Application.GetResourceStream(uri)
+            ?? throw new FileNotFoundException($"Не найден ресурс листа: {fileName}");
+
+        using var stream = resource.Stream;
+        using var image = Image.Load<Rgba32>(stream);
+
+        var width = image.Width;
+        var height = image.Height;
+        var stride = checked(width * 4);
+        var rgba = new byte[checked(stride * height)];
+        image.CopyPixelDataTo(rgba);
+
+        // WPF's Bgra32 channel order is blue, green, red, alpha.
+        var bgra = new byte[rgba.Length];
+        for (var offset = 0; offset < rgba.Length; offset += 4)
+        {
+            bgra[offset] = rgba[offset + 2];
+            bgra[offset + 1] = rgba[offset + 1];
+            bgra[offset + 2] = rgba[offset];
+            bgra[offset + 3] = rgba[offset + 3];
+        }
+
+        var bitmap = BitmapSource.Create(
+            width, height, 96, 96, PixelFormats.Bgra32, null, bgra, stride);
+        bitmap.Freeze();
+        return bitmap;
     }
 }
