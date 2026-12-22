@@ -57,6 +57,10 @@ jobs:
                       source_root = root
 
                   for item in source_root.iterdir():
+                      # Preserve the current workflow; the GitHub App token
+                      # cannot push new workflow files without the workflows scope.
+                      if item.name == ".github":
+                          continue
                       destination = Path(item.name)
                       if destination.name == archive.name or destination.name == ".git":
                           continue
