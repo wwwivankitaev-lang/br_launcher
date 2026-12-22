@@ -239,6 +239,13 @@ public sealed class LeafParticleLayer : FrameworkElement
     {
         base.OnRender(drawingContext);
 
+        // WPF can render this element before it has a non-zero layout size.
+        // In that state the particle array has been allocated but its entries
+        // are not populated yet. Wait for InitializeParticlesWhenSized() rather
+        // than dereferencing null entries during the first layout pass.
+        if (!particlesInitialized)
+            return;
+
         foreach (var particle in particles)
         {
             var cell = cellSize * particle.Scale;

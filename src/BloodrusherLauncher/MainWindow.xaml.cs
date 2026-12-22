@@ -770,7 +770,7 @@ private void Navigate(string page)
         // A page owns its 3D preview only while the profile is active.
         // Detach and release it before clearing the page tree, preventing stale
         // viewers from being retained and ensuring the next visit creates one instance.
-        if (activePage == "Профиль" && page != "Профиль")
+        if (activePage == "Профиль")
             ReleaseProfileSkinViewer();
 
         activePage = page;
