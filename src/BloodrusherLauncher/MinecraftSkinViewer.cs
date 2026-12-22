@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -190,69 +191,104 @@ public sealed class MinecraftSkinViewer : UserControl
         RebuildCharacter();
     }
 
-    private void RebuildCharacter()
+    private int characterBuildVersion;
+
+    private async void RebuildCharacter()
     {
         character.Children.Clear();
-        if (currentSkin is null) return;
+        if (currentSkin is null || currentSkinPixels is null)
+            return;
 
         var skin = currentSkin;
+        var pixels = currentSkinPixels;
+        var stride = currentSkinStride;
+        var modelType = ModelType;
+        var version = ++characterBuildVersion;
+
+        try
+        {
+            // Pixel subdivision and UV generation are CPU-heavy. Build frozen
+            // Freezable geometry/materials on a worker; keep animated transforms
+            // and scene attachment on the owning WPF dispatcher.
+            var parts = await Task.Run(() =>
+                BuildCharacterGeometry(skin, pixels, stride, modelType));
+
+            if (version != characterBuildVersion || !ReferenceEquals(currentSkin, skin))
+                return;
+
+            AttachPart(parts[0], new Point3D(0, 8, 0),
+                headIdleRotation, headLookYaw, headLookPitch, randomHeadYaw, randomHeadPitch);
+            AttachPart(parts[1], new Point3D(0, 2, 0));
+            AttachPart(parts[2], new Point3D(-5, 8, 0),
+                rightArmIdleRotation, randomRightArm, randomRightArmSwing);
+            AttachPart(parts[3], new Point3D(5, 8, 0),
+                leftArmIdleRotation, randomLeftArm, randomLeftArmSwing);
+            AttachPart(parts[4], new Point3D(-1.9, -4, -0.1), rightLegIdleRotation);
+            AttachPart(parts[5], new Point3D(1.9, -4, -0.1), leftLegIdleRotation);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Minecraft skin mesh generation failed: {ex}");
+            // Keep the preview failure isolated; the page remains usable.
+        }
+    }
+
+    private static Model3DGroup[] BuildCharacterGeometry(
+        BitmapSource skin, byte[] pixels, int stride, string modelType)
+    {
         var opaqueBase = MakeBaseLayerOpaque(skin);
         var inner = MakeBrush(opaqueBase);
         var outer = MakeBrush(skin);
-
-        // The local origin and pivots match skinview3d PlayerObject/SkinObject.
-        // Head: 8×8×8 at y=12; body: 8×12×4 at y=2.
-        // A tiny overlap (0.05 model units) prevents WPF's depth-buffer
-        // rasterization from leaving hairline cracks where separate cuboids meet.
-        AddPart(0, 11.975, 0, 8, 8.05, 8.05, 0, 0, 8, 8, 8,
-            9, 9, 9, 32, 0, inner, outer,
-            new Point3D(0, 8, 0), headIdleRotation, headLookYaw, headLookPitch, randomHeadYaw, randomHeadPitch);
-        AddPart(0, 2, 0, 8.05, 12.05, 4.05, 16, 16, 8, 12, 4,
-            8.5, 12.5, 4.5, 16, 32, inner, outer,
-            new Point3D(0, 2, 0));
-
-        var armWidth = ModelType == "slim" ? 3 : 4;
+        var armWidth = modelType == "slim" ? 3 : 4;
         var armOuterWidth = armWidth + 0.5;
-        // Match skinview3d's hierarchy exactly:
-        // shoulder groups are at x=±5; the arm mesh pivot is offset inward
-        // by 1 unit (classic) or 0.5 units (slim). Therefore the mesh centers
-        // are at ±6 (classic) or ±5.5 (slim), not ±(5 + width/2).
-        var armCenterOffset = ModelType == "slim" ? 0.475 : 0.975;
-        AddPart(-5 - armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
-            40, 16, armWidth, 12, 4,
-            armOuterWidth, 12.5, 4.5, 40, 32, inner, outer,
-            new Point3D(-5, 8, 0), rightArmIdleRotation, randomRightArm, randomRightArmSwing);
-        AddPart(5 + armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
-            32, 48, armWidth, 12, 4,
-            armOuterWidth, 12.5, 4.5, 48, 48, inner, outer,
-            new Point3D(5, 8, 0), leftArmIdleRotation, randomLeftArm, randomLeftArmSwing);
+        var armCenterOffset = modelType == "slim" ? 0.475 : 0.975;
 
-        // Leg geometry rises 0.05 units into the torso to suppress a visible
-        // raster crack at the waist. Texture coordinates remain 4x12x4 pixels.
-        AddPart(-1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 0, 16, 4, 12, 4,
-            4.5, 12.5, 4.5, 0, 32, inner, outer,
-            new Point3D(-1.9, -4, -0.1), rightLegIdleRotation);
-        AddPart(1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 16, 48, 4, 12, 4,
-            4.5, 12.5, 4.5, 0, 48, inner, outer,
-            new Point3D(1.9, -4, -0.1), leftLegIdleRotation);
+        return new[]
+        {
+            BuildPartGeometry(0, 11.975, 0, 8, 8.05, 8.05, 0, 0, 8, 8, 8,
+                9, 9, 9, 32, 0, inner, outer, pixels, stride),
+            BuildPartGeometry(0, 2, 0, 8.05, 12.05, 4.05, 16, 16, 8, 12, 4,
+                8.5, 12.5, 4.5, 16, 32, inner, outer, pixels, stride),
+            BuildPartGeometry(-5 - armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
+                40, 16, armWidth, 12, 4, armOuterWidth, 12.5, 4.5, 40, 32,
+                inner, outer, pixels, stride),
+            BuildPartGeometry(5 + armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
+                32, 48, armWidth, 12, 4, armOuterWidth, 12.5, 4.5, 48, 48,
+                inner, outer, pixels, stride),
+            BuildPartGeometry(-1.9, -9.975, -0.1, 4.05, 12.05, 4.05,
+                0, 16, 4, 12, 4, 4.5, 12.5, 4.5, 0, 32,
+                inner, outer, pixels, stride),
+            BuildPartGeometry(1.9, -9.975, -0.1, 4.05, 12.05, 4.05,
+                16, 48, 4, 12, 4, 4.5, 12.5, 4.5, 0, 48,
+                inner, outer, pixels, stride)
+        };
     }
 
-    private void AddPart(double x, double y, double z,
+    private void AttachPart(Model3DGroup frozenGeometry, Point3D pivot,
+        params AxisAngleRotation3D[] rotations)
+    {
+        var part = new Model3DGroup();
+        part.Children.Add(frozenGeometry);
+        if (rotations.Length > 0)
+            part.Transform = CreatePivotTransform(pivot, rotations);
+        character.Children.Add(part);
+    }
+
+    private static Model3DGroup BuildPartGeometry(
+        double x, double y, double z,
         double width, double height, double depth,
         int u, int v, int uvWidth, int uvHeight, int uvDepth,
         double outerWidth, double outerHeight, double outerDepth,
         int outerU, int outerV, Brush inner, Brush outer,
-        Point3D pivot, params AxisAngleRotation3D[] rotations)
+        byte[] pixels, int stride)
     {
         var part = new Model3DGroup();
-        AddBox(part, x, y, z, width, height, depth, u, v, uvWidth, uvHeight, uvDepth, inner, false);
+        AddBox(part, x, y, z, width, height, depth,
+            u, v, uvWidth, uvHeight, uvDepth, inner, false, pixels, stride);
         AddBox(part, x, y, z, outerWidth, outerHeight, outerDepth,
-            outerU, outerV, uvWidth, uvHeight, uvDepth, outer, true);
-
-        if (rotations.Length > 0)
-            part.Transform = CreatePivotTransform(pivot, rotations);
-
-        character.Children.Add(part);
+            outerU, outerV, uvWidth, uvHeight, uvDepth, outer, true, pixels, stride);
+        part.Freeze();
+        return part;
     }
 
     private static Transform3D CreatePivotTransform(Point3D pivot, AxisAngleRotation3D[] rotations)
@@ -265,15 +301,15 @@ public sealed class MinecraftSkinViewer : UserControl
         return transform;
     }
 
-    private void AddBox(Model3DGroup target, double cx, double cy, double cz,
+    private static void AddBox(Model3DGroup target, double cx, double cy, double cz,
         double width, double height, double depth,
-        int u, int v, int w, int h, int d, Brush brush, bool overlay)
+        int u, int v, int w, int h, int d, Brush brush, bool overlay,
+        byte[] skinPixels, int skinStride)
     {
         var x0 = cx - width / 2; var x1 = cx + width / 2;
         var y0 = cy - height / 2; var y1 = cy + height / 2;
         var z0 = cz - depth / 2; var z1 = cz + depth / 2;
 
-        // Same box-net rectangles and face order as skinview3d setUVs().
         var top = Rect(u + d, v, u + d + w, v + d);
         var bottom = Rect(u + d + w, v, u + d + w * 2, v + d);
         var left = Rect(u, v + d, u + d, v + d + h);
@@ -281,29 +317,24 @@ public sealed class MinecraftSkinViewer : UserControl
         var right = Rect(u + d + w, v + d, u + d + w + d, v + d + h);
         var back = Rect(u + w + d * 2, v + d, u + w * 2 + d * 2, v + d + h);
 
-        AddFace(target, new Point3D(x1,y1,z1), new Point3D(x1,y1,z0), new Point3D(x1,y0,z1), new Point3D(x1,y0,z0), right, brush, overlay: overlay);
-        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x0,y1,z1), new Point3D(x0,y0,z0), new Point3D(x0,y0,z1), left, brush, overlay: overlay);
-        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x1,y1,z0), new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), top, brush, overlay: overlay);
-        AddFace(target, new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), new Point3D(x0,y0,z0), new Point3D(x1,y0,z0), bottom, brush, flipV: true, overlay: overlay);
-        AddFace(target, new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), front, brush, overlay: overlay);
-        AddFace(target, new Point3D(x1,y1,z0), new Point3D(x0,y1,z0), new Point3D(x1,y0,z0), new Point3D(x0,y0,z0), back, brush, overlay: overlay);
+        AddFace(target, new Point3D(x1,y1,z1), new Point3D(x1,y1,z0), new Point3D(x1,y0,z1), new Point3D(x1,y0,z0), right, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x0,y1,z1), new Point3D(x0,y0,z0), new Point3D(x0,y0,z1), left, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x1,y1,z0), new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), top, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), new Point3D(x0,y0,z0), new Point3D(x1,y0,z0), bottom, brush, skinPixels, skinStride, flipV: true, overlay: overlay);
+        AddFace(target, new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), front, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x1,y1,z0), new Point3D(x0,y1,z0), new Point3D(x1,y0,z0), new Point3D(x0,y0,z0), back, brush, skinPixels, skinStride, overlay: overlay);
     }
 
     private static (int x1, int y1, int x2, int y2) Rect(int x1, int y1, int x2, int y2)
         => (x1, y1, x2, y2);
 
-    private void AddFace(Model3DGroup target, Point3D p00, Point3D p10, Point3D p01, Point3D p11,
-        (int x1, int y1, int x2, int y2) r, Brush brush,
+    private static void AddFace(Model3DGroup target, Point3D p00, Point3D p10, Point3D p01, Point3D p11,
+        (int x1, int y1, int x2, int y2) r, Brush brush, byte[] skinPixels, int skinStride,
         bool flipV = false, bool overlay = false)
     {
         if (r.x1 < 0 || r.y1 < 0 || r.x2 > 64 || r.y2 > 64 || r.x2 <= r.x1 || r.y2 <= r.y1)
             throw new InvalidDataException($"UV face outside 64×64 atlas: {r}");
 
-        // WPF's 3D texture sampler linearly filters a normal face-sized UV quad.
-        // Subdivide the face into the exact pixel grid of its atlas rectangle and
-        // give each tiny quad one constant UV at the source texel center. The
-        // sampler then reads one source pixel for the whole quad: no blur,
-        // interpolation between adjacent skin pixels, or mip-like averaging.
         var rows = r.y2 - r.y1;
         var columns = r.x2 - r.x1;
         var mesh = new MeshGeometry3D();
@@ -319,19 +350,11 @@ public sealed class MinecraftSkinViewer : UserControl
             {
                 var sourceX = r.x1 + column;
                 var u = (sourceX + 0.5) / 64.0;
-
-                // WPF's transparent 3D surfaces can still write depth and hide
-                // geometry behind fully transparent texels. The reference viewer
-                // uses alphaTest on its outer-layer material; reproduce that
-                // cutout behavior here by not creating geometry for alpha=0 pixels.
-                // This is especially important for an empty head-hat layer.
-                if (overlay && currentSkinPixels is not null &&
-                    currentSkinPixels[sourceY * currentSkinStride + sourceX * 4 + 3] == 0)
+                if (overlay && skinPixels[sourceY * skinStride + sourceX * 4 + 3] == 0)
                     continue;
 
                 var left = column / (double)columns;
                 var right = (column + 1) / (double)columns;
-
                 var cellTopLeft = InterpolateFacePoint(p00, p10, p01, p11, left, top);
                 var cellTopRight = InterpolateFacePoint(p00, p10, p01, p11, right, top);
                 var cellBottomLeft = InterpolateFacePoint(p00, p10, p01, p11, left, bottom);
@@ -343,9 +366,6 @@ public sealed class MinecraftSkinViewer : UserControl
                 mesh.Positions.Add(cellBottomLeft);
                 mesh.Positions.Add(cellBottomRight);
 
-                // All four vertices use the same texel-center coordinate.
-                // This deliberately turns the texture into exact pixel-colored
-                // surface cells instead of a continuously interpolated bitmap.
                 var texelCenter = new Point(u, v);
                 mesh.TextureCoordinates.Add(texelCenter);
                 mesh.TextureCoordinates.Add(texelCenter);
@@ -361,14 +381,14 @@ public sealed class MinecraftSkinViewer : UserControl
             }
         }
 
-        // All cube faces are wound outward. Do not assign BackMaterial:
-        // rendering backfaces of cutout overlay quads creates unnecessary
-        // transparent overdraw and can let the outer shell occlude the base skin.
         if (mesh.Positions.Count == 0)
-            return; // A fully transparent overlay face has no geometry to render.
+            return;
 
+        mesh.Freeze();
         var material = new DiffuseMaterial(brush);
+        material.Freeze();
         var model = new GeometryModel3D(mesh, material);
+        model.Freeze();
         target.Children.Add(model);
     }
 
@@ -408,6 +428,7 @@ public sealed class MinecraftSkinViewer : UserControl
             AlignmentX = AlignmentX.Left,
             AlignmentY = AlignmentY.Top
         };
+        brush.Freeze();
         return brush;
     }
 
@@ -572,9 +593,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
         character.Children.Clear();
         var transformGroup = new Transform3DGroup();
-        transformGroup.Children.Add(new RotateTransform3D(idleSway));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyTilt));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyYaw));
         transformGroup.Children.Add(pitchTransform);
         transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
         transformGroup.Children.Add(yawTransform);
@@ -643,12 +661,12 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void StartIdleAnimation()
     {
-        Animate(idleSway, AxisAngleRotation3D.AngleProperty, -0.45, 0.45, 3.8);
-        Animate(headIdleRotation, AxisAngleRotation3D.AngleProperty, -0.75, 0.75, 4.6);
-        Animate(rightArmIdleRotation, AxisAngleRotation3D.AngleProperty, -1.35, 1.35, 3.1);
-        Animate(leftArmIdleRotation, AxisAngleRotation3D.AngleProperty, 1.35, -1.35, 3.1);
-        Animate(rightLegIdleRotation, AxisAngleRotation3D.AngleProperty, -0.35, 0.35, 4.2);
-        Animate(leftLegIdleRotation, AxisAngleRotation3D.AngleProperty, 0.35, -0.35, 4.2);
+        // The authored base pose is completely still: no body, arm or leg loops.
+        idleSway.Angle = 0;
+        rightArmIdleRotation.Angle = 0;
+        leftArmIdleRotation.Angle = 0;
+        rightLegIdleRotation.Angle = 0;
+        leftLegIdleRotation.Angle = 0;
     }
 
     private void StartRandomIdleAnimations()
@@ -661,9 +679,8 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void ScheduleNextRandomIdleAnimation()
     {
-        // Leave a natural quiet interval between gestures. Each scene lasts
-        // about four to six seconds, so the character never feels busy.
-        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(14, 25));
+        // Long quiet periods keep the character calm between deliberate gestures.
+        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(16, 29));
     }
 
     private void OnRandomIdleTimerTick(object? sender, EventArgs e)
@@ -676,69 +693,46 @@ public sealed class MinecraftSkinViewer : UserControl
             return;
         }
 
-        PlayRandomIdleAnimation(Random.Shared.Next(5));
+        PlayRandomIdleAnimation(Random.Shared.Next(4));
         ScheduleNextRandomIdleAnimation();
         randomIdleTimer.Start();
     }
 
     private void PlayRandomIdleAnimation(int gesture)
     {
-        // All gestures use staged keyframes: anticipation, a slow expressive
-        // movement, a short natural hold, and a longer settle. Angles stay
-        // deliberately small so the model never snaps between poses.
+        // Four authored scenes. Only shoulder pivots and the head pivot animate.
+        // The torso and legs are deliberately excluded from every timeline.
         switch (gesture)
         {
-            case 0: // Curious glance: notice something, inspect it, then look ahead.
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.05, -12), (1.85, -12), (3.05, 6), (4.4, 0));
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.1, -4), (2.0, -2), (3.1, 1), (4.4, 0));
-                AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.35, -2.5), (2.1, -2.5), (4.4, 0));
-                break;
-
-            case 1: // Inspect hands: lower the gaze and subtly bring the hands forward.
+            case 0: // Gentle stretch: arms open while the head lifts, then settle together.
+                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.25, -7), (2.0, -7), (3.8, -2), (5.0, 0));
+                AnimateGesture(randomLeftArm, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.25, 7), (2.0, 7), (3.8, 2), (5.0, 0));
                 AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.25, -9), (2.55, -9), (3.65, -3), (5.0, 0));
+                    (0, 0), (1.2, -6), (2.0, -6), (3.9, -1), (5.0, 0));
+                break;
+
+            case 1: // Extended screen glance: center, left, scan vertically, center, return.
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 9.0,
+                    (0, 0), (1.6, 0), (2.7, 0), (4.5, -15),
+                    (5.3, -15), (6.0, -15), (6.7, -4), (7.4, 0), (9.0, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 9.0,
+                    (0, 0), (4.5, 0), (5.2, -7), (5.8, 8),
+                    (6.5, 0), (7.4, 0), (9.0, 0));
+                break;
+
+            case 2: // Looks down, glances slightly right, then raises the gaze.
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.35, 12), (2.2, 12), (3.15, 7), (4.1, 2), (5.0, 0));
                 AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.35, 2), (2.4, 2), (5.0, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.45, -7), (2.55, -7), (3.8, -2), (5.0, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.65, -5), (2.6, -5), (3.9, -1), (5.0, 0));
+                    (0, 0), (1.8, 0), (2.7, 6), (3.6, 6), (4.5, 2), (5.0, 0));
                 break;
 
-            case 2: // Easy stretch: shoulders open gradually, pause, then relax.
-                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.55, -8), (2.65, -8), (4.0, -3), (5.4, 0));
-                AnimateGesture(randomLeftArm, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, 8), (2.7, 8), (4.1, 3), (5.4, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, 2), (2.8, 2), (5.4, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.85, 2), (2.9, 2), (5.4, 0));
-                AnimateGesture(randomBodyTilt, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, -1.8), (2.7, -1.8), (4.0, 0.8), (5.4, 0));
-                break;
-
-            case 3: // Shift weight: a relaxed change of stance, not a sudden twitch.
-                AnimateGesture(randomBodyTilt, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.45, -2.2), (2.2, -2.2), (3.65, 2.0), (4.25, 1.2), (5.2, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.65, 3), (2.3, 3), (3.7, -2), (5.2, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.75, -2), (2.4, -2), (3.75, 3), (5.2, 0));
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.7, 2), (2.5, 2), (3.9, -2), (5.2, 0));
-                break;
-
-            default: // Look over the shoulder: head leads, torso follows, then unwinds.
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.1,
-                    (0, 0), (0.95, 15), (1.95, 15), (3.0, 7), (4.0, 0), (5.1, 0));
-                AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 5.1,
-                    (0, 0), (1.55, 3.5), (2.15, 3.5), (3.45, 1.5), (5.1, 0));
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.1,
-                    (0, 0), (1.2, 2), (2.2, 2), (3.5, 0), (5.1, 0));
+            default: // Small left-right-left head check, with a calm return to center.
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.0, -7), (1.8, -7), (2.8, 7),
+                    (3.5, 7), (4.25, -4), (5.0, 0));
                 break;
         }
     }
