@@ -626,7 +626,7 @@ public sealed class MinecraftSkinViewer : UserControl
     private void OnRandomIdleTimerTick(object? sender, EventArgs e)
     {
         randomIdleTimer.Stop();
-        if (!IsLoaded || dragging || pointerInside)
+        if (!IsLoaded || dragging)
         {
             ScheduleNextRandomIdleAnimation();
             randomIdleTimer.Start();
