@@ -43,6 +43,48 @@ private void ScheduleResponsiveRefresh()
         }), DispatcherPriority.Render);
     }
 
+
+private void RefreshArtworkScaling()
+    {
+        if (Root == null || !IsLoaded || isClosing)
+            return;
+
+        foreach (var image in FindVisualChildren<System.Windows.Controls.Image>(Root)
+                     .Where(image => image.Tag as string == "ResponsiveArtwork"))
+        {
+            var width = image.ActualWidth;
+            var height = image.ActualHeight;
+            if (width <= 0 || height <= 0 || image.Source == null)
+                continue;
+
+            var sourceWidth = image.Source.Width;
+            var sourceHeight = image.Source.Height;
+            if (sourceWidth <= 0 || sourceHeight <= 0)
+                continue;
+
+            var viewportAspect = width / height;
+            var sourceAspect = sourceWidth / sourceHeight;
+            if (viewportAspect <= 0 || sourceAspect <= 0 ||
+                double.IsNaN(viewportAspect) || double.IsNaN(sourceAspect))
+                continue;
+
+            // Similar aspect ratios need only a subtle 6% zoom. More aggressive
+            // crops receive up to 10% so the artwork still fills the viewport edges.
+            var aspectDifference = Math.Abs(Math.Log(viewportAspect / sourceAspect));
+            var scale = 1.06 + Math.Clamp(aspectDifference * 0.025, 0, 0.04);
+            if (image.RenderTransform is not ScaleTransform transform)
+            {
+                transform = new ScaleTransform(scale, scale);
+                image.RenderTransform = transform;
+            }
+            else
+            {
+                transform.ScaleX = scale;
+                transform.ScaleY = scale;
+            }
+        }
+    }
+
 private void UpdateResponsiveLayout()
     {
         if (isUpdatingResponsiveLayout) return;
@@ -53,6 +95,10 @@ private void UpdateResponsiveLayout()
             if (availableHeight <= 0 || double.IsInfinity(availableHeight))
                 availableHeight = MainScrollViewer.ActualHeight;
             if (availableHeight <= 0 || double.IsInfinity(availableHeight)) return;
+
+            // Re-evaluate image zoom whenever the reference canvas is resized or restored.
+            // Image controls keep UniformToFill; this adds only a small, aspect-aware overscan.
+            RefreshArtworkScaling();
 
             // Every page is laid out once on the reference canvas. Only explicitly
             // tagged top-level sections may share the remaining design-canvas height.
