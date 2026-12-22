@@ -79,6 +79,18 @@ public sealed class MinecraftSkinViewer : UserControl
     public double ZoomFactor => DefaultCameraDistance / cameraDistance;
     public event Action<double>? ZoomChanged;
 
+    /// <summary>
+    /// Restores the preview zoom when the WPF 3D surface is recreated after
+    /// window deactivation (for example, while taking a desktop screenshot).
+    /// </summary>
+    public void SetZoomFactor(double zoomFactor)
+    {
+        var safeZoom = Math.Clamp(zoomFactor, 1.0, DefaultCameraDistance / MinCameraDistance);
+        cameraDistance = DefaultCameraDistance / safeZoom;
+        camera.Position = new Point3D(0, 0, cameraDistance);
+        camera.LookDirection = new Vector3D(0, 0, -cameraDistance);
+    }
+
     public MinecraftSkinViewer(BitmapSource initialSkin)
     {
         ClipToBounds = true;
