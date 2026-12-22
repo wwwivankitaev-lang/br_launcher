@@ -530,6 +530,9 @@ public sealed class MinecraftSkinViewer : UserControl
         transformGroup.Children.Add(pitchTransform);
         transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
         transformGroup.Children.Add(yawTransform);
+        // Keep the player visually farther away without changing camera zoom
+        // limits or wheel sensitivity. Scale the complete model around its center.
+        transformGroup.Children.Add(new ScaleTransform3D(0.84, 0.84, 0.84));
         character.Transform = transformGroup;
         scene.Children.Add(character);
         RebuildCharacter();
