@@ -80,10 +80,10 @@ public sealed class LeafParticleLayer : FrameworkElement
         var colors = new[]
         {
             Color.FromArgb(0, 0, 0, 0),
-            Color.FromArgb(alpha, 151, 53, 25),
-            Color.FromArgb(alpha, 205, 83, 27),
-            Color.FromArgb(alpha, 235, 119, 35),
-            Color.FromArgb(alpha, 255, 166, 65)
+            Color.FromArgb(alpha, 166, 60, 20),
+            Color.FromArgb(alpha, 214, 80, 24),
+            Color.FromArgb(alpha, 244, 127, 32),
+            Color.FromArgb(alpha, 255, 179, 71)
         };
 
         var brushes = new Brush[colors.Length];
