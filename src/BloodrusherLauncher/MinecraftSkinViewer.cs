@@ -70,6 +70,8 @@ public sealed class MinecraftSkinViewer : UserControl
 
     public string ModelType { get; private set; } = "classic";
     public BitmapSource? SkinSource => currentSkin;
+    public double ZoomFactor => DefaultCameraDistance / cameraDistance;
+    public event Action<double>? ZoomChanged;
 
     public MinecraftSkinViewer(BitmapSource initialSkin)
     {
@@ -799,6 +801,7 @@ public sealed class MinecraftSkinViewer : UserControl
         cameraDistance = Math.Clamp(cameraDistance - e.Delta / 120.0 * 3.5, MinCameraDistance, MaxCameraDistance);
         camera.Position = new Point3D(0, 0, cameraDistance);
         camera.LookDirection = new Vector3D(0, 0, -cameraDistance);
+        ZoomChanged?.Invoke(ZoomFactor);
         e.Handled = true;
     }
 }
