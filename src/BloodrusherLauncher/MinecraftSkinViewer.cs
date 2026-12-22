@@ -58,7 +58,10 @@ public sealed class MinecraftSkinViewer : UserControl
     private readonly AxisAngleRotation3D leftLegIdleRotation = new(new Vector3D(1, 0, 0), 0);
     private Point dragStart;
     private bool dragging;
-    private double cameraDistance = 58;
+    private const double DefaultCameraDistance = 71;
+    private const double MinCameraDistance = 28;
+    private const double MaxCameraDistance = 85;
+    private double cameraDistance = DefaultCameraDistance;
     private BitmapSource? currentSkin;
     private byte[]? currentSkinPixels;
     private int currentSkinStride;
@@ -791,7 +794,7 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void OnMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        cameraDistance = Math.Clamp(cameraDistance - e.Delta / 120.0 * 3.5, 28, 100);
+        cameraDistance = Math.Clamp(cameraDistance - e.Delta / 120.0 * 3.5, MinCameraDistance, MaxCameraDistance);
         camera.Position = new Point3D(0, 0, cameraDistance);
         camera.LookDirection = new Vector3D(0, 0, -cameraDistance);
         e.Handled = true;
