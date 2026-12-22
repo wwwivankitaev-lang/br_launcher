@@ -738,13 +738,9 @@ public sealed class MinecraftSkinViewer : UserControl
                     (0, 0), (1.7, 2), (2.8, 2), (5.4, 0));
                 AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
                     (0, 0), (1.85, 2), (2.9, 2), (5.4, 0));
-                AnimateGesture(randomBodyTilt, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, -1.8), (2.7, -1.8), (4.0, 0.8), (5.4, 0));
                 break;
 
             case 3: // Shift weight: a relaxed change of stance, not a sudden twitch.
-                AnimateGesture(randomBodyTilt, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.45, -2.2), (2.2, -2.2), (3.65, 2.0), (4.25, 1.2), (5.2, 0));
                 AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
                     (0, 0), (1.65, 3), (2.3, 3), (3.7, -2), (5.2, 0));
                 AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
