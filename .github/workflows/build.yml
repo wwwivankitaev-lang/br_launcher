@@ -1,0 +1,28 @@
+name: Build launcher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore
+        run: dotnet restore .\src\BloodrusherLauncher\BloodrusherLauncher.csproj
+      - name: Build WPF launcher
+        run: dotnet build .\src\BloodrusherLauncher\BloodrusherLauncher.csproj -c Release --no-restore
+      - name: Run core checks
+        run: dotnet run --project .\tests\BloodrusherLauncher.Core.Tests\BloodrusherLauncher.Core.Tests.csproj -c Release
