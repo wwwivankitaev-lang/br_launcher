@@ -53,6 +53,7 @@ public sealed class MinecraftSkinViewer : UserControl
     private const double TrackingZoneWidth = 1.0;
     private const double TrackingZoneHeight = 1.0;
     private bool pointerInside;
+    private bool runtimeAnimationDisabled;
     private double targetHeadYaw;
     private double targetHeadPitch;
     private double desiredLookYaw;
@@ -451,12 +452,19 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void OnViewerLoaded(object sender, RoutedEventArgs e)
     {
-        StartIdleAnimation();
-        StartRandomIdleAnimations();
-        lastHeadFrameTimestamp = Stopwatch.GetTimestamp();
-        CompositionTarget.Rendering -= OnCompositionTargetRendering;
-        CompositionTarget.Rendering += OnCompositionTargetRendering;
-
+        try
+        {
+            runtimeAnimationDisabled = false;
+            StartIdleAnimation();
+            StartRandomIdleAnimations();
+            lastHeadFrameTimestamp = Stopwatch.GetTimestamp();
+            CompositionTarget.Rendering -= OnCompositionTargetRendering;
+            CompositionTarget.Rendering += OnCompositionTargetRendering;
+        }
+        catch (Exception ex)
+        {
+            DisableRuntimeAnimationAfterFailure("Инициализация анимации 3D-просмотрщика", ex);
+        }
     }
 
     private void OnViewerUnloaded(object sender, RoutedEventArgs e)
@@ -597,6 +605,11 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void OnCompositionTargetRendering(object? sender, EventArgs e)
     {
+        if (runtimeAnimationDisabled)
+            return;
+
+        try
+        {
         var now = Stopwatch.GetTimestamp();
         var elapsed = (now - lastHeadFrameTimestamp) / (double)Stopwatch.Frequency;
         lastHeadFrameTimestamp = now;
@@ -635,6 +648,35 @@ public sealed class MinecraftSkinViewer : UserControl
         var headBlend = 1.0 - Math.Exp(-elapsed / 0.105);
         headLookYaw.Angle += (targetHeadYaw - headLookYaw.Angle) * headBlend;
         headLookPitch.Angle += (targetHeadPitch - headLookPitch.Angle) * headBlend;
+        }
+        catch (Exception ex)
+        {
+            DisableRuntimeAnimationAfterFailure("Кадровое обновление 3D-просмотрщика", ex);
+        }
+    }
+
+    private void DisableRuntimeAnimationAfterFailure(string source, Exception exception)
+    {
+        runtimeAnimationDisabled = true;
+        CompositionTarget.Rendering -= OnCompositionTargetRendering;
+        randomIdleTimer.Stop();
+        StopIdleAnimation();
+        StopRandomIdleAnimations();
+
+        try
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "BloodrusherLauncher", "Logs");
+            Directory.CreateDirectory(directory);
+            File.AppendAllText(Path.Combine(directory, "profile-preview.log"),
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {source}{Environment.NewLine}" +
+                exception + Environment.NewLine + new string('-', 72) + Environment.NewLine);
+        }
+        catch
+        {
+            // Diagnostics must not create a second failure.
+        }
     }
 
     private void StartIdleAnimation()
@@ -663,16 +705,26 @@ public sealed class MinecraftSkinViewer : UserControl
     private void OnRandomIdleTimerTick(object? sender, EventArgs e)
     {
         randomIdleTimer.Stop();
-        if (!IsLoaded || dragging)
+        if (runtimeAnimationDisabled)
+            return;
+
+        try
         {
+            if (!IsLoaded || dragging)
+            {
+                ScheduleNextRandomIdleAnimation();
+                randomIdleTimer.Start();
+                return;
+            }
+
+            PlayRandomIdleAnimation(Random.Shared.Next(10));
             ScheduleNextRandomIdleAnimation();
             randomIdleTimer.Start();
-            return;
         }
-
-        PlayRandomIdleAnimation(Random.Shared.Next(10));
-        ScheduleNextRandomIdleAnimation();
-        randomIdleTimer.Start();
+        catch (Exception ex)
+        {
+            DisableRuntimeAnimationAfterFailure("Фоновая idle-анимация 3D-просмотрщика", ex);
+        }
     }
 
     private void PlayRandomIdleAnimation(int gesture)
