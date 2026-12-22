@@ -98,6 +98,53 @@ public partial class MainWindow : Window
 
         profileSkinViewer.Height = 560;
         profileSkinViewer.MinHeight = 500;
+
+        // Use the exact photo-card image pipeline: cached WebP resource,
+        // centered UniformToFill crop, and the same 1.10 base artwork scale.
+        var artworkScale = new ScaleTransform(1.10, 1.10);
+        var personArtwork = new Image
+        {
+            Source = (PhotoBrush("person.webp") as ImageBrush)?.ImageSource
+                ?? throw new InvalidOperationException("Не удалось загрузить Assets/Photos/person.webp."),
+            Stretch = Stretch.UniformToFill,
+            StretchDirection = StretchDirection.Both,
+            SnapsToDevicePixels = true,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = artworkScale
+        };
+
+        // The photo follows the same camera zoom ratio as the 3D player.
+        // Both remain centered, so neither layer drifts relative to the other.
+        profileSkinViewer.ZoomChanged += zoom =>
+        {
+            artworkScale.ScaleX = 1.10 * zoom;
+            artworkScale.ScaleY = 1.10 * zoom;
+        };
+        artworkScale.ScaleX = 1.10 * profileSkinViewer.ZoomFactor;
+        artworkScale.ScaleY = 1.10 * profileSkinViewer.ZoomFactor;
+
+        var previewSurface = new Grid
+        {
+            ClipToBounds = true,
+            Background = new SolidColorBrush(Color.FromRgb(20, 15, 21))
+        };
+        previewSurface.Children.Add(personArtwork);
+        previewSurface.Children.Add(profileSkinViewer);
+
+        // Match the rounded clipping used by CreateArtworkViewport on cards.
+        var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
+        void UpdatePreviewClip()
+        {
+            if (previewSurface.ActualWidth > 0 && previewSurface.ActualHeight > 0)
+                roundedClip.Rect = new Rect(0, 0, previewSurface.ActualWidth, previewSurface.ActualHeight);
+        }
+        previewSurface.Clip = roundedClip;
+        previewSurface.SizeChanged += (_, _) => UpdatePreviewClip();
+        previewSurface.Loaded += (_, _) => UpdatePreviewClip();
+
         profileSkinPreviewHost = new Border
         {
             Height = 560,
@@ -108,7 +155,7 @@ public partial class MainWindow : Window
             BorderBrush = new SolidColorBrush(Color.FromRgb(68, 43, 53)),
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21)),
             ClipToBounds = true,
-            Child = profileSkinViewer
+            Child = previewSurface
         };
         return profileSkinPreviewHost;
     }
