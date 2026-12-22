@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
+
+namespace BloodrusherLauncher;
+
+internal static class InteractionEffects
+{
+    private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(180);
+    private static readonly TimeSpan LeaveDuration = TimeSpan.FromMilliseconds(160);
+
+    internal static void AttachCardHover(Border border, Brush idleBorder, Brush hoverBorder, bool enabled,
+        IReadOnlyList<FrameworkElement> parallaxTargets, bool scaleOnHover = true, Color? glowColor = null)
+    {
+        if (!enabled) return;
+
+        ScaleTransform? scale = null;
+        if (scaleOnHover)
+        {
+            if (border.RenderTransform is not ScaleTransform existingScale)
+            {
+                existingScale = new ScaleTransform(ResponsiveMetrics.CardRestScale, ResponsiveMetrics.CardRestScale);
+                border.RenderTransform = existingScale;
+            }
+            scale = existingScale;
+        }
+
+        DropShadowEffect? glow = null;
+
+        void ShowGlow()
+        {
+            if (glow == null)
+            {
+                glow = new DropShadowEffect
+                {
+                    Color = glowColor ?? Color.FromRgb(255, 53, 69),
+                    BlurRadius = 0,
+                    ShadowDepth = 0,
+                    Opacity = 0
+                };
+                border.Effect = glow;
+            }
+
+            glow.BeginAnimation(DropShadowEffect.BlurRadiusProperty,
+                new DoubleAnimation(14, EnterDuration));
+            glow.BeginAnimation(DropShadowEffect.OpacityProperty,
+                new DoubleAnimation(.38, EnterDuration));
+        }
+
+        void HideGlow()
+        {
+            var activeGlow = glow;
+            if (activeGlow == null) return;
+
+            var fade = new DoubleAnimation(0, LeaveDuration);
+            fade.Completed += (_, _) =>
+            {
+                if (!border.IsMouseOver && ReferenceEquals(border.Effect, activeGlow))
+                {
+                    border.Effect = null;
+                    glow = null;
+                }
+            };
+            activeGlow.BeginAnimation(DropShadowEffect.OpacityProperty, fade);
+            activeGlow.BeginAnimation(DropShadowEffect.BlurRadiusProperty,
+                new DoubleAnimation(0, LeaveDuration));
+        }
+
+        // One controller owns one continuous motion loop for this card.
+        // MouseMove only changes its target; it never creates/restarts an animation.
+        var parallax = parallaxTargets.Count == 0
+            ? null
+            : new ParallaxController(parallaxTargets);
+
+        border.MouseEnter += (_, _) =>
+        {
+            border.BorderBrush = hoverBorder;
+            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+            ShowGlow();
+        };
+
+        border.MouseLeave += (_, _) =>
+        {
+            border.BorderBrush = idleBorder;
+            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+            HideGlow();
+            parallax?.ReturnToRest();
+        };
+
+        if (parallax == null) return;
+        border.MouseMove += (_, e) =>
+        {
+            var width = border.ActualWidth;
+            var height = border.ActualHeight;
+            if (width <= 0 || height <= 0) return;
+
+            var point = e.GetPosition(border);
+            // Keep the existing 110% image overscan: maximum travel is 5% per edge.
+            var normalizedX = Math.Clamp(point.X / width, 0.0, 1.0);
+            var normalizedY = Math.Clamp(point.Y / height, 0.0, 1.0);
+            var targetX = (.5 - normalizedX) * width * .10;
+            var targetY = (.5 - normalizedY) * height * .10;
+            parallax.SetTarget(targetX, targetY);
+        };
+    }
+
+    internal static void AttachScaleHover(FrameworkElement element)
+    {
+        // Match the card interaction envelope: buttons rest at 98% and grow
+        // only to their allocated 100% layout size on hover. The layout margin
+        // remains the inter-button gutter, so adjacent controls never collide.
+        var scale = new ScaleTransform(ResponsiveMetrics.CardRestScale, ResponsiveMetrics.CardRestScale);
+        element.RenderTransformOrigin = new Point(.5, .5);
+        element.RenderTransform = scale;
+        element.MouseEnter += (_, _) => AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+        element.MouseLeave += (_, _) => AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+    }
+
+    private static void AnimateScale(ScaleTransform transform, double target, TimeSpan duration)
+    {
+        transform.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(target, duration));
+        transform.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(target, duration));
+    }
+
+    /// <summary>
+    /// A critically damped spring updated once per rendered frame. Pointer events
+    /// only update the destination, so rapid MouseMove events cannot restart animations.
+    /// </summary>
+    private sealed class ParallaxController
+    {
+        private const double SpringStrength = 140.0;
+        private const double Damping = 24.0;
+        private const double PositionEpsilon = 0.025;
+        private const double VelocityEpsilon = 0.05;
+        private const double MaximumFrameDelta = 0.05;
+        private const double MaximumSubstep = 1.0 / 120.0;
+
+        private readonly TranslateTransform[] transforms;
+        private double x;
+        private double y;
+        private double targetX;
+        private double targetY;
+        private double velocityX;
+        private double velocityY;
+        private long previousTimestamp;
+        private bool isRendering;
+
+        internal ParallaxController(IReadOnlyList<FrameworkElement> targets)
+        {
+            transforms = targets
+                .Select(target => target.RenderTransform as TranslateTransform)
+                .Where(transform => transform != null)
+                .Cast<TranslateTransform>()
+                .ToArray();
+
+            if (transforms.Length > 0)
+            {
+                x = transforms[0].X;
+                y = transforms[0].Y;
+            }
+        }
+
+        internal void SetTarget(double newX, double newY)
+        {
+            targetX = newX;
+            targetY = newY;
+            StartRendering();
+        }
+
+        internal void ReturnToRest()
+        {
+            targetX = 0;
+            targetY = 0;
+            StartRendering();
+        }
+
+        private void StartRendering()
+        {
+            if (isRendering || transforms.Length == 0)
+                return;
+
+            previousTimestamp = Stopwatch.GetTimestamp();
+            CompositionTarget.Rendering += OnRendering;
+            isRendering = true;
+        }
+
+        private void OnRendering(object? sender, EventArgs e)
+        {
+            var now = Stopwatch.GetTimestamp();
+            var delta = (now - previousTimestamp) / (double)Stopwatch.Frequency;
+            previousTimestamp = now;
+
+            if (!double.IsFinite(delta) || delta <= 0)
+                return;
+
+            // Substep the spring after a delayed frame so it remains stable.
+            delta = Math.Min(delta, MaximumFrameDelta);
+            var steps = Math.Max(1, (int)Math.Ceiling(delta / MaximumSubstep));
+            var step = delta / steps;
+
+            for (var i = 0; i < steps; i++)
+            {
+                velocityX += (targetX - x) * SpringStrength * step;
+                velocityY += (targetY - y) * SpringStrength * step;
+
+                var dampingFactor = Math.Exp(-Damping * step);
+                velocityX *= dampingFactor;
+                velocityY *= dampingFactor;
+
+                x += velocityX * step;
+                y += velocityY * step;
+            }
+
+            foreach (var transform in transforms)
+            {
+                transform.X = x;
+                transform.Y = y;
+            }
+
+            if (Math.Abs(targetX - x) <= PositionEpsilon &&
+                Math.Abs(targetY - y) <= PositionEpsilon &&
+                Math.Abs(velocityX) <= VelocityEpsilon &&
+                Math.Abs(velocityY) <= VelocityEpsilon)
+            {
+                x = targetX;
+                y = targetY;
+                velocityX = 0;
+                velocityY = 0;
+
+                foreach (var transform in transforms)
+                {
+                    transform.X = x;
+                    transform.Y = y;
+                }
+
+                StopRendering();
+            }
+        }
+
+        private void StopRendering()
+        {
+            if (!isRendering)
+                return;
+
+            CompositionTarget.Rendering -= OnRendering;
+            isRendering = false;
+        }
+    }
+}

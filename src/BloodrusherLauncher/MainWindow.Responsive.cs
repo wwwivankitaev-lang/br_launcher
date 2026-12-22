@@ -1,0 +1,110 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace BloodrusherLauncher;
+
+public partial class MainWindow : Window
+{
+private Grid TwoColumns(double left = 1, double right = 1)
+    {
+        // The Viewbox scales the complete fixed-design canvas. Column structure never reflows.
+        var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(left, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(right, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        return grid;
+    }
+
+private UniformGrid ResponsiveGrid(int wideColumns, int compactColumns = 2, int narrowColumns = 1)
+    {
+        // Keep the approved full-screen composition; Viewbox scales it as one unit.
+        return new UniformGrid { Columns = wideColumns, Rows = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
+    }
+
+private void MainScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleResponsiveRefresh();
+
+private void ScheduleResponsiveRefresh()
+    {
+        if (!IsLoaded || isClosing || responsiveRefreshOperation?.Status == DispatcherOperationStatus.Pending)
+            return;
+
+        responsiveRefreshOperation = Dispatcher.BeginInvoke(new Action(() =>
+        {
+            responsiveRefreshOperation = null;
+            if (!IsLoaded || isClosing) return;
+            UpdateResponsiveLayout();
+        }), DispatcherPriority.Render);
+    }
+
+private void UpdateResponsiveLayout()
+    {
+        if (isUpdatingResponsiveLayout) return;
+        isUpdatingResponsiveLayout = true;
+        try
+        {
+            var availableHeight = MainScrollViewer.ViewportHeight;
+            if (availableHeight <= 0 || double.IsInfinity(availableHeight))
+                availableHeight = MainScrollViewer.ActualHeight;
+            if (availableHeight <= 0 || double.IsInfinity(availableHeight)) return;
+
+            // Every page is laid out once on the reference canvas. Only explicitly
+            // tagged top-level sections may share the remaining design-canvas height.
+            PageContent.MinHeight = Math.Max(0, availableHeight - 8);
+
+            // The shop is a fixed top section plus a catalogue that fills every
+            // remaining viewport pixel. Keep only the inner product list scrollable.
+            if (activePage == "Магазин" && shopLayoutGrid != null)
+            {
+                if (double.IsNaN(shopLayoutGrid.Height) ||
+                    double.IsInfinity(shopLayoutGrid.Height) ||
+                    Math.Abs(shopLayoutGrid.Height - availableHeight) > 1)
+                    shopLayoutGrid.Height = availableHeight;
+                return;
+            }
+
+            if (activePage != "Главная" || homeDashboard == null) return;
+
+            // Leave the dashboard four pixels below the viewport while reserving enough height
+            // for the carousel, news cards and mode cards. Artwork fills the allocated cells.
+            var targetHeight = Math.Max(590, availableHeight - 4);
+            if (double.IsNaN(homeDashboard.Height) || Math.Abs(homeDashboard.Height - targetHeight) > 1)
+                homeDashboard.Height = targetHeight;
+
+            // Scale visual media and card minimums, never the text or controls.
+            var previewHeight = Math.Clamp(availableHeight * .105, 68, 142);
+            foreach (var border in homeNewsGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
+            {
+                border.MinHeight = Math.Clamp(availableHeight * .17, 132, 190);
+                if (border.Child is StackPanel stack &&
+                    stack.Children.OfType<Border>().FirstOrDefault() is Border preview)
+                    preview.Height = previewHeight;
+            }
+
+            if (carouselPanel != null)
+                carouselPanel.Height = Math.Clamp(availableHeight * .28, 205, 310);
+
+            if (homeStatusGrid != null)
+            {
+                foreach (var child in homeStatusGrid.Children.OfType<FrameworkElement>())
+                    child.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
+                if (homeStatusGrid.Children.Count > 1 && homeStatusGrid.Children[1] is UniformGrid stats)
+                    foreach (var stat in stats.Children.OfType<FrameworkElement>())
+                        stat.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
+            }
+
+            foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
+                card.MinHeight = Math.Clamp(availableHeight * .12, 88, 146);
+        }
+        finally
+        {
+            isUpdatingResponsiveLayout = false;
+        }
+    }
+}
