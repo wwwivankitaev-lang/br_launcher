@@ -35,6 +35,13 @@ public sealed class MinecraftSkinViewer : UserControl
     private readonly AxisAngleRotation3D headIdleRotation = new(new Vector3D(1, 0, 0), 0);
     private readonly AxisAngleRotation3D headLookYaw = new(new Vector3D(0, 1, 0), 0);
     private readonly AxisAngleRotation3D headLookPitch = new(new Vector3D(1, 0, 0), 0);
+    private readonly AxisAngleRotation3D randomHeadYaw = new(new Vector3D(0, 1, 0), 0);
+    private readonly AxisAngleRotation3D randomHeadPitch = new(new Vector3D(1, 0, 0), 0);
+    private readonly AxisAngleRotation3D randomRightArm = new(new Vector3D(0, 0, 1), 0);
+    private readonly AxisAngleRotation3D randomLeftArm = new(new Vector3D(0, 0, 1), 0);
+    private readonly AxisAngleRotation3D randomRightArmSwing = new(new Vector3D(1, 0, 0), 0);
+    private readonly AxisAngleRotation3D randomLeftArmSwing = new(new Vector3D(1, 0, 0), 0);
+    private readonly DispatcherTimer randomIdleTimer = new();
     private readonly AxisAngleRotation3D bodyFollowYaw = new(new Vector3D(0, 1, 0), 0);
     private const double DefaultYaw = -18;
     private const double DefaultPitch = 0;
@@ -185,7 +192,7 @@ public sealed class MinecraftSkinViewer : UserControl
         // rasterization from leaving hairline cracks where separate cuboids meet.
         AddPart(0, 11.975, 0, 8, 8.05, 8.05, 0, 0, 8, 8, 8,
             9, 9, 9, 32, 0, inner, outer,
-            new Point3D(0, 8, 0), headIdleRotation, headLookYaw, headLookPitch);
+            new Point3D(0, 8, 0), headIdleRotation, headLookYaw, headLookPitch, randomHeadYaw, randomHeadPitch);
         AddPart(0, 2, 0, 8.05, 12.05, 4.05, 16, 16, 8, 12, 4,
             8.5, 12.5, 4.5, 16, 32, inner, outer,
             new Point3D(0, 2, 0));
@@ -200,11 +207,11 @@ public sealed class MinecraftSkinViewer : UserControl
         AddPart(-5 - armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
             40, 16, armWidth, 12, 4,
             armOuterWidth, 12.5, 4.5, 40, 32, inner, outer,
-            new Point3D(-5, 8, 0), rightArmIdleRotation);
+            new Point3D(-5, 8, 0), rightArmIdleRotation, randomRightArm, randomRightArmSwing);
         AddPart(5 + armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
             32, 48, armWidth, 12, 4,
             armOuterWidth, 12.5, 4.5, 48, 48, inner, outer,
-            new Point3D(5, 8, 0), leftArmIdleRotation);
+            new Point3D(5, 8, 0), leftArmIdleRotation, randomLeftArm, randomLeftArmSwing);
 
         // Leg geometry rises 0.05 units into the torso to suppress a visible
         // raster crack at the waist. Texture coordinates remain 4x12x4 pixels.
@@ -433,6 +440,7 @@ public sealed class MinecraftSkinViewer : UserControl
     private void OnViewerLoaded(object sender, RoutedEventArgs e)
     {
         StartIdleAnimation();
+        StartRandomIdleAnimations();
         lastHeadFrameTimestamp = Stopwatch.GetTimestamp();
         CompositionTarget.Rendering -= OnCompositionTargetRendering;
         CompositionTarget.Rendering += OnCompositionTargetRendering;
@@ -445,6 +453,7 @@ public sealed class MinecraftSkinViewer : UserControl
         viewportRefreshOperation?.Abort();
         viewportRefreshOperation = null;
         StopIdleAnimation();
+        StopRandomIdleAnimations();
         StopHeadTrackingAndReturn();
     }
 
@@ -599,6 +608,108 @@ public sealed class MinecraftSkinViewer : UserControl
         Animate(leftArmIdleRotation, AxisAngleRotation3D.AngleProperty, 1.35, -1.35, 3.1);
         Animate(rightLegIdleRotation, AxisAngleRotation3D.AngleProperty, -0.35, 0.35, 4.2);
         Animate(leftLegIdleRotation, AxisAngleRotation3D.AngleProperty, 0.35, -0.35, 4.2);
+    }
+
+    private void StartRandomIdleAnimations()
+    {
+        randomIdleTimer.Tick -= OnRandomIdleTimerTick;
+        randomIdleTimer.Tick += OnRandomIdleTimerTick;
+        ScheduleNextRandomIdleAnimation();
+        randomIdleTimer.Start();
+    }
+
+    private void ScheduleNextRandomIdleAnimation()
+    {
+        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(8, 19));
+    }
+
+    private void OnRandomIdleTimerTick(object? sender, EventArgs e)
+    {
+        randomIdleTimer.Stop();
+        if (!IsLoaded || dragging || pointerInside)
+        {
+            ScheduleNextRandomIdleAnimation();
+            randomIdleTimer.Start();
+            return;
+        }
+
+        PlayRandomIdleAnimation(Random.Shared.Next(10));
+        ScheduleNextRandomIdleAnimation();
+        randomIdleTimer.Start();
+    }
+
+    private void PlayRandomIdleAnimation(int gesture)
+    {
+        var shortMove = TimeSpan.FromMilliseconds(Random.Shared.Next(520, 780));
+        var longMove = TimeSpan.FromMilliseconds(Random.Shared.Next(760, 1080));
+
+        switch (gesture)
+        {
+            case 0: // Glance left
+                AnimateTransient(randomHeadYaw, AxisAngleRotation3D.AngleProperty, -16, shortMove);
+                break;
+            case 1: // Glance right
+                AnimateTransient(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 16, shortMove);
+                break;
+            case 2: // Look down
+                AnimateTransient(randomHeadPitch, AxisAngleRotation3D.AngleProperty, -13, shortMove);
+                break;
+            case 3: // Look up
+                AnimateTransient(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 10, shortMove);
+                break;
+            case 4: // Look down-left
+                AnimateTransient(randomHeadYaw, AxisAngleRotation3D.AngleProperty, -12, longMove);
+                AnimateTransient(randomHeadPitch, AxisAngleRotation3D.AngleProperty, -9, longMove);
+                break;
+            case 5: // Look down-right
+                AnimateTransient(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 12, longMove);
+                AnimateTransient(randomHeadPitch, AxisAngleRotation3D.AngleProperty, -9, longMove);
+                break;
+            case 6: // Briefly spread both arms
+                AnimateTransient(randomRightArm, AxisAngleRotation3D.AngleProperty, -7, longMove);
+                AnimateTransient(randomLeftArm, AxisAngleRotation3D.AngleProperty, 7, longMove);
+                break;
+            case 7: // Small right-arm adjustment
+                AnimateTransient(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, -12, shortMove);
+                break;
+            case 8: // Small left-arm adjustment
+                AnimateTransient(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, -12, shortMove);
+                break;
+            default: // Look around, then settle
+                AnimateTransient(randomHeadYaw, AxisAngleRotation3D.AngleProperty,
+                    Random.Shared.Next(2) == 0 ? -11 : 11, longMove);
+                AnimateTransient(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5, longMove);
+                break;
+        }
+    }
+
+    private static void AnimateTransient(
+        Animatable target, DependencyProperty property, double angle, TimeSpan duration)
+    {
+        var animation = new DoubleAnimation
+        {
+            From = 0,
+            To = angle,
+            Duration = duration,
+            AutoReverse = true,
+            FillBehavior = FillBehavior.Stop,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+
+        target.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    private void StopRandomIdleAnimations()
+    {
+        randomIdleTimer.Stop();
+        randomIdleTimer.Tick -= OnRandomIdleTimerTick;
+
+        randomHeadYaw.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        randomHeadPitch.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        randomRightArm.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        randomLeftArm.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        randomRightArmSwing.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        randomLeftArmSwing.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
     }
 
     private static void Animate(
