@@ -58,9 +58,11 @@ public sealed class MinecraftSkinViewer : UserControl
     private readonly AxisAngleRotation3D leftLegIdleRotation = new(new Vector3D(1, 0, 0), 0);
     private Point dragStart;
     private bool dragging;
-    private const double DefaultCameraDistance = 71;
-    private const double MinCameraDistance = 28;
-    private const double MaxCameraDistance = 85;
+    // Distance 71 is the closest allowed view (largest model size).
+    // The farthest view is extended slightly; opening starts halfway between.
+    private const double MinCameraDistance = 71;
+    private const double MaxCameraDistance = 92;
+    private const double DefaultCameraDistance = (MinCameraDistance + MaxCameraDistance) / 2.0;
     private double cameraDistance = DefaultCameraDistance;
     private BitmapSource? currentSkin;
     private byte[]? currentSkinPixels;
