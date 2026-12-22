@@ -50,9 +50,9 @@ public sealed class LeafParticleLayer : FrameworkElement
         (int count, double minScale, double maxScale, double minSpeed,
             double maxSpeed, double drift, double pixelSize, byte alpha) = depth switch
         {
-            LeafParticleDepth.Far => (19, 0.34, 0.52, 9, 17, 5, 1.55, 150),
-            LeafParticleDepth.Middle => (12, 0.62, 0.92, 17, 29, 10, 1.65, 205),
-            _ => (5, 1.05, 1.62, 27, 46, 16, 1.8, 235)
+            LeafParticleDepth.Far => (19, 0.34, 0.52, 9, 17, 5, 1.55, (byte)150),
+            LeafParticleDepth.Middle => (12, 0.62, 0.92, 17, 29, 10, 1.65, (byte)205),
+            _ => (5, 1.05, 1.62, 27, 46, 16, 1.8, (byte)235)
         };
 
         minimumScale = minScale;
