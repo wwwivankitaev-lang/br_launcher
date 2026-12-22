@@ -241,6 +241,7 @@ public sealed class MinecraftSkinViewer : UserControl
         AddBox(part, x, y, z, width, height, depth, u, v, uvWidth, uvHeight, uvDepth, inner, false);
         AddBox(part, x, y, z, outerWidth, outerHeight, outerDepth,
             outerU, outerV, uvWidth, uvHeight, uvDepth, outer, true);
+
         if (rotations.Length > 0)
             part.Transform = CreatePivotTransform(pivot, rotations);
 
@@ -487,7 +488,8 @@ public sealed class MinecraftSkinViewer : UserControl
                 interactionRoot.UpdateLayout();
 
                 var oldViewport = viewport;
-                var childIndex = interactionRoot.Children.IndexOf(oldViewport);                if (childIndex < 0)
+                var childIndex = interactionRoot.Children.IndexOf(oldViewport);
+                if (childIndex < 0)
                     return;
 
                 // A new Viewport3D alone is not sufficient after Windows changes
@@ -845,3 +847,90 @@ public sealed class MinecraftSkinViewer : UserControl
         };
         target.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
+
+    private void StopHeadTrackingAndReturn()
+    {
+        pointerInside = false;
+        desiredLookYaw = 0;
+        targetBodyFollowYaw = 0;
+        targetHeadYaw = 0;
+        targetHeadPitch = 0;
+    }
+
+    private static void StopAnimationPreservingCurrentValue(
+        Animatable target, DependencyProperty property)
+    {
+        var current = (double)target.GetValue(property);
+        target.BeginAnimation(property, null);
+        target.SetValue(property, current);
+    }
+
+    private void OnMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        // Explicit drag takes precedence over cursor-following. Transfer the
+        // automatic torso-follow offset into the manual yaw to avoid a jump.
+        yaw.Angle += bodyFollowYaw.Angle;
+        bodyFollowYaw.Angle = 0;
+        pointerInside = false;
+        StopHeadTrackingAndReturn();
+        StopAnimationPreservingCurrentValue(yaw, AxisAngleRotation3D.AngleProperty);
+        StopAnimationPreservingCurrentValue(pitch, AxisAngleRotation3D.AngleProperty);
+
+        dragging = true;
+        dragStart = e.GetPosition(inputSurface);
+        inputSurface.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void OnMouseMove(object sender, MouseEventArgs e)
+    {
+        if (dragging)
+        {
+            var p = e.GetPosition(inputSurface);
+            yaw.Angle = (yaw.Angle + (p.X - dragStart.X) * 0.65) % 360;
+            pitch.Angle = Math.Clamp(pitch.Angle + (p.Y - dragStart.Y) * 0.45, -75, 75);
+            dragStart = p;
+            return;
+        }
+
+        // Evaluate every mouse move within the viewport. pointerInside tracks
+        // membership in the active zone, not membership in the whole control;
+        // gating on it here would prevent entry from the outer edge.
+        UpdateHeadLook(e.GetPosition(inputSurface));
+    }
+
+    private void OnMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!dragging)
+            return;
+
+        dragging = false;
+        inputSurface.ReleaseMouseCapture();
+
+        // After manual inspection, ease the full model back to its authored
+        // front-facing pose. Cursor tracking may resume after the recenter starts.
+        AnimateTo(yaw, AxisAngleRotation3D.AngleProperty, DefaultYaw, TimeSpan.FromMilliseconds(720));
+        AnimateTo(pitch, AxisAngleRotation3D.AngleProperty, DefaultPitch, TimeSpan.FromMilliseconds(620));
+        targetBodyFollowYaw = 0;
+
+        pointerInside = false;
+        if (inputSurface.IsMouseOver)
+            UpdateHeadLook(e.GetPosition(inputSurface));
+        else
+        {
+            targetHeadYaw = 0;
+            targetHeadPitch = 0;
+        }
+
+        e.Handled = true;
+    }
+
+    private void OnMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        cameraDistance = Math.Clamp(cameraDistance - e.Delta / 120.0 * 3.5, MinCameraDistance, MaxCameraDistance);
+        camera.Position = new Point3D(0, 0, cameraDistance);
+        camera.LookDirection = new Vector3D(0, 0, -cameraDistance);
+        ZoomChanged?.Invoke(ZoomFactor);
+        e.Handled = true;
+    }
+}
