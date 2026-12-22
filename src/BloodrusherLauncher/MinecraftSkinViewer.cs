@@ -593,9 +593,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
         character.Children.Clear();
         var transformGroup = new Transform3DGroup();
-        transformGroup.Children.Add(new RotateTransform3D(idleSway));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyTilt));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyYaw));
         transformGroup.Children.Add(pitchTransform);
         transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
         transformGroup.Children.Add(yawTransform);
@@ -664,11 +661,12 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void StartIdleAnimation()
     {
-        Animate(idleSway, AxisAngleRotation3D.AngleProperty, -0.45, 0.45, 3.8);
-        Animate(rightArmIdleRotation, AxisAngleRotation3D.AngleProperty, -1.35, 1.35, 3.1);
-        Animate(leftArmIdleRotation, AxisAngleRotation3D.AngleProperty, 1.35, -1.35, 3.1);
-        Animate(rightLegIdleRotation, AxisAngleRotation3D.AngleProperty, -0.35, 0.35, 4.2);
-        Animate(leftLegIdleRotation, AxisAngleRotation3D.AngleProperty, 0.35, -0.35, 4.2);
+        // The authored base pose is completely still: no body, arm or leg loops.
+        idleSway.Angle = 0;
+        rightArmIdleRotation.Angle = 0;
+        leftArmIdleRotation.Angle = 0;
+        rightLegIdleRotation.Angle = 0;
+        leftLegIdleRotation.Angle = 0;
     }
 
     private void StartRandomIdleAnimations()
@@ -681,9 +679,8 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void ScheduleNextRandomIdleAnimation()
     {
-        // Leave a natural quiet interval between gestures. Each scene lasts
-        // about four to six seconds, so the character never feels busy.
-        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(14, 25));
+        // Long quiet periods keep the character calm between deliberate gestures.
+        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(16, 29));
     }
 
     private void OnRandomIdleTimerTick(object? sender, EventArgs e)
@@ -696,59 +693,46 @@ public sealed class MinecraftSkinViewer : UserControl
             return;
         }
 
-        PlayRandomIdleAnimation(Random.Shared.Next(5));
+        PlayRandomIdleAnimation(Random.Shared.Next(4));
         ScheduleNextRandomIdleAnimation();
         randomIdleTimer.Start();
     }
 
     private void PlayRandomIdleAnimation(int gesture)
     {
-        // All gestures use staged keyframes: anticipation, a slow expressive
-        // movement, a short natural hold, and a longer settle. Angles stay
-        // deliberately small so the model never snaps between poses.
+        // Four authored scenes. Only shoulder pivots and the head pivot animate.
+        // The torso and legs are deliberately excluded from every timeline.
         switch (gesture)
         {
-            case 0: // Curious glance: notice something, inspect it, then look ahead.
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.05, -12), (1.85, -12), (3.05, 6), (4.4, 0));
-                AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.35, -2.5), (2.1, -2.5), (4.4, 0));
+            case 0: // Gentle stretch: arms open while the head lifts, then settle together.
+                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.25, -7), (2.0, -7), (3.8, -2), (5.0, 0));
+                AnimateGesture(randomLeftArm, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.25, 7), (2.0, 7), (3.8, 2), (5.0, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.2, -6), (2.0, -6), (3.9, -1), (5.0, 0));
                 break;
 
-            case 1: // Inspect hands: lower the gaze and subtly bring the hands forward.
+            case 1: // Extended screen glance: center, left, scan vertically, center, return.
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 9.0,
+                    (0, 0), (1.6, 0), (2.7, 0), (4.5, -15),
+                    (5.3, -15), (6.0, -15), (6.7, -4), (7.4, 0), (9.0, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 9.0,
+                    (0, 0), (4.5, 0), (5.2, -7), (5.8, 8),
+                    (6.5, 0), (7.4, 0), (9.0, 0));
+                break;
+
+            case 2: // Looks down, glances slightly right, then raises the gaze.
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.35, 12), (2.2, 12), (3.15, 7), (4.1, 2), (5.0, 0));
                 AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.35, 2), (2.4, 2), (5.0, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.45, -7), (2.55, -7), (3.8, -2), (5.0, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.65, -5), (2.6, -5), (3.9, -1), (5.0, 0));
+                    (0, 0), (1.8, 0), (2.7, 6), (3.6, 6), (4.5, 2), (5.0, 0));
                 break;
 
-            case 2: // Easy stretch: shoulders open gradually, pause, then relax.
-                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.55, -8), (2.65, -8), (4.0, -3), (5.4, 0));
-                AnimateGesture(randomLeftArm, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, 8), (2.7, 8), (4.1, 3), (5.4, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, 2), (2.8, 2), (5.4, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.85, 2), (2.9, 2), (5.4, 0));
-                break;
-
-            case 3: // Shift weight: a relaxed change of stance, not a sudden twitch.
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.65, 3), (2.3, 3), (3.7, -2), (5.2, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.75, -2), (2.4, -2), (3.75, 3), (5.2, 0));
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.7, 2), (2.5, 2), (3.9, -2), (5.2, 0));
-                break;
-
-            default: // Look over the shoulder: head leads, torso follows, then unwinds.
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.1,
-                    (0, 0), (0.95, 15), (1.95, 15), (3.0, 7), (4.0, 0), (5.1, 0));
-                AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 5.1,
-                    (0, 0), (1.55, 3.5), (2.15, 3.5), (3.45, 1.5), (5.1, 0));
+            default: // Small left-right-left head check, with a calm return to center.
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.0, -7), (1.8, -7), (2.8, 7),
+                    (3.5, 7), (4.25, -4), (5.0, 0));
                 break;
         }
     }
