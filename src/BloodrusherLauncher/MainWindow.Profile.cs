@@ -126,24 +126,7 @@ public partial class MainWindow : Window
         artworkScale.ScaleX = 1.10 * profileSkinViewer.ZoomFactor;
         artworkScale.ScaleY = 1.10 * profileSkinViewer.ZoomFactor;
 
-        var previewSurface = new Grid
-        {
-            ClipToBounds = true,
-            Background = new SolidColorBrush(Color.FromRgb(20, 15, 21))
-        };
-        previewSurface.Children.Add(personArtwork);
-        previewSurface.Children.Add(profileSkinViewer);
-
-        // Match the rounded clipping used by CreateArtworkViewport on cards.
-        var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
-        void UpdatePreviewClip()
-        {
-            if (previewSurface.ActualWidth > 0 && previewSurface.ActualHeight > 0)
-                roundedClip.Rect = new Rect(0, 0, previewSurface.ActualWidth, previewSurface.ActualHeight);
-        }
-        previewSurface.Clip = roundedClip;
-        previewSurface.SizeChanged += (_, _) => UpdatePreviewClip();
-        previewSurface.Loaded += (_, _) => UpdatePreviewClip();
+        var previewSurface = CreateProfilePreviewSurface(profileSkinViewer, personArtwork);
 
         profileSkinPreviewHost = new Border
         {
@@ -158,6 +141,29 @@ public partial class MainWindow : Window
             Child = previewSurface
         };
         return profileSkinPreviewHost;
+    }
+
+
+    private static Grid CreateProfilePreviewSurface(MinecraftSkinViewer viewer, Image personArtwork)
+    {
+        var previewSurface = new Grid
+        {
+            ClipToBounds = true,
+            Background = new SolidColorBrush(Color.FromRgb(20, 15, 21))
+        };
+        previewSurface.Children.Add(personArtwork);
+        previewSurface.Children.Add(viewer);
+
+        var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
+        void UpdatePreviewClip()
+        {
+            if (previewSurface.ActualWidth > 0 && previewSurface.ActualHeight > 0)
+                roundedClip.Rect = new Rect(0, 0, previewSurface.ActualWidth, previewSurface.ActualHeight);
+        }
+        previewSurface.Clip = roundedClip;
+        previewSurface.SizeChanged += (_, _) => UpdatePreviewClip();
+        previewSurface.Loaded += (_, _) => UpdatePreviewClip();
+        return previewSurface;
     }
 
     // Explicitly release the active preview when leaving the profile page.
@@ -194,8 +200,32 @@ public partial class MainWindow : Window
             MinHeight = 500
         };
 
+        // Rebuild both visual layers after activation recovery; replacing the
+        // host child with the 3D viewer alone drops the person.webp background.
+        var artworkScale = new ScaleTransform(1.10, 1.10);
+        var personArtwork = new Image
+        {
+            Source = (PhotoBrush("person.webp") as ImageBrush)?.ImageSource
+                ?? throw new InvalidOperationException("Не удалось загрузить Assets/Photos/person.webp."),
+            Stretch = Stretch.UniformToFill,
+            StretchDirection = StretchDirection.Both,
+            SnapsToDevicePixels = true,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = artworkScale
+        };
+        replacement.ZoomChanged += zoom =>
+        {
+            artworkScale.ScaleX = 1.10 * zoom;
+            artworkScale.ScaleY = 1.10 * zoom;
+        };
+        artworkScale.ScaleX = 1.10 * replacement.ZoomFactor;
+        artworkScale.ScaleY = 1.10 * replacement.ZoomFactor;
+
         profileSkinViewer = replacement;
-        profileSkinPreviewHost.Child = replacement;
+        profileSkinPreviewHost.Child = CreateProfilePreviewSurface(replacement, personArtwork);
     }
 
     private static System.Windows.Media.Imaging.BitmapSource LoadSkinBitmap(string base64)
