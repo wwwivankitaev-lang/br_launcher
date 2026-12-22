@@ -37,6 +37,7 @@ public sealed class LeafParticleLayer : FrameworkElement
     };
 
     private readonly Particle[] particles;
+    private readonly LeafParticleDepth depth;
     private readonly double minimumScale;
     private readonly double maximumScale;
     private readonly double minimumSpeed;
@@ -49,6 +50,7 @@ public sealed class LeafParticleLayer : FrameworkElement
 
     public LeafParticleLayer(LeafParticleDepth depth)
     {
+        this.depth = depth;
         IsHitTestVisible = false;
         Focusable = false;
         ClipToBounds = true;
@@ -129,11 +131,38 @@ public sealed class LeafParticleLayer : FrameworkElement
         {
             var particle = particles[i];
             particle.Age += elapsed;
+
+            if (depth == LeafParticleDepth.Middle && particle.Landed)
+            {
+                particle.LandingAge += elapsed;
+                particle.Opacity = particle.LandingAge <= 1.0
+                    ? 1.0
+                    : Math.Clamp(1.0 - (particle.LandingAge - 1.0) / 0.8, 0.0, 1.0);
+
+                if (particle.LandingAge >= 1.8)
+                {
+                    var replacement = CreateParticle(randomizeY: false);
+                    replacement.Y = -12 * replacement.Scale;
+                    replacement.X = Random.Shared.NextDouble() * ActualWidth;
+                    particles[i] = replacement;
+                }
+                continue;
+            }
+
             particle.X += (particle.Drift +
                 Math.Sin(particle.Age * particle.WobbleFrequency + particle.Phase)
                 * particle.WobbleAmplitude) * elapsed;
             particle.Y += particle.Speed * elapsed;
             particle.Angle += particle.Spin * elapsed;
+
+            if (depth == LeafParticleDepth.Middle && particle.Y >= particle.LandingY)
+            {
+                particle.Y = particle.LandingY;
+                particle.Landed = true;
+                particle.LandingAge = 0;
+                particle.Opacity = 1.0;
+                continue;
+            }
 
             if (particle.Y > ActualHeight + 36 * particle.Scale)
             {
@@ -199,7 +228,9 @@ public sealed class LeafParticleLayer : FrameworkElement
             WobbleFrequency = 0.55 + Random.Shared.NextDouble() * 0.8,
             Phase = Random.Shared.NextDouble() * Math.PI * 2,
             Angle = Random.Shared.NextDouble() * 360,
-            Spin = (Random.Shared.NextDouble() - 0.5) * 48
+            Spin = (Random.Shared.NextDouble() - 0.5) * 48,
+            LandingY = ActualHeight * (0.70 + Random.Shared.NextDouble() * 0.20),
+            Opacity = 1.0
         };
         return particle;
     }
@@ -212,6 +243,7 @@ public sealed class LeafParticleLayer : FrameworkElement
         {
             var cell = cellSize * particle.Scale;
             var leafPixels = LeafShapes[particle.ShapeIndex];
+            drawingContext.PushOpacity(particle.Opacity);
             drawingContext.PushTransform(new RotateTransform(
                 particle.Angle, particle.X, particle.Y));
 
@@ -236,6 +268,7 @@ public sealed class LeafParticleLayer : FrameworkElement
             }
 
             drawingContext.Pop();
+            drawingContext.Pop();
         }
     }
 
@@ -253,5 +286,9 @@ public sealed class LeafParticleLayer : FrameworkElement
         public double Angle;
         public double Spin;
         public double Age;
+        public double LandingY;
+        public double LandingAge;
+        public double Opacity;
+        public bool Landed;
     }
 }
