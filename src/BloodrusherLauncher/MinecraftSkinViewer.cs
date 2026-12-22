@@ -60,8 +60,8 @@ public sealed class MinecraftSkinViewer : UserControl
     private bool dragging;
     // Distance 71 is the closest allowed view (largest model size).
     // The farthest view is extended slightly; opening starts halfway between.
-    private const double MinCameraDistance = 71;
-    private const double MaxCameraDistance = 92;
+    private const double MinCameraDistance = 75;
+    private const double MaxCameraDistance = 88;
     private const double DefaultCameraDistance = (MinCameraDistance + MaxCameraDistance) / 2.0;
     private double cameraDistance = DefaultCameraDistance;
     private BitmapSource? currentSkin;
