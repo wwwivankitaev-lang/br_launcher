@@ -81,6 +81,7 @@ public partial class MainWindow : Window
         Activated += (_, _) =>
         {
             ResumeAmbientEffects();
+            ScheduleResponsiveRefresh();
             QueueScrollBarThemeRefresh();
             QueueProfileSkinViewerRefresh();
         };
@@ -91,6 +92,7 @@ public partial class MainWindow : Window
             else if (IsActive)
             {
                 ResumeAmbientEffects();
+                ScheduleResponsiveRefresh();
                 QueueScrollBarThemeRefresh();
             }
         };
