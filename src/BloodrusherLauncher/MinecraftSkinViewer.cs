@@ -31,7 +31,6 @@ public sealed class MinecraftSkinViewer : UserControl
     private readonly AxisAngleRotation3D pitch = new(new Vector3D(1, 0, 0), 0);
     private readonly RotateTransform3D pitchTransform;
     private readonly RotateTransform3D yawTransform;
-    private readonly TranslateTransform3D idleBob = new();
     private readonly AxisAngleRotation3D idleSway = new(new Vector3D(0, 1, 0), 0);
     private readonly AxisAngleRotation3D headIdleRotation = new(new Vector3D(1, 0, 0), 0);
     private readonly AxisAngleRotation3D headLookYaw = new(new Vector3D(0, 1, 0), 0);
@@ -525,7 +524,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
         character.Children.Clear();
         var transformGroup = new Transform3DGroup();
-        transformGroup.Children.Add(idleBob);
         transformGroup.Children.Add(new RotateTransform3D(idleSway));
         transformGroup.Children.Add(pitchTransform);
         transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
@@ -595,7 +593,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void StartIdleAnimation()
     {
-        Animate(idleBob, TranslateTransform3D.OffsetYProperty, -0.08, 0.08, 1.8);
         Animate(idleSway, AxisAngleRotation3D.AngleProperty, -0.45, 0.45, 3.8);
         Animate(headIdleRotation, AxisAngleRotation3D.AngleProperty, -0.75, 0.75, 4.6);
         Animate(rightArmIdleRotation, AxisAngleRotation3D.AngleProperty, -1.35, 1.35, 3.1);
@@ -623,7 +620,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void StopIdleAnimation()
     {
-        idleBob.BeginAnimation(TranslateTransform3D.OffsetYProperty, null);
         idleSway.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
         headIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
         rightArmIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
