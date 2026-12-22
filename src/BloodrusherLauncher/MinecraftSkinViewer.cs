@@ -665,7 +665,6 @@ public sealed class MinecraftSkinViewer : UserControl
     private void StartIdleAnimation()
     {
         Animate(idleSway, AxisAngleRotation3D.AngleProperty, -0.45, 0.45, 3.8);
-        Animate(headIdleRotation, AxisAngleRotation3D.AngleProperty, -0.75, 0.75, 4.6);
         Animate(rightArmIdleRotation, AxisAngleRotation3D.AngleProperty, -1.35, 1.35, 3.1);
         Animate(leftArmIdleRotation, AxisAngleRotation3D.AngleProperty, 1.35, -1.35, 3.1);
         Animate(rightLegIdleRotation, AxisAngleRotation3D.AngleProperty, -0.35, 0.35, 4.2);
@@ -712,15 +711,11 @@ public sealed class MinecraftSkinViewer : UserControl
             case 0: // Curious glance: notice something, inspect it, then look ahead.
                 AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 4.4,
                     (0, 0), (1.05, -12), (1.85, -12), (3.05, 6), (4.4, 0));
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.1, -4), (2.0, -2), (3.1, 1), (4.4, 0));
                 AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 4.4,
                     (0, 0), (1.35, -2.5), (2.1, -2.5), (4.4, 0));
                 break;
 
             case 1: // Inspect hands: lower the gaze and subtly bring the hands forward.
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.25, -9), (2.55, -9), (3.65, -3), (5.0, 0));
                 AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
                     (0, 0), (1.35, 2), (2.4, 2), (5.0, 0));
                 AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
@@ -754,8 +749,6 @@ public sealed class MinecraftSkinViewer : UserControl
                     (0, 0), (0.95, 15), (1.95, 15), (3.0, 7), (4.0, 0), (5.1, 0));
                 AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 5.1,
                     (0, 0), (1.55, 3.5), (2.15, 3.5), (3.45, 1.5), (5.1, 0));
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.1,
-                    (0, 0), (1.2, 2), (2.2, 2), (3.5, 0), (5.1, 0));
                 break;
         }
     }
