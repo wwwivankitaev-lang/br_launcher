@@ -9,6 +9,7 @@ namespace BloodrusherLauncher;
 public partial class App : Application
 {
     private static readonly object LogLock = new();
+    private static string? resolvedLogDirectory;
 
     public App()
     {
@@ -17,23 +18,63 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
     }
 
-    private static string GetLogPath()
+    internal static string GetLogPath(string fileName = "launcher-crash.log")
     {
-        var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "BloodrusherLauncher", "Logs");
-        Directory.CreateDirectory(directory);
-        return Path.Combine(directory, "launcher-crash.log");
+        lock (LogLock)
+        {
+            resolvedLogDirectory ??= ResolveLogDirectory();
+            return Path.Combine(resolvedLogDirectory, fileName);
+        }
     }
 
-    private static void WriteException(string source, Exception exception)
+    private static string ResolveLogDirectory()
+    {
+        // Prefer a portable Logs folder beside the executable.
+        var executableDirectory = AppContext.BaseDirectory;
+        var localDirectory = Path.Combine(executableDirectory, "Logs");
+
+        if (CanWriteToDirectory(localDirectory))
+            return localDirectory;
+
+        // Some installations (for example, under Program Files) are read-only.
+        // Keep diagnostics available in that case and show the actual path.
+        var fallbackDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "BloodrusherLauncher", "Logs");
+
+        if (CanWriteToDirectory(fallbackDirectory))
+            return fallbackDirectory;
+
+        return localDirectory;
+    }
+
+    private static bool CanWriteToDirectory(string directory)
+    {
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var probePath = Path.Combine(directory, $".write-test-{Guid.NewGuid():N}.tmp");
+            File.WriteAllText(probePath, string.Empty);
+            File.Delete(probePath);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static void WriteException(
+        string source,
+        Exception exception,
+        string fileName = "launcher-crash.log")
     {
         try
         {
             lock (LogLock)
             {
                 File.AppendAllText(
-                    GetLogPath(),
+                    GetLogPath(fileName),
                     $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {source}{Environment.NewLine}" +
                     exception + Environment.NewLine +
                     new string('-', 88) + Environment.NewLine);
@@ -49,14 +90,11 @@ public partial class App : Application
         object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         WriteException("Необработанное исключение WPF Dispatcher", e.Exception);
-
-        // Keep the launcher open so the user can save work and the diagnostic
-        // log can be collected. The exception and full stack trace are preserved.
         e.Handled = true;
 
         MessageBox.Show(
-            "В лаунчере произошла внутренняя ошибка. Приложение осталось открытым. " +
-            "Полный отчёт сохранён в %LOCALAPPDATA%\\BloodrusherLauncher\\Logs\\launcher-crash.log.",
+            "В лаунчере произошла внутренняя ошибка. Приложение осталось открытым, " +
+            "если это безопасно. Полный отчёт: " + GetLogPath(),
             "Ошибка Bloodrusher Launcher",
             MessageBoxButton.OK,
             MessageBoxImage.Error);
