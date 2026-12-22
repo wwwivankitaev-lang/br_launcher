@@ -99,14 +99,14 @@ public partial class MainWindow : Window
         profileSkinViewer.Height = 560;
         profileSkinViewer.MinHeight = 500;
 
-        // Use the exact photo-card image pipeline: cached WebP resource,
-        // centered UniformToFill crop, and the same 1.10 base artwork scale.
-        var artworkScale = new ScaleTransform(1.10, 1.10);
+        // Show the complete background artwork at the default (maximum-distance)
+        // camera position. Keep the image centered and scale it with the player.
+        var artworkScale = new ScaleTransform(1.0, 1.0);
         var personArtwork = new Image
         {
             Source = (PhotoBrush("person.webp") as ImageBrush)?.ImageSource
                 ?? throw new InvalidOperationException("Не удалось загрузить Assets/Photos/person.webp."),
-            Stretch = Stretch.UniformToFill,
+            Stretch = Stretch.Uniform,
             StretchDirection = StretchDirection.Both,
             SnapsToDevicePixels = true,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -120,11 +120,11 @@ public partial class MainWindow : Window
         // Both remain centered, so neither layer drifts relative to the other.
         profileSkinViewer.ZoomChanged += zoom =>
         {
-            artworkScale.ScaleX = 1.10 * zoom;
-            artworkScale.ScaleY = 1.10 * zoom;
+            artworkScale.ScaleX = zoom;
+            artworkScale.ScaleY = zoom;
         };
-        artworkScale.ScaleX = 1.10 * profileSkinViewer.ZoomFactor;
-        artworkScale.ScaleY = 1.10 * profileSkinViewer.ZoomFactor;
+        artworkScale.ScaleX = profileSkinViewer.ZoomFactor;
+        artworkScale.ScaleY = profileSkinViewer.ZoomFactor;
 
         var previewSurface = CreateProfilePreviewSurface(profileSkinViewer, personArtwork);
 
@@ -202,12 +202,13 @@ public partial class MainWindow : Window
 
         // Rebuild both visual layers after activation recovery; replacing the
         // host child with the 3D viewer alone drops the person.webp background.
-        var artworkScale = new ScaleTransform(1.10, 1.10);
+        // Restore the complete background image together with the 3D viewer.
+        var artworkScale = new ScaleTransform(1.0, 1.0);
         var personArtwork = new Image
         {
             Source = (PhotoBrush("person.webp") as ImageBrush)?.ImageSource
                 ?? throw new InvalidOperationException("Не удалось загрузить Assets/Photos/person.webp."),
-            Stretch = Stretch.UniformToFill,
+            Stretch = Stretch.Uniform,
             StretchDirection = StretchDirection.Both,
             SnapsToDevicePixels = true,
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -221,8 +222,8 @@ public partial class MainWindow : Window
             artworkScale.ScaleX = 1.10 * zoom;
             artworkScale.ScaleY = 1.10 * zoom;
         };
-        artworkScale.ScaleX = 1.10 * replacement.ZoomFactor;
-        artworkScale.ScaleY = 1.10 * replacement.ZoomFactor;
+        artworkScale.ScaleX = replacement.ZoomFactor;
+        artworkScale.ScaleY = replacement.ZoomFactor;
 
         profileSkinViewer = replacement;
         profileSkinPreviewHost.Child = CreateProfilePreviewSurface(replacement, personArtwork);
