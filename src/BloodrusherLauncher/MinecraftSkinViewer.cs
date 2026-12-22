@@ -31,8 +31,6 @@ public sealed class MinecraftSkinViewer : UserControl
     private readonly AxisAngleRotation3D pitch = new(new Vector3D(1, 0, 0), 0);
     private readonly RotateTransform3D pitchTransform;
     private readonly RotateTransform3D yawTransform;
-    private readonly AxisAngleRotation3D idleSway = new(new Vector3D(0, 1, 0), 0);
-    private readonly AxisAngleRotation3D headIdleRotation = new(new Vector3D(1, 0, 0), 0);
     private readonly AxisAngleRotation3D headLookYaw = new(new Vector3D(0, 1, 0), 0);
     private readonly AxisAngleRotation3D headLookPitch = new(new Vector3D(1, 0, 0), 0);
     private readonly AxisAngleRotation3D randomHeadYaw = new(new Vector3D(0, 1, 0), 0);
@@ -41,7 +39,6 @@ public sealed class MinecraftSkinViewer : UserControl
     private readonly AxisAngleRotation3D randomLeftArm = new(new Vector3D(0, 0, 1), 0);
     private readonly AxisAngleRotation3D randomRightArmSwing = new(new Vector3D(1, 0, 0), 0);
     private readonly AxisAngleRotation3D randomLeftArmSwing = new(new Vector3D(1, 0, 0), 0);
-    private readonly AxisAngleRotation3D randomBodyTilt = new(new Vector3D(0, 0, 1), 0);
     private readonly AxisAngleRotation3D randomBodyYaw = new(new Vector3D(0, 1, 0), 0);
     private readonly DispatcherTimer randomIdleTimer = new();
     private readonly AxisAngleRotation3D bodyFollowYaw = new(new Vector3D(0, 1, 0), 0);
@@ -60,10 +57,6 @@ public sealed class MinecraftSkinViewer : UserControl
     private double desiredLookYaw;
     private double targetBodyFollowYaw;
     private long lastHeadFrameTimestamp;
-    private readonly AxisAngleRotation3D rightArmIdleRotation = new(new Vector3D(1, 0, 0), 0);
-    private readonly AxisAngleRotation3D leftArmIdleRotation = new(new Vector3D(1, 0, 0), 0);
-    private readonly AxisAngleRotation3D rightLegIdleRotation = new(new Vector3D(1, 0, 0), 0);
-    private readonly AxisAngleRotation3D leftLegIdleRotation = new(new Vector3D(1, 0, 0), 0);
     private Point dragStart;
     private bool dragging;
     // Distance 71 is the closest allowed view (largest model size).
@@ -206,7 +199,7 @@ public sealed class MinecraftSkinViewer : UserControl
         // rasterization from leaving hairline cracks where separate cuboids meet.
         AddPart(0, 11.975, 0, 8, 8.05, 8.05, 0, 0, 8, 8, 8,
             9, 9, 9, 32, 0, inner, outer,
-            new Point3D(0, 8, 0), headIdleRotation, headLookYaw, headLookPitch, randomHeadYaw, randomHeadPitch);
+            new Point3D(0, 8, 0), headLookYaw, headLookPitch, randomHeadYaw, randomHeadPitch);
         AddPart(0, 2, 0, 8.05, 12.05, 4.05, 16, 16, 8, 12, 4,
             8.5, 12.5, 4.5, 16, 32, inner, outer,
             new Point3D(0, 2, 0));
@@ -221,20 +214,20 @@ public sealed class MinecraftSkinViewer : UserControl
         AddPart(-5 - armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
             40, 16, armWidth, 12, 4,
             armOuterWidth, 12.5, 4.5, 40, 32, inner, outer,
-            new Point3D(-5, 8, 0), rightArmIdleRotation, randomRightArm, randomRightArmSwing);
+            new Point3D(-5, 8, 0), randomRightArm, randomRightArmSwing);
         AddPart(5 + armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
             32, 48, armWidth, 12, 4,
             armOuterWidth, 12.5, 4.5, 48, 48, inner, outer,
-            new Point3D(5, 8, 0), leftArmIdleRotation, randomLeftArm, randomLeftArmSwing);
+            new Point3D(5, 8, 0), randomLeftArm, randomLeftArmSwing);
 
         // Leg geometry rises 0.05 units into the torso to suppress a visible
         // raster crack at the waist. Texture coordinates remain 4x12x4 pixels.
         AddPart(-1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 0, 16, 4, 12, 4,
             4.5, 12.5, 4.5, 0, 32, inner, outer,
-            new Point3D(-1.9, -4, -0.1), rightLegIdleRotation);
+            new Point3D(-1.9, -4, -0.1));
         AddPart(1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 16, 48, 4, 12, 4,
             4.5, 12.5, 4.5, 0, 48, inner, outer,
-            new Point3D(1.9, -4, -0.1), leftLegIdleRotation);
+            new Point3D(1.9, -4, -0.1));
     }
 
     private void AddPart(double x, double y, double z,
@@ -248,7 +241,6 @@ public sealed class MinecraftSkinViewer : UserControl
         AddBox(part, x, y, z, width, height, depth, u, v, uvWidth, uvHeight, uvDepth, inner, false);
         AddBox(part, x, y, z, outerWidth, outerHeight, outerDepth,
             outerU, outerV, uvWidth, uvHeight, uvDepth, outer, true);
-
         if (rotations.Length > 0)
             part.Transform = CreatePivotTransform(pivot, rotations);
 
@@ -453,7 +445,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void OnViewerLoaded(object sender, RoutedEventArgs e)
     {
-        StartIdleAnimation();
         StartRandomIdleAnimations();
         lastHeadFrameTimestamp = Stopwatch.GetTimestamp();
         CompositionTarget.Rendering -= OnCompositionTargetRendering;
@@ -466,7 +457,6 @@ public sealed class MinecraftSkinViewer : UserControl
         CompositionTarget.Rendering -= OnCompositionTargetRendering;
         viewportRefreshOperation?.Abort();
         viewportRefreshOperation = null;
-        StopIdleAnimation();
         StopRandomIdleAnimations();
         StopHeadTrackingAndReturn();
     }
@@ -497,8 +487,7 @@ public sealed class MinecraftSkinViewer : UserControl
                 interactionRoot.UpdateLayout();
 
                 var oldViewport = viewport;
-                var childIndex = interactionRoot.Children.IndexOf(oldViewport);
-                if (childIndex < 0)
+                var childIndex = interactionRoot.Children.IndexOf(oldViewport);                if (childIndex < 0)
                     return;
 
                 // A new Viewport3D alone is not sufficient after Windows changes
@@ -572,8 +561,6 @@ public sealed class MinecraftSkinViewer : UserControl
 
         character.Children.Clear();
         var transformGroup = new Transform3DGroup();
-        transformGroup.Children.Add(new RotateTransform3D(idleSway));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyTilt));
         transformGroup.Children.Add(new RotateTransform3D(randomBodyYaw));
         transformGroup.Children.Add(pitchTransform);
         transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
@@ -641,16 +628,6 @@ public sealed class MinecraftSkinViewer : UserControl
         headLookPitch.Angle += (targetHeadPitch - headLookPitch.Angle) * headBlend;
     }
 
-    private void StartIdleAnimation()
-    {
-        Animate(idleSway, AxisAngleRotation3D.AngleProperty, -0.45, 0.45, 3.8);
-        Animate(headIdleRotation, AxisAngleRotation3D.AngleProperty, -0.75, 0.75, 4.6);
-        Animate(rightArmIdleRotation, AxisAngleRotation3D.AngleProperty, -1.35, 1.35, 3.1);
-        Animate(leftArmIdleRotation, AxisAngleRotation3D.AngleProperty, 1.35, -1.35, 3.1);
-        Animate(rightLegIdleRotation, AxisAngleRotation3D.AngleProperty, -0.35, 0.35, 4.2);
-        Animate(leftLegIdleRotation, AxisAngleRotation3D.AngleProperty, 0.35, -0.35, 4.2);
-    }
-
     private void StartRandomIdleAnimations()
     {
         randomIdleTimer.Tick -= OnRandomIdleTimerTick;
@@ -661,9 +638,8 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void ScheduleNextRandomIdleAnimation()
     {
-        // Leave a natural quiet interval between gestures. Each scene lasts
-        // about four to six seconds, so the character never feels busy.
-        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(14, 25));
+        // Keep the preview genuinely still between rare, readable gestures.
+        randomIdleTimer.Interval = TimeSpan.FromSeconds(Random.Shared.Next(20, 34));
     }
 
     private void OnRandomIdleTimerTick(object? sender, EventArgs e)
@@ -683,53 +659,53 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void PlayRandomIdleAnimation(int gesture)
     {
-        // All gestures use staged keyframes: anticipation, a slow expressive
-        // movement, a short natural hold, and a longer settle. Angles stay
-        // deliberately small so the model never snaps between poses.
+        // Each gesture is authored around the model's actual joint pivots.
+        // The motion has anticipation, a readable pose, a brief hold and a
+        // controlled settle. The torso is never rolled side-to-side.
         switch (gesture)
         {
-            case 0: // Curious glance: notice something, inspect it, then look ahead.
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.05, -12), (1.85, -12), (3.05, 6), (4.4, 0));
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.1, -4), (2.0, -2), (3.1, 1), (4.4, 0));
-                AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 4.4,
-                    (0, 0), (1.35, -2.5), (2.1, -2.5), (4.4, 0));
+            case 0: // Quiet glance: the head leads; the shoulders barely follow.
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 4.2,
+                    (0, 0), (0.9, -9), (2.0, -9), (3.0, -3), (4.2, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 4.2,
+                    (0, 0), (1.0, -2.5), (2.1, -1.5), (4.2, 0));
+                AnimateGesture(randomBodyYaw, AxisAngleRotation3D.AngleProperty, 4.2,
+                    (0, 0), (1.25, -1.5), (2.1, -1.5), (4.2, 0));
                 break;
 
-            case 1: // Inspect hands: lower the gaze and subtly bring the hands forward.
-                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.25, -9), (2.55, -9), (3.65, -3), (5.0, 0));
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.35, 2), (2.4, 2), (5.0, 0));
+            case 1: // Check the palm: one forearm comes forward, the gaze follows it.
+                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 4.8,
+                    (0, 0), (1.15, -16), (2.45, -16), (3.55, -8), (4.8, 0));
+                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 4.8,
+                    (0, 0), (1.25, -5), (2.45, -5), (4.8, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 4.8,
+                    (0, 0), (1.0, -6), (2.55, -6), (3.8, -2), (4.8, 0));
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 4.8,
+                    (0, 0), (1.2, -2), (2.5, -2), (4.8, 0));
+                break;
+
+            case 2: // Relaxed stretch: both arms open from their shoulder pivots.
+                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.6,
+                    (0, 0), (1.35, -18), (2.75, -20), (3.45, -18), (4.55, -7), (5.6, 0));
+                AnimateGesture(randomLeftArm, AxisAngleRotation3D.AngleProperty, 5.6,
+                    (0, 0), (1.45, 18), (2.85, 20), (3.55, 18), (4.65, 7), (5.6, 0));
+                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.6,
+                    (0, 0), (1.65, -3), (2.9, -5), (4.6, -2), (5.6, 0));
+                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.6,
+                    (0, 0), (1.75, -3), (3.0, -5), (4.7, -2), (5.6, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.6,
+                    (0, 0), (1.6, 2), (3.0, 2), (4.8, 0), (5.6, 0));
+                break;
+
+            case 3: // Scratch the head: one arm rises to the side of the head and returns.
+                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (0.8, -16), (1.75, -34), (2.75, -34), (3.55, -22), (5.0, 0));
                 AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.45, -7), (2.55, -7), (3.8, -2), (5.0, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.0,
-                    (0, 0), (1.65, -5), (2.6, -5), (3.9, -1), (5.0, 0));
-                break;
-
-            case 2: // Easy stretch: shoulders open gradually, pause, then relax.
-                AnimateGesture(randomRightArm, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.55, -8), (2.65, -8), (4.0, -3), (5.4, 0));
-                AnimateGesture(randomLeftArm, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, 8), (2.7, 8), (4.1, 3), (5.4, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, 2), (2.8, 2), (5.4, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.85, 2), (2.9, 2), (5.4, 0));
-                AnimateGesture(randomBodyTilt, AxisAngleRotation3D.AngleProperty, 5.4,
-                    (0, 0), (1.7, -1.8), (2.7, -1.8), (4.0, 0.8), (5.4, 0));
-                break;
-
-            case 3: // Shift weight: a relaxed change of stance, not a sudden twitch.
-                AnimateGesture(randomBodyTilt, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.45, -2.2), (2.2, -2.2), (3.65, 2.0), (4.25, 1.2), (5.2, 0));
-                AnimateGesture(randomRightArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.65, 3), (2.3, 3), (3.7, -2), (5.2, 0));
-                AnimateGesture(randomLeftArmSwing, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.75, -2), (2.4, -2), (3.75, 3), (5.2, 0));
-                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.2,
-                    (0, 0), (1.7, 2), (2.5, 2), (3.9, -2), (5.2, 0));
+                    (0, 0), (1.1, -7), (2.0, -10), (2.75, -8), (3.8, -4), (5.0, 0));
+                AnimateGesture(randomHeadPitch, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.25, -4), (2.55, -4), (3.8, -1), (5.0, 0));
+                AnimateGesture(randomHeadYaw, AxisAngleRotation3D.AngleProperty, 5.0,
+                    (0, 0), (1.4, -3), (2.6, -3), (5.0, 0));
                 break;
 
             default: // Look over the shoulder: head leads, torso follows, then unwinds.
@@ -777,35 +753,7 @@ public sealed class MinecraftSkinViewer : UserControl
         randomLeftArm.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
         randomRightArmSwing.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
         randomLeftArmSwing.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        randomBodyTilt.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
         randomBodyYaw.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-    }
-
-    private static void Animate(
-        Animatable target, DependencyProperty property,
-        double from, double to, double seconds)
-    {
-        var animation = new DoubleAnimation
-        {
-            From = from,
-            To = to,
-            Duration = TimeSpan.FromSeconds(seconds),
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-        };
-
-        target.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
-    }
-
-    private void StopIdleAnimation()
-    {
-        idleSway.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        headIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        rightArmIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        leftArmIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        rightLegIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
-        leftLegIdleRotation.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
     }
 
     private void OnViewportMouseEnter(object sender, MouseEventArgs e)
@@ -897,90 +845,3 @@ public sealed class MinecraftSkinViewer : UserControl
         };
         target.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
-
-    private void StopHeadTrackingAndReturn()
-    {
-        pointerInside = false;
-        desiredLookYaw = 0;
-        targetBodyFollowYaw = 0;
-        targetHeadYaw = 0;
-        targetHeadPitch = 0;
-    }
-
-    private static void StopAnimationPreservingCurrentValue(
-        Animatable target, DependencyProperty property)
-    {
-        var current = (double)target.GetValue(property);
-        target.BeginAnimation(property, null);
-        target.SetValue(property, current);
-    }
-
-    private void OnMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        // Explicit drag takes precedence over cursor-following. Transfer the
-        // automatic torso-follow offset into the manual yaw to avoid a jump.
-        yaw.Angle += bodyFollowYaw.Angle;
-        bodyFollowYaw.Angle = 0;
-        pointerInside = false;
-        StopHeadTrackingAndReturn();
-        StopAnimationPreservingCurrentValue(yaw, AxisAngleRotation3D.AngleProperty);
-        StopAnimationPreservingCurrentValue(pitch, AxisAngleRotation3D.AngleProperty);
-
-        dragging = true;
-        dragStart = e.GetPosition(inputSurface);
-        inputSurface.CaptureMouse();
-        e.Handled = true;
-    }
-
-    private void OnMouseMove(object sender, MouseEventArgs e)
-    {
-        if (dragging)
-        {
-            var p = e.GetPosition(inputSurface);
-            yaw.Angle = (yaw.Angle + (p.X - dragStart.X) * 0.65) % 360;
-            pitch.Angle = Math.Clamp(pitch.Angle + (p.Y - dragStart.Y) * 0.45, -75, 75);
-            dragStart = p;
-            return;
-        }
-
-        // Evaluate every mouse move within the viewport. pointerInside tracks
-        // membership in the active zone, not membership in the whole control;
-        // gating on it here would prevent entry from the outer edge.
-        UpdateHeadLook(e.GetPosition(inputSurface));
-    }
-
-    private void OnMouseUp(object sender, MouseButtonEventArgs e)
-    {
-        if (!dragging)
-            return;
-
-        dragging = false;
-        inputSurface.ReleaseMouseCapture();
-
-        // After manual inspection, ease the full model back to its authored
-        // front-facing pose. Cursor tracking may resume after the recenter starts.
-        AnimateTo(yaw, AxisAngleRotation3D.AngleProperty, DefaultYaw, TimeSpan.FromMilliseconds(720));
-        AnimateTo(pitch, AxisAngleRotation3D.AngleProperty, DefaultPitch, TimeSpan.FromMilliseconds(620));
-        targetBodyFollowYaw = 0;
-
-        pointerInside = false;
-        if (inputSurface.IsMouseOver)
-            UpdateHeadLook(e.GetPosition(inputSurface));
-        else
-        {
-            targetHeadYaw = 0;
-            targetHeadPitch = 0;
-        }
-
-        e.Handled = true;
-    }
-
-    private void OnMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        cameraDistance = Math.Clamp(cameraDistance - e.Delta / 120.0 * 3.5, MinCameraDistance, MaxCameraDistance);
-        camera.Position = new Point3D(0, 0, cameraDistance);
-        camera.LookDirection = new Vector3D(0, 0, -cameraDistance);
-        ZoomChanged?.Invoke(ZoomFactor);
-        e.Handled = true;
-    }
-}
