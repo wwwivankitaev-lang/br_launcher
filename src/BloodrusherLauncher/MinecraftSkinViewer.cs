@@ -663,20 +663,7 @@ public sealed class MinecraftSkinViewer : UserControl
         StopIdleAnimation();
         StopRandomIdleAnimations();
 
-        try
-        {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "BloodrusherLauncher", "Logs");
-            Directory.CreateDirectory(directory);
-            File.AppendAllText(Path.Combine(directory, "profile-preview.log"),
-                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] {source}{Environment.NewLine}" +
-                exception + Environment.NewLine + new string('-', 72) + Environment.NewLine);
-        }
-        catch
-        {
-            // Diagnostics must not create a second failure.
-        }
+        App.WriteException(source, exception, "profile-preview.log");
     }
 
     private void StartIdleAnimation()
