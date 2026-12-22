@@ -102,22 +102,10 @@ public partial class MainWindow : Window
         // Show the complete background artwork at the default (maximum-distance)
         // camera position. Keep the image centered and scale it with the player.
         var artworkScale = new ScaleTransform(1.0, 1.0);
-        var personArtwork = new Image
-        {
-            Source = (PhotoBrush("person.webp") as ImageBrush)?.ImageSource
-                ?? throw new InvalidOperationException("Не удалось загрузить Assets/Photos/person.webp."),
-            Stretch = Stretch.Uniform,
-            StretchDirection = StretchDirection.Both,
-            SnapsToDevicePixels = true,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            IsHitTestVisible = false,
-            RenderTransformOrigin = new Point(.5, .5),
-            RenderTransform = artworkScale
-        };
+        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
+        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
 
-        // The photo follows the same camera zoom ratio as the 3D player.
-        // Both remain centered, so neither layer drifts relative to the other.
+        // Both artwork planes follow the player's camera zoom and remain aligned.
         profileSkinViewer.ZoomChanged += zoom =>
         {
             artworkScale.ScaleX = zoom;
@@ -126,7 +114,7 @@ public partial class MainWindow : Window
         artworkScale.ScaleX = profileSkinViewer.ZoomFactor;
         artworkScale.ScaleY = profileSkinViewer.ZoomFactor;
 
-        var previewSurface = CreateProfilePreviewSurface(profileSkinViewer, personArtwork);
+        var previewSurface = CreateProfilePreviewSurface(profileSkinViewer, personArtwork, foregroundArtwork);
 
         profileSkinPreviewHost = new Border
         {
@@ -144,15 +132,41 @@ public partial class MainWindow : Window
     }
 
 
-    private static Grid CreateProfilePreviewSurface(MinecraftSkinViewer viewer, Image personArtwork)
+    private static Image CreateProfileArtwork(string assetName, ScaleTransform artworkScale)
+    {
+        var source = (PhotoBrush(assetName) as ImageBrush)?.ImageSource
+            ?? throw new InvalidOperationException($"Не удалось загрузить Assets/Photos/{assetName}.");
+        return new Image
+        {
+            Source = source,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.Both,
+            SnapsToDevicePixels = true,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            IsHitTestVisible = false,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = artworkScale
+        };
+    }
+
+    private static Grid CreateProfilePreviewSurface(
+        MinecraftSkinViewer viewer, Image personArtwork, Image foregroundArtwork)
     {
         var previewSurface = new Grid
         {
             ClipToBounds = true,
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21))
         };
+
+        // Back-to-front composition: distant scene, distant leaves, transparent
+        // foreground artwork, middle leaves, player, then occasional close leaves.
         previewSurface.Children.Add(personArtwork);
+        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Far));
+        previewSurface.Children.Add(foregroundArtwork);
+        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Middle));
         previewSurface.Children.Add(viewer);
+        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Near));
 
         var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
         void UpdatePreviewClip()
@@ -204,29 +218,18 @@ public partial class MainWindow : Window
         // host child with the 3D viewer alone drops the person.webp background.
         // Restore the complete background image together with the 3D viewer.
         var artworkScale = new ScaleTransform(1.0, 1.0);
-        var personArtwork = new Image
-        {
-            Source = (PhotoBrush("person.webp") as ImageBrush)?.ImageSource
-                ?? throw new InvalidOperationException("Не удалось загрузить Assets/Photos/person.webp."),
-            Stretch = Stretch.Uniform,
-            StretchDirection = StretchDirection.Both,
-            SnapsToDevicePixels = true,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            IsHitTestVisible = false,
-            RenderTransformOrigin = new Point(.5, .5),
-            RenderTransform = artworkScale
-        };
+        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
+        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
         replacement.ZoomChanged += zoom =>
         {
-            artworkScale.ScaleX = 1.10 * zoom;
-            artworkScale.ScaleY = 1.10 * zoom;
+            artworkScale.ScaleX = zoom;
+            artworkScale.ScaleY = zoom;
         };
         artworkScale.ScaleX = replacement.ZoomFactor;
         artworkScale.ScaleY = replacement.ZoomFactor;
 
         profileSkinViewer = replacement;
-        profileSkinPreviewHost.Child = CreateProfilePreviewSurface(replacement, personArtwork);
+        profileSkinPreviewHost.Child = CreateProfilePreviewSurface(replacement, personArtwork, foregroundArtwork);
     }
 
     private static System.Windows.Media.Imaging.BitmapSource LoadSkinBitmap(string base64)
