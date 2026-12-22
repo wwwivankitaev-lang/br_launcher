@@ -20,7 +20,6 @@ public enum LeafParticleDepth
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
-    private const int SpriteCellSize = 40;
     private const double BaseSpriteSize = 20;
     private static readonly BitmapSource[] Sprites = LoadSprites();
 
@@ -63,35 +62,7 @@ public sealed class LeafParticleLayer : FrameworkElement
         Unloaded += OnUnloaded;
     }
 
-    private static BitmapSource[] LoadSprites()
-    {
-        var uri = new Uri("pack://application:,,,/Assets/Leaves/leaf-sprites.png", UriKind.Absolute);
-        var resource = Application.GetResourceStream(uri)
-            ?? throw new InvalidOperationException("Не найден спрайт-лист листьев: Assets/Leaves/leaf-sprites.png");
-
-        var atlas = new BitmapImage();
-        using (resource.Stream)
-        {
-            atlas.BeginInit();
-            atlas.CacheOption = BitmapCacheOption.OnLoad;
-            atlas.StreamSource = resource.Stream;
-            atlas.EndInit();
-        }
-        atlas.Freeze();
-
-        if (atlas.PixelWidth != SpriteCellSize * 6 || atlas.PixelHeight != SpriteCellSize)
-            throw new InvalidOperationException("Некорректный размер спрайт-листа листьев.");
-
-        var sprites = new BitmapSource[6];
-        for (var i = 0; i < sprites.Length; i++)
-        {
-            var sprite = new CroppedBitmap(atlas, new Int32Rect(i * SpriteCellSize, 0, SpriteCellSize, SpriteCellSize));
-            sprite.Freeze();
-            sprites[i] = sprite;
-        }
-
-        return sprites;
-    }
+    private static BitmapSource[] LoadSprites() => LeafSpriteData.CreateSprites();
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
