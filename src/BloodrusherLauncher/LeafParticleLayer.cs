@@ -19,16 +19,20 @@ public enum LeafParticleDepth
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
-    private static readonly string[] LeafPixels =
+    // Ten hand-authored 8x8 pixel silhouettes. Digits map to the warm leaf palette;
+    // zero is transparent. Keeping the masks pixel-aligned avoids blurred edges.
+    private static readonly string[][] LeafShapes =
     {
-        "00011000",
-        "00122100",
-        "01233210",
-        "12344321",
-        "01233210",
-        "00122100",
-        "00011000",
-        "00001000"
+        new[] { "00011000", "00122100", "01233210", "12344321", "01233210", "00122100", "00011000", "00001000" },
+        new[] { "00001000", "00012100", "00123210", "01234321", "12343210", "01232100", "00121000", "00010000" },
+        new[] { "00000000", "00011000", "00122100", "01233210", "12344321", "01233210", "00122100", "00011000" },
+        new[] { "00000000", "00110000", "01221000", "12332100", "01233210", "00123321", "00012310", "00001000" },
+        new[] { "00010000", "00121000", "01232100", "12343210", "01234321", "00123310", "00012100", "00001000" },
+        new[] { "00000000", "00010000", "00121000", "01232100", "12343210", "01232100", "00121000", "00010000" },
+        new[] { "00000000", "00011000", "00122100", "01233210", "12344321", "00133210", "00012100", "00001000" },
+        new[] { "00001000", "00012100", "00123210", "01234321", "12343210", "01232100", "00121000", "00010000" },
+        new[] { "00000000", "00100000", "01210000", "12321000", "01232100", "00123210", "00012321", "00001210" },
+        new[] { "00000000", "00011000", "00123100", "01234310", "12343210", "01232100", "00121000", "00010000" }
     };
 
     private readonly Particle[] particles;
@@ -152,6 +156,7 @@ public sealed class LeafParticleLayer : FrameworkElement
             X = Random.Shared.NextDouble() * Math.Max(ActualWidth, 1),
             Y = randomizeY ? Random.Shared.NextDouble() * Math.Max(ActualHeight, 1) : -24,
             Scale = scale,
+            ShapeIndex = Random.Shared.Next(LeafShapes.Length),
             Speed = minimumSpeed + Random.Shared.NextDouble() * (maximumSpeed - minimumSpeed),
             Drift = (Random.Shared.NextDouble() - 0.5) * horizontalDrift,
             WobbleAmplitude = 5 + Random.Shared.NextDouble() * 11,
@@ -170,12 +175,13 @@ public sealed class LeafParticleLayer : FrameworkElement
         foreach (var particle in particles)
         {
             var cell = cellSize * particle.Scale;
+            var leafPixels = LeafShapes[particle.ShapeIndex];
             drawingContext.PushTransform(new RotateTransform(
                 particle.Angle, particle.X, particle.Y));
 
-            for (var row = 0; row < LeafPixels.Length; row++)
+            for (var row = 0; row < leafPixels.Length; row++)
             {
-                var pixels = LeafPixels[row];
+                var pixels = leafPixels[row];
                 for (var column = 0; column < pixels.Length; column++)
                 {
                     var paletteIndex = pixels[column] - '0';
@@ -202,6 +208,7 @@ public sealed class LeafParticleLayer : FrameworkElement
         public double X;
         public double Y;
         public double Scale;
+        public int ShapeIndex;
         public double Speed;
         public double Drift;
         public double WobbleAmplitude;
