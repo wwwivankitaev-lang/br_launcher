@@ -20,20 +20,15 @@ public enum LeafParticleDepth
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
-    // Ten hand-authored 8x8 pixel silhouettes. Digits map to the warm leaf palette;
-    // zero is transparent. Keeping the masks pixel-aligned avoids blurred edges.
+    // Five compact 8x8 red-leaf sprites. Digits map to transparent + four
+    // crimson shades; every cell is drawn independently for hard pixel edges.
     private static readonly string[][] LeafShapes =
     {
         new[] { "00011000", "00122100", "01233210", "12344321", "01233210", "00122100", "00011000", "00001000" },
         new[] { "00001000", "00012100", "00123210", "01234321", "12343210", "01232100", "00121000", "00010000" },
         new[] { "00000000", "00011000", "00122100", "01233210", "12344321", "01233210", "00122100", "00011000" },
         new[] { "00000000", "00110000", "01221000", "12332100", "01233210", "00123321", "00012310", "00001000" },
-        new[] { "00010000", "00121000", "01232100", "12343210", "01234321", "00123310", "00012100", "00001000" },
-        new[] { "00000000", "00010000", "00121000", "01232100", "12343210", "01232100", "00121000", "00010000" },
-        new[] { "00000000", "00011000", "00122100", "01233210", "12344321", "00133210", "00012100", "00001000" },
-        new[] { "00001000", "00012100", "00123210", "01234321", "12343210", "01232100", "00121000", "00010000" },
-        new[] { "00000000", "00100000", "01210000", "12321000", "01232100", "00123210", "00012321", "00001210" },
-        new[] { "00000000", "00011000", "00123100", "01234310", "12343210", "01232100", "00121000", "00010000" }
+        new[] { "00010000", "00121000", "01232100", "12343210", "01234321", "00123310", "00012100", "00001000" }
     };
 
     private readonly Particle[] particles;
@@ -239,8 +234,16 @@ public sealed class LeafParticleLayer : FrameworkElement
     {
         base.OnRender(drawingContext);
 
+        // WPF may invoke OnRender during the first layout pass, before the
+        // layer has a usable size and before particle slots are populated.
+        if (!particlesInitialized)
+            return;
+
         foreach (var particle in particles)
         {
+            if (particle is null)
+                continue;
+
             var cell = cellSize * particle.Scale;
             var leafPixels = LeafShapes[particle.ShapeIndex];
             drawingContext.PushOpacity(particle.Opacity);
