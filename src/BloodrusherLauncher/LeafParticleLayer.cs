@@ -19,7 +19,10 @@ public enum LeafParticleDepth
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
-    private const double BaseSpriteSize = 20;
+    // The source sprites contain detailed pixel-art silhouettes. A 20 px
+    // base made them read as tiny specks in the launcher; 38 px keeps their
+    // pixel edges crisp while giving each depth layer a clearly visible size.
+    private const double BaseSpriteSize = 38;
     private static readonly BitmapSource[] Sprites = LeafSpriteData.CreateSprites();
 
     private readonly Particle[] particles;
@@ -45,9 +48,9 @@ public sealed class LeafParticleLayer : FrameworkElement
         (int count, double minScale, double maxScale, double minSpeed,
             double maxSpeed, double drift) = depth switch
         {
-            LeafParticleDepth.Far => (10, 0.34, 0.52, 9, 17, 5),
-            LeafParticleDepth.Middle => (3, 0.62, 0.92, 17, 29, 10),
-            _ => (3, 1.05, 1.62, 27, 46, 16)
+            LeafParticleDepth.Far => (10, 0.55, 0.75, 9, 17, 5),
+            LeafParticleDepth.Middle => (3, 0.85, 1.20, 17, 29, 10),
+            _ => (3, 1.25, 1.65, 27, 46, 16)
         };
 
         minimumScale = minScale;
