@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 
@@ -44,6 +45,7 @@ public sealed class LeafParticleLayer : FrameworkElement
     private readonly double cellSize;
     private readonly Brush[] palette;
     private long previousTimestamp;
+    private bool particlesInitialized;
 
     public LeafParticleLayer(LeafParticleDepth depth)
     {
@@ -68,9 +70,6 @@ public sealed class LeafParticleLayer : FrameworkElement
         palette = CreatePalette(alpha);
         particles = new Particle[count];
 
-        for (var i = 0; i < particles.Length; i++)
-            particles[i] = CreateParticle(randomizeY: true);
-
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -80,10 +79,10 @@ public sealed class LeafParticleLayer : FrameworkElement
         var colors = new[]
         {
             Color.FromArgb(0, 0, 0, 0),
-            Color.FromArgb(alpha, 166, 60, 20),
-            Color.FromArgb(alpha, 214, 80, 24),
-            Color.FromArgb(alpha, 244, 127, 32),
-            Color.FromArgb(alpha, 255, 179, 71)
+            Color.FromArgb(alpha, 74, 18, 29),
+            Color.FromArgb(alpha, 112, 20, 35),
+            Color.FromArgb(alpha, 157, 27, 39),
+            Color.FromArgb(alpha, 190, 38, 43)
         };
 
         var brushes = new Brush[colors.Length];
@@ -100,6 +99,7 @@ public sealed class LeafParticleLayer : FrameworkElement
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         previousTimestamp = Stopwatch.GetTimestamp();
+        InitializeParticlesWhenSized();
         CompositionTarget.Rendering -= OnRendering;
         CompositionTarget.Rendering += OnRendering;
     }
@@ -119,7 +119,15 @@ public sealed class LeafParticleLayer : FrameworkElement
         if (ActualWidth <= 0 || ActualHeight <= 0)
             return;
 
-        foreach (var particle in particles)
+        if (!particlesInitialized)
+            InitializeParticlesWhenSized();
+
+        if (!particlesInitialized)
+            return;
+
+        for (var i = 0; i < particles.Length; i++)
+        {
+            var particle = particles[i];
         {
             particle.Age += elapsed;
             particle.X += (particle.Drift +
@@ -133,7 +141,7 @@ public sealed class LeafParticleLayer : FrameworkElement
                 var replacement = CreateParticle(randomizeY: false);
                 replacement.Y = -12 * replacement.Scale;
                 replacement.X = Random.Shared.NextDouble() * ActualWidth;
-                particles[Array.IndexOf(particles, particle)] = replacement;
+                particles[i] = replacement;
             }
             else if (particle.X < -48)
             {
@@ -146,6 +154,35 @@ public sealed class LeafParticleLayer : FrameworkElement
         }
 
         InvalidateVisual();
+    }
+
+    private void InitializeParticlesWhenSized()
+    {
+        if (particlesInitialized || ActualWidth <= 0 || ActualHeight <= 0)
+            return;
+
+        // Stratify particles across a shuffled grid so the first frame is spread
+        // over the full layer instead of clustering near the origin before layout.
+        var columns = (int)Math.Ceiling(Math.Sqrt(particles.Length));
+        var rows = (int)Math.Ceiling(particles.Length / (double)columns);
+        var cells = Enumerable.Range(0, columns * rows).ToArray();
+        for (var i = cells.Length - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (cells[i], cells[j]) = (cells[j], cells[i]);
+        }
+
+        for (var i = 0; i < particles.Length; i++)
+        {
+            var column = cells[i] % columns;
+            var row = cells[i] / columns;
+            var particle = CreateParticle(randomizeY: false);
+            particle.X = (column + 0.15 + Random.Shared.NextDouble() * 0.7) * ActualWidth / columns;
+            particle.Y = (row + 0.15 + Random.Shared.NextDouble() * 0.7) * ActualHeight / rows;
+            particles[i] = particle;
+        }
+
+        particlesInitialized = true;
     }
 
     private Particle CreateParticle(bool randomizeY)
