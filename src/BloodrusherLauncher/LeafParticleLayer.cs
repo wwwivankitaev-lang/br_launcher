@@ -15,13 +15,12 @@ public enum LeafParticleDepth
 }
 
 /// <summary>
-/// Animated red pixel leaves. The six sprite variants are loaded from the
-/// supplied transparent PNG atlas; the artwork itself is never redrawn.
+/// Animated red pixel leaves loaded from the five supplied WebP resources.
 /// </summary>
 public sealed class LeafParticleLayer : FrameworkElement
 {
     private const double BaseSpriteSize = 20;
-    private static readonly BitmapSource[] Sprites = LoadSprites();
+    private static readonly BitmapSource[] Sprites = LeafSpriteData.CreateSprites();
 
     private readonly Particle[] particles;
     private readonly LeafParticleDepth depth;
@@ -61,8 +60,6 @@ public sealed class LeafParticleLayer : FrameworkElement
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
-
-    private static BitmapSource[] LoadSprites() => LeafSpriteData.CreateSprites();
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -201,19 +198,23 @@ public sealed class LeafParticleLayer : FrameworkElement
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);
-        if (!particlesInitialized)
+        if (!particlesInitialized || Sprites.Length == 0)
             return;
 
         foreach (var particle in particles)
         {
-            if (particle is null)
+            if (particle is null || (uint)particle.ShapeIndex >= (uint)Sprites.Length)
+                continue;
+
+            var sprite = Sprites[particle.ShapeIndex];
+            if (sprite is null)
                 continue;
 
             var size = BaseSpriteSize * particle.Scale;
             drawingContext.PushOpacity(particle.Opacity);
             drawingContext.PushTransform(new RotateTransform(particle.Angle, particle.X, particle.Y));
             drawingContext.DrawImage(
-                Sprites[particle.ShapeIndex],
+                sprite,
                 new Rect(particle.X - size / 2, particle.Y - size / 2, size, size));
             drawingContext.Pop();
             drawingContext.Pop();
