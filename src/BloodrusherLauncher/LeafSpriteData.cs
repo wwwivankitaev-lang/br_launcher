@@ -10,7 +10,7 @@ namespace BloodrusherLauncher;
 
 /// <summary>
 /// Loads the five original leaf variants from the project's WebP resources.
-/// ImageSharp decodes WebP; WPF receives lossless BGRA pixel buffers.
+/// ImageSharp decodes WebP directly into BGRA pixel buffers for WPF.
 /// </summary>
 internal static class LeafSpriteData
 {
@@ -39,26 +39,16 @@ internal static class LeafSpriteData
             ?? throw new FileNotFoundException($"Не найден ресурс листа: {fileName}");
 
         using var stream = resource.Stream;
-        using var image = Image.Load<Rgba32>(stream);
+        using var image = Image.Load<Bgra32>(stream);
 
         var width = image.Width;
         var height = image.Height;
         var stride = checked(width * 4);
-        var rgba = new byte[checked(stride * height)];
-        image.CopyPixelDataTo(rgba);
-
-        // WPF's Bgra32 channel order is blue, green, red, alpha.
-        var bgra = new byte[rgba.Length];
-        for (var offset = 0; offset < rgba.Length; offset += 4)
-        {
-            bgra[offset] = rgba[offset + 2];
-            bgra[offset + 1] = rgba[offset + 1];
-            bgra[offset + 2] = rgba[offset];
-            bgra[offset + 3] = rgba[offset + 3];
-        }
+        var pixels = new byte[checked(stride * height)];
+        image.CopyPixelDataTo(pixels);
 
         var bitmap = BitmapSource.Create(
-            width, height, 96, 96, PixelFormats.Bgra32, null, bgra, stride);
+            width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
         bitmap.Freeze();
         return bitmap;
     }
