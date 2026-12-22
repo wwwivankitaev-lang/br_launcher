@@ -5,6 +5,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.IO;
 
 namespace BloodrusherLauncher;
 
@@ -37,7 +39,7 @@ public partial class MainWindow : Window
         characterActions.Children.Add(B("+ Создать персонажа"));
         character.Children.Add(characterActions);
 
-        var upload = B("⇧   Загрузить скин", (s, e) => profileSkinViewer?.OpenSkinDialog());
+        var upload = B("⇧   Загрузить скин", (s, e) =>\n        {\n            if (profileSkinViewer is not null) profileSkinViewer.OpenSkinDialog();\n            else ToastMsg("3D-персонаж ещё загружается");\n        });
         upload.HorizontalAlignment = HorizontalAlignment.Stretch;
         upload.VerticalAlignment = VerticalAlignment.Top;
         upload.Height = 38;
@@ -84,39 +86,9 @@ public partial class MainWindow : Window
 
     private FrameworkElement BuildMinecraftCharacterPreview()
     {
-        // Offline fallback skin; user can replace it through the upload action.
-        const string steveSkinBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADY0lEQVR4Xu2ZP2/UQBTEU4ciRSISRRFKCDUFBXU+AE26FCDRIVHzQVLyzeiQUkEQVSQaEDIZS3N6+d3a672zT/iyoxut7fd2/Wb8b33e2cng6f5+c3x42LiNy2rfXL5trt59bKllrnO8KeD9kcxbCRL67Pi4Faw2Lqv1zhgftYgedO2na3sxdJSfn54uBHpZrWIWn+IoBWTQt4++2GBYbMoAtTrNfeTJTVwCfSL7YoORM8Db//78/oC+FDje7JC7BESKNxXjeLODhbuNy2p/f/2yJNxUjOPNDrnH4KYM4P4ZXxk5gVPHWU8X2J/xlaEB+07xqeOsJ4Wu/sxbCRos3ti8g3iXHxpXLPWU6OvPeiLcP4qO+3Kc/YqQK7AkvrUG7O4+adn8umua+5ub1ylwSgO07vG97PjDXoXIFSheXl41Z2cvFgZoWdsocCoD4jYb0BUvRnx7U3HxdFOrO+63H3fN9fXn5s/9Y03Usrb5zhz7iB6Pb4ekY+8/fGrJ2laFx/N++tYfGKBli1ar53juOS/GPhwvt66Cvd4WtCY4dtxGxn4LnJ+fN6KTIm5ubtKdAnJHnEc9Ho1YdBc4Fg8K84tRDRjRABfFoqsB/5MBFkx6R110nguJdNxFeTzmxfwUc7EclUe9S6Bw8+TkpDk4OEhSsSEGuNh1DOCZYnKMFJVHvUug8DEM0I4Vc7FeZl7MTzEXy1F51LsECh/LgMgpDODZEs+ajRrAAkQW21d0n8i+GMepBlQDttQA1mUeHR0lyTzqXQI7iAaF04BXL18vCZqdAWGitwTN/FKMoKBHZ0C85uK1lyLzhuRTUJcB0lJiwIVw30xiQOos8NFOsS+fc/1SUrhx0f5aVlRUVKShGxG3VVRUDIInJxU71YyKdcApcpwqp6bQJMfbeuReggbBLzrcPgcUGxDf7Ai9+TGfb4OMj429vb1mHXK82YGCSsnxKqaG786+FksvmfgniTj0D47/BtWAasAjM8CFkvx3lnQe/yCN4rsYc1nPxsGPJvxy1EV/eaJ4kdNZshqwTQbw9BYpmKwGVAOqAQuyb64/c6mnGBRfagA/cnZ95Y3kR9HRcXt724jcngLFi+7PwmdhAGdufeBX49TX4z4ol8JLDeDrbympvxgUXw0oNIBz/VKynlL8A2pCifZGHIBsAAAAAElFTkSuQmCC";
-        // PageContent is rebuilt on every navigation. WPF 3D controls are not
-        // safely reusable after their visual tree has been detached, so retain
-        // only the decoded bitmap and create a fresh viewer for each Profile()
-        // invocation. This gives every visit a new Viewport3D and composition host.
-        if (profileSkinViewer?.SkinSource is BitmapSource previousSkin)
-            profileSkinBitmap = previousSkin;
-
-        profileSkinBitmap ??= LoadSkinBitmap(steveSkinBase64);
-        profileSkinViewer = new MinecraftSkinViewer(profileSkinBitmap);
-
-        profileSkinViewer.Height = 560;
-        profileSkinViewer.MinHeight = 500;
-
-        // Show the complete background artwork at the default (maximum-distance)
-        // camera position. Keep the image centered and scale it with the player.
-        var artworkScale = new ScaleTransform(1.0, 1.0);
-        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
-        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
-
-        // Both artwork planes follow the player's camera zoom and remain aligned.
-        profileSkinViewer.ZoomChanged += zoom =>
-        {
-            artworkScale.ScaleX = zoom;
-            artworkScale.ScaleY = zoom;
-        };
-        artworkScale.ScaleX = profileSkinViewer.ZoomFactor;
-        artworkScale.ScaleY = profileSkinViewer.ZoomFactor;
-
-        var previewSurface = CreateProfilePreviewSurface(profileSkinViewer, personArtwork, foregroundArtwork);
-
-        profileSkinPreviewHost = new Border
+        // Keep page navigation responsive: creating the pixel-perfect 3D mesh is
+        // expensive and must not run inside the navigation button's click stack.
+        var host = new Border
         {
             Height = 560,
             MinHeight = 500,
@@ -126,11 +98,102 @@ public partial class MainWindow : Window
             BorderBrush = new SolidColorBrush(Color.FromRgb(68, 43, 53)),
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21)),
             ClipToBounds = true,
-            Child = previewSurface
+            Child = CreateProfilePreviewPlaceholder("Загружаем 3D-персонажа…")
         };
-        return profileSkinPreviewHost;
+
+        profileSkinPreviewHost = host;
+        host.Loaded += (_, _) =>
+        {
+            host.Dispatcher.BeginInvoke(DispatcherPriority.Background,
+                new Action(() => InitializeProfileSkinViewer(host)));
+        };
+        return host;
     }
 
+    private static FrameworkElement CreateProfilePreviewPlaceholder(string message)
+    {
+        return new Grid
+        {
+            Background = new SolidColorBrush(Color.FromRgb(20, 15, 21)),
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = message,
+                    Foreground = new SolidColorBrush(Color.FromRgb(184, 173, 181)),
+                    FontSize = 12,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextAlignment = TextAlignment.Center,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(20)
+                }
+            }
+        };
+    }
+
+    private void InitializeProfileSkinViewer(Border host)
+    {
+        if (activePage != "Профиль" || !ReferenceEquals(profileSkinPreviewHost, host) ||
+            !host.IsLoaded || !host.IsVisible || profileSkinViewer is not null)
+            return;
+
+        try
+        {
+            const string steveSkinBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADY0lEQVR4Xu2ZP2/UQBTEU4ciRSISRRFKCDUFBXU+AE26FCDRIVHzQVLyzeiQUkEQVSQaEDIZS3N6+d3a672zT/iyoxut7fd2/Wb8b33e2cng6f5+c3x42LiNy2rfXL5trt59bKllrnO8KeD9kcxbCRL67Pi4Faw2Lqv1zhgftYgedO2na3sxdJSfn54uBHpZrWIWn+IoBWTQt4++2GBYbMoAtTrNfeTJTVwCfSL7YoORM8Db//78/oC+FDje7JC7BESKNxXjeLODhbuNy2p/f/2yJNxUjOPNDrnH4KYM4P4ZXxk5gVPHWU8X2J/xlaEB+07xqeOsJ4Wu/sxbCRos3ti8g3iXHxpXLPWU6OvPeiLcP4qO+3Kc/YqQK7AkvrUG7O4+adn8umua+5ub1ylwSgO07vG97PjDXoXIFSheXl41Z2cvFgZoWdsocCoD4jYb0BUvRnx7U3HxdFOrO+63H3fN9fXn5s/9Y03Usrb5zhz7iB6Pb4ekY+8/fGrJ2laFx/N++tYfGKBli1ar53juOS/GPhwvt66Cvd4WtCY4dtxGxn4LnJ+fN6KTIm5ubtKdAnJHnEc9Ho1YdBc4Fg8K84tRDRjRABfFoqsB/5MBFkx6R110nguJdNxFeTzmxfwUc7EclUe9S6Bw8+TkpDk4OEhSsSEGuNh1DOCZYnKMFJVHvUug8DEM0I4Vc7FeZl7MTzEXy1F51LsECh/LgMgpDODZEs+ajRrAAkQW21d0n8i+GMepBlQDttQA1mUeHR0lyTzqXQI7iAaF04BXL18vCZqdAWGitwTN/FKMoKBHZ0C85uK1lyLzhuRTUJcB0lJiwIVw30xiQOos8NFOsS+fc/1SUrhx0f5aVlRUVKShGxG3VVRUDIInJxU71YyKdcApcpwqp6bQJMfbeuReggbBLzrcPgcUGxDf7Ai9+TGfb4OMj429vb1mHXK82YGCSsnxKqaG786+FksvmfgniTj0D47/BtWAasAjM8CFkvx3lnQe/yCN4rsYc1nPxsGPJvxy1EV/eaJ4kdNZshqwTQbw9BYpmKwGVAOqAQuyb64/c6mnGBRfagA/cnZ95Y3kR9HRcXt724jcngLFi+7PwmdhAGdufeBX49TX4z4ol8JLDeDrbympvxgUXw0oNIBz/VKynlL8A2pCifZGHIBsAAAAAElFTkSuQmCC";
+
+            if (profileSkinViewer?.SkinSource is BitmapSource previousSkin)
+                profileSkinBitmap = previousSkin;
+
+            profileSkinBitmap ??= LoadSkinBitmap(steveSkinBase64);
+            var viewer = new MinecraftSkinViewer(profileSkinBitmap)
+            {
+                Height = 560,
+                MinHeight = 500
+            };
+
+            var artworkScale = new ScaleTransform(1.0, 1.0);
+            var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
+            var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
+
+            viewer.ZoomChanged += zoom =>
+            {
+                artworkScale.ScaleX = zoom;
+                artworkScale.ScaleY = zoom;
+            };
+            artworkScale.ScaleX = viewer.ZoomFactor;
+            artworkScale.ScaleY = viewer.ZoomFactor;
+
+            var surface = CreateProfilePreviewSurface(viewer, personArtwork, foregroundArtwork);
+            profileSkinViewer = viewer;
+            host.Child = surface;
+        }
+        catch (Exception ex)
+        {
+            LogProfilePreviewException(ex);
+            host.Child = CreateProfilePreviewPlaceholder(
+                "Не удалось загрузить 3D-персонажа. Подробности записаны в журнал лаунчера.");
+        }
+    }
+
+    private static void LogProfilePreviewException(Exception exception)
+    {
+        try
+        {
+            var directory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "BloodrusherLauncher", "Logs");
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, "profile-preview.log");
+            File.AppendAllText(path,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] Ошибка превью профиля{Environment.NewLine}" +
+                exception + Environment.NewLine + new string('-', 72) + Environment.NewLine);
+        }
+        catch
+        {
+            // Logging must never turn a recoverable preview failure into a crash.
+        }
+    }
 
     private static Image CreateProfileArtwork(string assetName, ScaleTransform artworkScale)
     {
