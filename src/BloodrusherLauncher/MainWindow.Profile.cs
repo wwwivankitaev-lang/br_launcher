@@ -39,7 +39,11 @@ public partial class MainWindow : Window
         characterActions.Children.Add(B("+ Создать персонажа"));
         character.Children.Add(characterActions);
 
-        var upload = B("⇧   Загрузить скин", (s, e) =>\n        {\n            if (profileSkinViewer is not null) profileSkinViewer.OpenSkinDialog();\n            else ToastMsg("3D-персонаж ещё загружается");\n        });
+        var upload = B("⇧   Загрузить скин", (s, e) =>
+        {
+            if (profileSkinViewer is not null) profileSkinViewer.OpenSkinDialog();
+            else ToastMsg("3D-персонаж ещё загружается");
+        });
         upload.HorizontalAlignment = HorizontalAlignment.Stretch;
         upload.VerticalAlignment = VerticalAlignment.Top;
         upload.Height = 38;
