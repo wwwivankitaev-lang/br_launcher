@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private bool carouselTransitioning;
     private bool disableCardHover;
     private bool isClosing;
+    private bool windowWasMinimized;
     private bool ambientSuspended;
     private bool isAdjustingAspectRatio;
     private System.Windows.Threading.DispatcherOperation? responsiveRefreshOperation;
@@ -83,17 +84,29 @@ public partial class MainWindow : Window
             ResumeAmbientEffects();
             ScheduleResponsiveRefresh();
             QueueScrollBarThemeRefresh();
-            QueueProfileSkinViewerRefresh();
+            if (windowWasMinimized)
+            {
+                windowWasMinimized = false;
+                QueueProfileSkinViewerRefresh();
+            }
         };
         StateChanged += (_, _) =>
         {
             if (WindowState == WindowState.Minimized)
+            {
+                windowWasMinimized = true;
                 SuspendAmbientEffects();
+            }
             else if (IsActive)
             {
                 ResumeAmbientEffects();
                 ScheduleResponsiveRefresh();
                 QueueScrollBarThemeRefresh();
+                if (windowWasMinimized)
+                {
+                    windowWasMinimized = false;
+                    QueueProfileSkinViewerRefresh();
+                }
             }
         };
         Closed += (_, _) =>
@@ -104,6 +117,7 @@ public partial class MainWindow : Window
             activeToastTimers.Clear();
             responsiveRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation?.Abort();
+            profileSkinViewerRefreshOperation = null;
             SuspendAmbientEffects();
         };
         Navigate("Главная");
@@ -126,9 +140,8 @@ public partial class MainWindow : Window
             profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
             return;
 
-        // Only window activation requests a recovery pass. A newly-created
-        // viewer already owns a fresh viewport, so navigation and Loaded events
-        // must not schedule an extra scene rebuild.
+        // Recovery is queued only after a real minimize/restore cycle. The
+        // replacement control is created after layout has settled.
         profileSkinViewerRefreshOperation = Dispatcher.BeginInvoke(
             DispatcherPriority.Loaded,
             new Action(() =>
@@ -141,16 +154,22 @@ public partial class MainWindow : Window
     private void RefreshProfileSkinViewer()
     {
         if (!IsLoaded || isClosing || WindowState == WindowState.Minimized ||
-            activePage != "Профиль" || profileSkinPreviewHost is null || !profileSkinPreviewHost.IsLoaded)
+            activePage != "Профиль" || profileSkinPreviewHost is null ||
+            !profileSkinPreviewHost.IsLoaded || !profileSkinPreviewHost.IsVisible)
             return;
 
-        // Recover the existing viewer in place for both populated and empty
-        // profile states. This recreates the WPF 3D viewport/scene graph while
-        // preserving the current camera orientation, zoom, skin and artwork.
-        if (profileSkinViewer is not null)
-            profileSkinViewer.RefreshAfterWindowActivation();
-        else
+        try
+        {
+            // Recreate the complete viewer and preview surface for either profile
+            // state. Do not mutate a live Viewport3D graph after minimize/restore.
             SynchronizeCharacterPreview(recreateViewer: true);
+            ProfilePreviewDiagnostics.Write("window-restore-completed", "profile preview recreated");
+        }
+        catch (Exception ex)
+        {
+            ProfilePreviewDiagnostics.Write("window-restore-failed", ex.ToString());
+            ToastMsg("Не удалось восстановить 3D-просмотр. Подробности записаны в журнале.");
+        }
     }
 
     private void RefreshScrollBarTheme()
@@ -779,6 +798,9 @@ private void Navigate(string page)
         // viewers from being retained and ensuring the next visit creates one instance.
         if (activePage == "Профиль" && page != "Профиль")
         {
+            if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
+                profileSkinViewerRefreshOperation.Abort();
+            profileSkinViewerRefreshOperation = null;
             ReleaseProfileSkinViewer();
             ReleaseProfileCharacterControls();
         }
