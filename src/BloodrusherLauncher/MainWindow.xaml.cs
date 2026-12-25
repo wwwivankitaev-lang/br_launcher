@@ -163,10 +163,10 @@ public partial class MainWindow : Window
 
         try
         {
-            // Recreate the complete viewer and preview surface for either profile
-            // state. Do not mutate a live Viewport3D graph after minimize/restore.
+            // Recreate the WPF viewer from frozen cached geometry after a real
+            // minimize/restore cycle. Never revive the old Viewport3D instance.
             SynchronizeCharacterPreview(recreateViewer: true);
-            ProfilePreviewDiagnostics.Write("window-restore-completed", "profile preview recreated");
+            ProfilePreviewDiagnostics.Write("window-restore-completed", "new viewer attached from prepared geometry");
         }
         catch (Exception ex)
         {
@@ -796,9 +796,8 @@ private void Navigate(string page)
     {
         carouselTimer.Stop();
 
-        // A page owns its 3D preview only while the profile is active.
-        // Detach and release it before clearing the page tree, preventing stale
-        // viewers from being retained and ensuring the next visit creates one instance.
+        // A page owns only its live WPF viewer. Keep immutable prepared skin
+        // data in the shared cache, but always release the Viewport3D on navigation.
         if (activePage == "Профиль" && page != "Профиль")
         {
             if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
