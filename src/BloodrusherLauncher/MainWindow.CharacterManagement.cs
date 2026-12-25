@@ -229,7 +229,7 @@ public partial class MainWindow
         };
         grid.Children.Add(avatar);
 
-        var name = T(ActiveLocalCharacter?.Name ?? "Пусто", 10, true);
+        var name = T(ActiveLocalCharacter?.Name ?? "Персонаж отсутствует", 10, true);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(7, 0, 3, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
