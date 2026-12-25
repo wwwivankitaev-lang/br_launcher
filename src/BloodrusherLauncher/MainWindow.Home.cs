@@ -14,6 +14,7 @@ public partial class MainWindow : Window
 {
 private void Home()
     {
+        EnsureLocalCharactersLoaded();
         homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch };
         // Allocate dashboard sections by their real vertical demand.
         // Artwork cards stretch to each grid cell; their images crop to fill that exact area.
@@ -40,6 +41,10 @@ private void Home()
         var status = TwoColumns(.9, 2.1);
         status.Margin = new Thickness(0);
         var play = B("▶   Играть", (s,e) => ToastMsg("Запуск Minecraft пока не подключён"));
+        play.IsEnabled = ActiveLocalCharacter is not null;
+        play.ToolTip = ActiveLocalCharacter is null
+            ? "Сначала создайте или выберите игрового персонажа в профиле"
+            : "Запуск Minecraft";
         play.Style = (Style)FindResource("PrimaryButtonStyle");
         play.MinHeight = 68; play.FontSize = 17; play.FontWeight = FontWeights.Bold;
         play.Margin = new Thickness(0, 0, 9, 0);
