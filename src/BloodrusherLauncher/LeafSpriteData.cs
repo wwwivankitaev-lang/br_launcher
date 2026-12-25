@@ -9,8 +9,8 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace BloodrusherLauncher;
 
 /// <summary>
-/// Loads the five original leaf variants from the project's WebP resources.
-/// ImageSharp decodes WebP directly into BGRA pixel buffers for WPF.
+/// Reads compressed leaf resource bytes on the UI thread and decodes the sprites
+/// into frozen WPF bitmaps on the profile preparation worker.
 /// </summary>
 internal static class LeafSpriteData
 {
@@ -23,33 +23,45 @@ internal static class LeafSpriteData
         "Пиксельный красный листочек-3-converted.webp"
     ];
 
-    public static BitmapSource[] CreateSprites()
+    public static byte[][] ReadSpriteResources()
     {
-        var sprites = new BitmapSource[SpriteFiles.Length];
+        var resources = new byte[SpriteFiles.Length][];
         for (var i = 0; i < SpriteFiles.Length; i++)
-            sprites[i] = LoadSprite(SpriteFiles[i]);
+        {
+            var uri = new Uri($"pack://application:,,,/Assets/Leaves/{Uri.EscapeDataString(SpriteFiles[i])}");
+            var resource = Application.GetResourceStream(uri)
+                ?? throw new FileNotFoundException($"Не найден ресурс листа: {SpriteFiles[i]}");
 
-        return sprites;
+            using var stream = resource.Stream;
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            resources[i] = memory.ToArray();
+        }
+
+        return resources;
     }
 
-    private static BitmapSource LoadSprite(string fileName)
+    public static BitmapSource[] CreateSprites(byte[][] compressedResources)
     {
-        var uri = new Uri($"pack://application:,,,/Assets/Leaves/{Uri.EscapeDataString(fileName)}");
-        var resource = Application.GetResourceStream(uri)
-            ?? throw new FileNotFoundException($"Не найден ресурс листа: {fileName}");
+        ArgumentNullException.ThrowIfNull(compressedResources);
+        if (compressedResources.Length != SpriteFiles.Length)
+            throw new ArgumentException("Unexpected number of leaf sprite resources.", nameof(compressedResources));
 
-        using var stream = resource.Stream;
-        using var image = Image.Load<Bgra32>(stream);
+        var sprites = new BitmapSource[compressedResources.Length];
+        for (var i = 0; i < compressedResources.Length; i++)
+        {
+            using var stream = new MemoryStream(compressedResources[i], writable: false);
+            using var image = Image.Load<Bgra32>(stream);
+            var stride = checked(image.Width * 4);
+            var pixels = new byte[checked(stride * image.Height)];
+            image.CopyPixelDataTo(pixels);
 
-        var width = image.Width;
-        var height = image.Height;
-        var stride = checked(width * 4);
-        var pixels = new byte[checked(stride * height)];
-        image.CopyPixelDataTo(pixels);
+            var bitmap = BitmapSource.Create(
+                image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+            bitmap.Freeze();
+            sprites[i] = bitmap;
+        }
 
-        var bitmap = BitmapSource.Create(
-            width, height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
-        bitmap.Freeze();
-        return bitmap;
+        return sprites;
     }
 }
