@@ -34,6 +34,7 @@ public partial class MainWindow
     }
 
     private readonly List<LocalCharacter> localCharacters = new();
+    private readonly Dictionary<string, BitmapSource> characterHeadBitmapCache = new(StringComparer.Ordinal);
     private string? activeLocalCharacterId;
     private bool localCharactersLoaded;
     private bool showCreateCharacterPanel;
@@ -892,24 +893,48 @@ public partial class MainWindow
 
     private BitmapSource GetCharacterHead(LocalCharacter character)
     {
-        // The active skin was decoded during startup preview preparation (or
-        // when the character was selected). Reuse it instead of reading and
-        // decoding the same PNG again while constructing the Profile controls.
-        BitmapSource source = ReferenceEquals(character, ActiveLocalCharacter) && profileSkinBitmap is not null
+        var active = ReferenceEquals(character, ActiveLocalCharacter);
+        string cacheKey;
+        string? skinPath = null;
+        if (active && profileSkinBitmap is not null)
+        {
+            cacheKey = character.Id + "|active|" + character.SkinFile + "|" +
+                profileSkinBitmap.PixelWidth + "x" + profileSkinBitmap.PixelHeight;
+        }
+        else
+        {
+            skinPath = string.IsNullOrWhiteSpace(character.SkinFile)
+                ? null
+                : ResolveCharacterSkinPath(character.SkinFile);
+            if (skinPath is not null && File.Exists(skinPath))
+            {
+                var info = new FileInfo(skinPath);
+                cacheKey = character.Id + "|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
+            }
+            else
+            {
+                cacheKey = character.Id + "|default";
+            }
+        }
+
+        if (characterHeadBitmapCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        BitmapSource source = active && profileSkinBitmap is not null
             ? profileSkinBitmap
             : LoadSkinBitmap(DefaultSteveSkinBase64);
 
-        if (!ReferenceEquals(character, ActiveLocalCharacter) &&
-            !string.IsNullOrWhiteSpace(character.SkinFile))
+        if (!active && skinPath is not null && File.Exists(skinPath))
         {
-            var path = ResolveCharacterSkinPath(character.SkinFile);
-            if (path is not null && File.Exists(path))
-            {
-                try { source = LoadLocalSkin(path); }
-                catch { /* Keep the default Steve head if the cached skin is damaged. */ }
-            }
+            try { source = LoadLocalSkin(skinPath); }
+            catch { /* Keep the default Steve head if the cached skin is damaged. */ }
         }
-        return CreateCrispCharacterHead(source);
+
+        var head = CreateCrispCharacterHead(source);
+        if (characterHeadBitmapCache.Count >= 12)
+            characterHeadBitmapCache.Clear();
+        characterHeadBitmapCache[cacheKey] = head;
+        return head;
     }
 
     private static BitmapSource CreateCrispCharacterHead(BitmapSource skin)
