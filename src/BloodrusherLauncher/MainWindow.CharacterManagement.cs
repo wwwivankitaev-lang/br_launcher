@@ -198,7 +198,7 @@ public partial class MainWindow
 
     private void RebuildCharacterDropdown()
     {
-        if (characterDropdownPopup is null)
+        if (characterDropdownPopup is null || characterDropdownButton is null)
             return;
 
         var content = new StackPanel();
