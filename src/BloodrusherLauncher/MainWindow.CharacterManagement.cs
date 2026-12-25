@@ -313,6 +313,13 @@ public partial class MainWindow
             characterDropdownContentHost is null)
             return;
 
+        // Preserve the expanded footprint when switching from an empty slot
+        // into the create form, so the pointer does not end up outside a newly
+        // shortened panel and immediately cancel the form.
+        characterDropdownPanel.MinHeight = showCreateCharacterPanel
+            ? Math.Max(200, characterDropdownPanel.ActualHeight)
+            : 0;
+
         characterDropdownButton.Child = BuildCharacterSelectorContent();
         characterDropdownContentHost.Visibility =
             isCharacterDropdownOpen ? Visibility.Visible : Visibility.Collapsed;
