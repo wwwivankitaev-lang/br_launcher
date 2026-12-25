@@ -73,6 +73,7 @@ public partial class MainWindow : Window
             ApplyBackgroundPreset();
             StartAmbientBackground();
             QueueScrollBarThemeRefresh();
+            QueueProfilePreviewPreparation();
         };
         Deactivated += (_, _) =>
         {
@@ -118,6 +119,8 @@ public partial class MainWindow : Window
             responsiveRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation = null;
+            CancelProfilePreviewPreparation();
+            DisposeProfileSkinPreviewCache();
             SuspendAmbientEffects();
         };
         Navigate("Главная");
