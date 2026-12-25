@@ -79,8 +79,7 @@ public sealed class MinecraftSkinViewer : UserControl
     public event Action<double>? ZoomChanged;
 
     /// <summary>
-    /// Restores the preview zoom when the WPF 3D surface is recreated after
-    /// window deactivation (for example, while taking a desktop screenshot).
+    /// Number of independently transformed Minecraft body-part groups.
     /// </summary>
     public int RenderedPartCount => character.Children.Count;
 
@@ -96,7 +95,7 @@ public sealed class MinecraftSkinViewer : UserControl
     }
 
     public MinecraftSkinViewerState CaptureViewState()
-        => new(ZoomFactor, yaw.Angle + bodyFollowYaw.Angle, pitch.Angle).Normalize();
+        => new MinecraftSkinViewerState(ZoomFactor, yaw.Angle + bodyFollowYaw.Angle, pitch.Angle).Normalize();
 
     public void RestoreViewState(MinecraftSkinViewerState viewState)
     {
@@ -518,8 +517,8 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void BuildSceneGraph()
     {
-        // Recreate the scene graph only during an explicit activation recovery.
-        // The skin bitmap and pixel buffer remain owned by this viewer.
+        // Create the persistent scene root once. Skin-specific geometry is built
+        // separately and swapped transactionally by LoadSkin().
         scene.Children.Clear();
         // Subtle burgundy ambient fill keeps shadowed skin tones connected to the sunset scene.
         scene.Children.Add(new AmbientLight(Color.FromRgb(92, 72, 78)));
