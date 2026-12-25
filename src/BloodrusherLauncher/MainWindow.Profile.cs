@@ -221,6 +221,12 @@ public partial class MainWindow : Window
         return Convert.ToHexString(SHA256.HashData(pixels));
     }
 
+    private string GetPreparedProfileSkinKey(BitmapSource source)
+    {
+        var characterId = ActiveLocalCharacter?.Id ?? "empty-profile";
+        return characterId + "|" + GetSkinContentKey(source);
+    }
+
     private Task<PreparedMinecraftSkin> GetPreparedProfileSkinTask(BitmapSource source, string contentKey)
     {
         if (preparedProfileSkins.TryGetValue(contentKey, out var cached) && !cached.IsFaulted && !cached.IsCanceled)
@@ -281,7 +287,7 @@ public partial class MainWindow : Window
 
         var isEmptyState = CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter;
         var skin = GetCurrentProfileSkin();
-        var contentKey = GetSkinContentKey(skin);
+        var contentKey = GetPreparedProfileSkinKey(skin);
 
         if (!recreateViewer && profileSkinViewer is not null &&
             profileSkinPreviewIsEmpty == isEmptyState &&
@@ -318,7 +324,7 @@ public partial class MainWindow : Window
                 return;
 
             var currentSkin = GetCurrentProfileSkin();
-            if (!string.Equals(GetSkinContentKey(currentSkin), contentKey, StringComparison.Ordinal) ||
+            if (!string.Equals(GetPreparedProfileSkinKey(currentSkin), contentKey, StringComparison.Ordinal) ||
                 (CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter) != isEmptyState)
             {
                 SynchronizeCharacterPreview();
@@ -391,7 +397,7 @@ public partial class MainWindow : Window
         {
             EnsureLocalCharactersLoaded();
             var skin = GetCurrentProfileSkin();
-            var key = GetSkinContentKey(skin);
+            var key = GetPreparedProfileSkinKey(skin);
             var skinTask = GetPreparedProfileSkinTask(skin, key);
             var assetsTask = GetProfilePreviewAssetsTask();
             _ = LogStartupPreviewPreparationAsync(skinTask, assetsTask, stopwatch);
