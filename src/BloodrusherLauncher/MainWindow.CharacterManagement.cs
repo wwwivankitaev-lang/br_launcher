@@ -589,8 +589,10 @@ public partial class MainWindow
             Background = Brushes.Transparent,
             Cursor = enabled ? Cursors.Hand : Cursors.Arrow,
             ToolTip = enabled ? "Удалить персонажа" : tooltip,
-            IsEnabled = enabled,
-            Opacity = enabled ? 1 : .55
+            // Keep the hit target active even while visually disabled so a click
+            // on the trash glyph cannot bubble to the row and cancel confirmation.
+            IsEnabled = true,
+            Opacity = enabled ? 1 : .42
         };
         target.Children.Add(icon);
         target.MouseEnter += (_, _) =>
