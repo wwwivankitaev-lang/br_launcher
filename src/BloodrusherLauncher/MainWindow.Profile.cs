@@ -234,7 +234,16 @@ public partial class MainWindow : Window
 
         preparedProfileSkins.Remove(contentKey);
         var token = profilePreviewLifetime.Token;
-        var task = Task.Run(() => PreparedMinecraftSkin.Prepare(source, token), token);
+        var task = Task.Run(() =>
+        {
+            var timer = Stopwatch.StartNew();
+            var prepared = PreparedMinecraftSkin.Prepare(source, token);
+            timer.Stop();
+            ProfilePreviewDiagnostics.Write(
+                "skin-geometry-prepared",
+                $"elapsedMs={timer.ElapsedMilliseconds}; model={prepared.ModelType}; content={contentKey[..Math.Min(12, contentKey.Length)]}");
+            return prepared;
+        }, token);
         preparedProfileSkins[contentKey] = task;
 
         if (preparedProfileSkins.Count > 4)
