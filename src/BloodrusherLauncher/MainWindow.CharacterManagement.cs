@@ -211,7 +211,7 @@ public partial class MainWindow
             CornerRadius = new CornerRadius(5),
             Background = card,
             ClipToBounds = true,
-            Child = new Image { Source = head, Stretch = Stretch.Fill }
+            Child = CreateCharacterHeadImage(head)
         };
         grid.Children.Add(avatar);
 
@@ -243,6 +243,12 @@ public partial class MainWindow
             PopupAnimation = PopupAnimation.Fade,
             HorizontalOffset = -45,
             VerticalOffset = 5
+        };
+        characterDropdownPopup.Closed += (_, _) =>
+        {
+            openCharacterMenuId = null;
+            confirmingDeleteCharacterId = null;
+            deleteCharacterConfirmed = false;
         };
         RebuildCharacterDropdown();
     }
@@ -313,11 +319,25 @@ public partial class MainWindow
                 list.Children.Add(empty);
             }
 
+            UIElement? activeCharacterAction = null;
+            root.MouseDown += (_, _) =>
+            {
+                // Clicking anywhere in the popup except the currently expanded
+                // action collapses it. Action buttons handle their own mouse input.
+                if (openCharacterMenuId is null || activeCharacterAction?.IsMouseOver == true)
+                    return;
+
+                openCharacterMenuId = null;
+                confirmingDeleteCharacterId = null;
+                deleteCharacterConfirmed = false;
+                RebuildCharacterDropdown();
+            };
+
             foreach (var character in localCharacters.ToArray())
             {
                 var row = new Grid { Margin = new Thickness(0, 2, 0, 2), MinHeight = 54 };
                 row.ColumnDefinitions.Add(new ColumnDefinition());
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(38) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
                 var mainContent = new Grid();
                 mainContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
@@ -332,7 +352,7 @@ public partial class MainWindow
                     BorderThickness = new Thickness(1),
                     ClipToBounds = true,
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new Image { Source = GetCharacterHead(character), Stretch = Stretch.Fill }
+                    Child = CreateCharacterHeadImage(GetCharacterHead(character))
                 };
                 mainContent.Children.Add(avatar);
 
@@ -358,53 +378,139 @@ public partial class MainWindow
                     Cursor = System.Windows.Input.Cursors.Hand,
                     MinHeight = 52
                 };
-                select.Click += (_, _) => SelectLocalCharacter(character.Id);
-                row.Children.Add(select);
-
-                var more = B("⋯", (_, args) =>
+                select.Click += (_, _) =>
                 {
-                    args.Handled = true;
-                    openCharacterMenuId = openCharacterMenuId == character.Id ? null : character.Id;
+                    openCharacterMenuId = null;
                     confirmingDeleteCharacterId = null;
                     deleteCharacterConfirmed = false;
-                    RebuildCharacterDropdown();
-                }, true);
-                more.Margin = new Thickness(2, 0, 0, 0);
-                more.Padding = new Thickness(3, 3, 3, 3);
-                more.MinHeight = 36;
-                more.MinWidth = 34;
-                Grid.SetColumn(more, 1);
-                row.Children.Add(more);
+                    SelectLocalCharacter(character.Id);
+                };
+                row.Children.Add(select);
 
-                list.Children.Add(row);
+                var actionHost = new Grid
+                {
+                    MinWidth = 30,
+                    MinHeight = 38,
+                    Margin = new Thickness(5, 0, 0, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(actionHost, 1);
+                row.Children.Add(actionHost);
 
                 if (openCharacterMenuId == character.Id)
                 {
-                    var menu = new Border
-                    {
-                        Margin = new Thickness(40, 0, 0, 5),
-                        Padding = new Thickness(8),
-                        Background = card,
-                        BorderBrush = line,
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(7)
-                    };
+                    activeCharacterAction = actionHost;
                     if (confirmingDeleteCharacterId == character.Id)
-                        menu.Child = BuildDeleteCharacterConfirmation(character);
+                    {
+                        // The action area grows to the left while remaining
+                        // anchored to the right edge of the character row.
+                        var confirmation = new Border
+                        {
+                            Background = card,
+                            BorderBrush = accent,
+                            BorderThickness = new Thickness(1),
+                            CornerRadius = new CornerRadius(7),
+                            Padding = new Thickness(6, 4, 5, 4),
+                            MinWidth = 174,
+                            HorizontalAlignment = HorizontalAlignment.Right
+                        };
+                        var confirmRow = new Grid();
+                        confirmRow.ColumnDefinitions.Add(new ColumnDefinition());
+                        confirmRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        confirmRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        var prompt = T("Точно удалить?", 9, true);
+                        prompt.VerticalAlignment = VerticalAlignment.Center;
+                        prompt.Margin = new Thickness(2, 0, 5, 0);
+                        confirmRow.Children.Add(prompt);
+
+                        var confirmDelete = B("Удалить", (_, _) =>
+                        {
+                            deleteCharacterConfirmed = true;
+                            DeleteLocalCharacter(character.Id);
+                        }, true);
+                        confirmDelete.MinHeight = 28;
+                        confirmDelete.Padding = new Thickness(8, 3, 8, 3);
+                        confirmDelete.Margin = new Thickness(0, 0, 4, 0);
+                        confirmDelete.Background = accent;
+                        confirmDelete.BorderBrush = accent;
+                        Grid.SetColumn(confirmDelete, 1);
+                        confirmRow.Children.Add(confirmDelete);
+
+                        var cancelDelete = B("×", (_, _) =>
+                        {
+                            openCharacterMenuId = null;
+                            confirmingDeleteCharacterId = null;
+                            deleteCharacterConfirmed = false;
+                            RebuildCharacterDropdown();
+                        }, true);
+                        cancelDelete.MinWidth = 25;
+                        cancelDelete.MinHeight = 28;
+                        cancelDelete.Padding = new Thickness(3);
+                        Grid.SetColumn(cancelDelete, 2);
+                        confirmRow.Children.Add(cancelDelete);
+                        confirmation.Child = confirmRow;
+                        actionHost.Children.Add(confirmation);
+                    }
                     else
                     {
-                        var delete = B("Удалить персонажа", (_, _) =>
+                        var delete = B("Удалить", (_, _) =>
                         {
                             confirmingDeleteCharacterId = character.Id;
                             deleteCharacterConfirmed = false;
                             RebuildCharacterDropdown();
                         }, true);
-                        delete.HorizontalAlignment = HorizontalAlignment.Stretch;
-                        delete.Margin = new Thickness(0);
-                        menu.Child = delete;
+                        delete.MinHeight = 34;
+                        delete.Padding = new Thickness(10, 5, 10, 5);
+                        delete.HorizontalAlignment = HorizontalAlignment.Right;
+                        actionHost.Children.Add(delete);
                     }
-                    list.Children.Add(menu);
                 }
+                else
+                {
+                    var moreText = T("⋯", 19, true, "#FFB8ADB5");
+                    var moreScale = new ScaleTransform(1, 1);
+                    moreText.RenderTransform = moreScale;
+                    moreText.RenderTransformOrigin = new Point(0.5, 0.5);
+                    moreText.HorizontalAlignment = HorizontalAlignment.Center;
+                    moreText.VerticalAlignment = VerticalAlignment.Center;
+
+                    var more = new Border
+                    {
+                        Width = 30,
+                        Height = 36,
+                        CornerRadius = new CornerRadius(6),
+                        Background = Brushes.Transparent,
+                        Child = moreText,
+                        Cursor = System.Windows.Input.Cursors.Hand,
+                        Opacity = 0
+                    };
+                    more.MouseEnter += (_, _) =>
+                    {
+                        more.Opacity = 1;
+                        moreScale.ScaleX = 1.18;
+                        moreScale.ScaleY = 1.18;
+                    };
+                    more.MouseLeave += (_, _) =>
+                    {
+                        moreScale.ScaleX = 1;
+                        moreScale.ScaleY = 1;
+                        more.Opacity = row.IsMouseOver ? 1 : 0;
+                    };
+                    more.MouseDown += (_, e) => e.Handled = true;
+                    more.MouseLeftButtonUp += (_, e) =>
+                    {
+                        e.Handled = true;
+                        openCharacterMenuId = character.Id;
+                        confirmingDeleteCharacterId = null;
+                        deleteCharacterConfirmed = false;
+                        RebuildCharacterDropdown();
+                    };
+                    row.MouseEnter += (_, _) => more.Opacity = 1;
+                    row.MouseLeave += (_, _) => more.Opacity = 0;
+                    actionHost.Children.Add(more);
+                }
+
+                list.Children.Add(row);
             }
 
             var scroll = new ScrollViewer
@@ -574,13 +680,8 @@ public partial class MainWindow
         RebuildCharacterDropdown();
     }
 
-    private BitmapSource GetDefaultCharacterHead()
-    {
-        var source = LoadSkinBitmap(DefaultSteveSkinBase64);
-        var head = new CroppedBitmap(source, new Int32Rect(8, 8, 8, 8));
-        head.Freeze();
-        return head;
-    }
+    private BitmapSource GetDefaultCharacterHead() =>
+        CreateCrispCharacterHead(LoadSkinBitmap(DefaultSteveSkinBase64));
 
     private BitmapSource GetCharacterHead(LocalCharacter character)
     {
@@ -594,9 +695,54 @@ public partial class MainWindow
                 catch { /* Keep the default Steve head if the cached skin is damaged. */ }
             }
         }
-        var head = new CroppedBitmap(source, new Int32Rect(8, 8, 8, 8));
-        head.Freeze();
-        return head;
+        return CreateCrispCharacterHead(source);
+    }
+
+    private static BitmapSource CreateCrispCharacterHead(BitmapSource skin)
+    {
+        // The Minecraft front-face UV is only 8×8 texels. Upscale it with
+        // nearest-neighbour sampling before WPF lays it out at avatar size;
+        // this preserves every source pixel instead of smoothing the texture.
+        var face = new CroppedBitmap(skin, new Int32Rect(8, 8, 8, 8));
+        var bgra = new FormatConvertedBitmap(face, PixelFormats.Bgra32, null, 0);
+        const int scale = 16;
+        const int sourceSize = 8;
+        const int targetSize = sourceSize * scale;
+        const int bytesPerPixel = 4;
+        var sourceStride = sourceSize * bytesPerPixel;
+        var sourcePixels = new byte[sourceStride * sourceSize];
+        bgra.CopyPixels(sourcePixels, sourceStride, 0);
+
+        var targetStride = targetSize * bytesPerPixel;
+        var targetPixels = new byte[targetStride * targetSize];
+        for (var y = 0; y < targetSize; y++)
+        {
+            var sourceY = y / scale;
+            for (var x = 0; x < targetSize; x++)
+            {
+                var sourceOffset = sourceY * sourceStride + (x / scale) * bytesPerPixel;
+                var targetOffset = y * targetStride + x * bytesPerPixel;
+                Buffer.BlockCopy(sourcePixels, sourceOffset, targetPixels, targetOffset, bytesPerPixel);
+            }
+        }
+
+        var result = new WriteableBitmap(targetSize, targetSize, 96, 96, PixelFormats.Bgra32, null);
+        result.WritePixels(new Int32Rect(0, 0, targetSize, targetSize), targetPixels, targetStride, 0);
+        result.Freeze();
+        return result;
+    }
+
+    private static Image CreateCharacterHeadImage(BitmapSource source)
+    {
+        var image = new Image
+        {
+            Source = source,
+            Stretch = Stretch.Fill,
+            SnapsToDevicePixels = true,
+            UseLayoutRounding = true
+        };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+        return image;
     }
 
     private void SelectLocalCharacter(string id)
