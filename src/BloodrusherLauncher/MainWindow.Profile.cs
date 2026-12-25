@@ -40,27 +40,34 @@ public partial class MainWindow : Window
             statGrid.Children.Add(C(S(T(st.Item1, 9, false, "#FFB8ADB5"), T(st.Item2, 15, true)), new Thickness(9)));
         right.Children.Add(statGrid);
 
-        var security = S(T("♡  Аккаунт Bloodrusher", 15, true, "#FFE33D48"),
-            T("Управление аккаунтом и его безопасностью", 9, false, "#FFB8ADB5"));
+        var security = S(T("Аккаунт и безопасность", 15, true),
+            T("Управление доступом и защитой учётной записи", 9, false, "#FFB8ADB5"));
         foreach (var item in new[] { ("Пароль", "Изменение пароля аккаунта", "Настроено"),
             ("Электронная почта", "Привязка и подтверждение почты", "Не привязана"),
             ("Телефон", "Привязка номера для защиты", "Не привязан"),
             ("Двухфакторная аутентификация", "Дополнительная защита аккаунта", "Не настроена") })
         {
-            var rowContent = new Grid { Margin = new Thickness(2, 7, 2, 7) };
+            var rowContent = new Grid { Margin = new Thickness(2, 5, 2, 5) };
             rowContent.ColumnDefinitions.Add(new ColumnDefinition());
             rowContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            rowContent.Children.Add(S(T(item.Item1, 11, true), T(item.Item2, 9, false, "#FFB8ADB5")));
-            var state = T(item.Item3 + "   ›", 9, true,
+            var labels = S(T(item.Item1, 11, true), T(item.Item2, 9, false, "#FFB8ADB5"));
+            Grid.SetColumn(labels, 0);
+            rowContent.Children.Add(labels);
+            var state = T(item.Item3, 9, true,
                 item.Item3 == "Настроено" ? "#FF69D889" : "#FFB8ADB5");
             state.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(state, 1);
             rowContent.Children.Add(state);
-            var rowButton = new Button { Content = rowContent, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Background = Brush("#FF211820"), Foreground = Brushes.White, BorderBrush = line,
-                BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(8, 3, 8, 3),
-                Margin = new Thickness(0, 3, 0, 0), Cursor = Cursors.Hand };
-            rowButton.Click += (s, e) => ShowModal(item.Item1, item.Item2 + ". Настройка будет подключена на следующем этапе.");
+
+            var rowButton = B("", (_, _) =>
+                ShowModal(item.Item1, item.Item2 + ". Настройка будет подключена на следующем этапе."), true);
+            rowButton.Content = rowContent;
+            rowButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            rowButton.Padding = new Thickness(10, 5, 10, 5);
+            rowButton.Margin = new Thickness(0, 3, 0, 0);
+            rowButton.MinHeight = 48;
+            rowButton.BorderBrush = line;
+            rowButton.BorderThickness = new Thickness(1);
             security.Children.Add(rowButton);
         }
         right.Children.Add(C(security, new Thickness(10)));
@@ -78,9 +85,6 @@ public partial class MainWindow : Window
         // safely reusable after their visual tree has been detached, so retain
         // only the decoded bitmap and create a fresh viewer for each Profile()
         // invocation. This gives every visit a new Viewport3D and composition host.
-        if (profileSkinViewer?.SkinSource is BitmapSource previousSkin)
-            profileSkinBitmap = previousSkin;
-
         profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
         profileSkinViewer = new MinecraftSkinViewer(profileSkinBitmap);
 
