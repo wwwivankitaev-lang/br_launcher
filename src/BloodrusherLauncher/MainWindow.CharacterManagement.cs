@@ -267,7 +267,6 @@ public partial class MainWindow
                 Background = character.Id == activeLocalCharacterId ? Brush("#332A141D") : Brushes.Transparent,
                 BorderBrush = character.Id == activeLocalCharacterId ? accent : line,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(7, 5, 7, 5),
                 Margin = new Thickness(0, 2, 0, 2),
                 Cursor = System.Windows.Input.Cursors.Hand
