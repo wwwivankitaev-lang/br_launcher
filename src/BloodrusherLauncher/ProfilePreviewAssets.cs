@@ -12,7 +12,7 @@ namespace BloodrusherLauncher;
 
 /// <summary>
 /// Frozen photo and leaf bitmap resources needed by the profile preview.
-/// Decoded away from the UI dispatcher and reused across viewer instances.
+/// Resource bytes are captured on the UI dispatcher; image decoding is done on a worker.
 /// </summary>
 internal sealed class ProfilePreviewAssets
 {
@@ -31,23 +31,41 @@ internal sealed class ProfilePreviewAssets
     }
 
     public static Task<ProfilePreviewAssets> PrepareAsync(CancellationToken cancellationToken = default)
-        => Task.Run(() => Prepare(cancellationToken), cancellationToken);
-
-    private static ProfilePreviewAssets Prepare(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var background = LoadPhoto("person.webp", cancellationToken);
-        var foreground = LoadPhoto("person1-converted.webp", cancellationToken);
+        var application = Application.Current;
+        if (application is not null && !application.Dispatcher.CheckAccess())
+            throw new InvalidOperationException("Profile resource bytes must be read on the WPF dispatcher.");
+
+        // Pack-resource access is kept on the owning dispatcher. The relatively
+        // small compressed streams are then decoded entirely on the worker.
+        var backgroundBytes = ReadPhotoResource("person.webp");
+        var foregroundBytes = ReadPhotoResource("person1-converted.webp");
+        var leafBytes = LeafSpriteData.ReadSpriteResources();
+
+        return Task.Run(
+            () => Prepare(backgroundBytes, foregroundBytes, leafBytes, cancellationToken),
+            cancellationToken);
+    }
+
+    private static ProfilePreviewAssets Prepare(
+        byte[] backgroundBytes,
+        byte[] foregroundBytes,
+        byte[][] leafBytes,
+        CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
-        var leaves = LeafSpriteData.CreateSprites();
+        var background = DecodePhoto(backgroundBytes, cancellationToken);
+        var foreground = DecodePhoto(foregroundBytes, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var leaves = LeafSpriteData.CreateSprites(leafBytes);
         cancellationToken.ThrowIfCancellationRequested();
 
         return new ProfilePreviewAssets(background, foreground, leaves);
     }
 
-    private static BitmapSource LoadPhoto(string fileName, CancellationToken cancellationToken)
+    private static byte[] ReadPhotoResource(string fileName)
     {
-        cancellationToken.ThrowIfCancellationRequested();
         var uri = new Uri(
             $"pack://application:,,,/Assets/Photos/{Uri.EscapeDataString(fileName)}",
             UriKind.Absolute);
@@ -55,6 +73,15 @@ internal sealed class ProfilePreviewAssets
             ?? throw new FileNotFoundException($"Не найдено изображение профиля: {fileName}");
 
         using var stream = resource.Stream;
+        using var memory = new MemoryStream();
+        stream.CopyTo(memory);
+        return memory.ToArray();
+    }
+
+    private static BitmapSource DecodePhoto(byte[] compressedBytes, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var stream = new MemoryStream(compressedBytes, writable: false);
         using var image = Image.Load<Rgba32>(stream);
         var pixels = new byte[checked(image.Width * image.Height * 4)];
         image.CopyPixelDataTo(pixels);
@@ -62,7 +89,8 @@ internal sealed class ProfilePreviewAssets
         // ImageSharp returns RGBA; WPF Bgra32 stores blue in the first byte.
         for (var i = 0; i < pixels.Length; i += 4)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            if ((i & 0xFFFF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
             (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
         }
 
