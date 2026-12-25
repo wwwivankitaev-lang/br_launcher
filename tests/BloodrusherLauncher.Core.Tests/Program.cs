@@ -80,6 +80,15 @@ internal static class Program
         Equal(64, viewer.SkinSource!.PixelWidth, "initial texture width");
         Equal(64, viewer.SkinSource.PixelHeight, "initial texture height");
 
+        viewer.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, viewer));
+        Equal(true, viewer.IsViewerRunning, "viewer starts when loaded");
+        viewer.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent, viewer));
+        Equal(true, viewer.IsViewerRunning, "duplicate loaded event does not create a second lifecycle");
+        viewer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent, viewer));
+        Equal(false, viewer.IsViewerRunning, "viewer stops when unloaded");
+        viewer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent, viewer));
+        Equal(false, viewer.IsViewerRunning, "duplicate unloaded event remains stopped");
+
         // Page navigation releases the live WPF viewer. Returning to the
         // profile creates a different viewer from the same immutable preparation.
         var firstViewer = viewer;
