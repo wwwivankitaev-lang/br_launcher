@@ -447,8 +447,7 @@ public partial class MainWindow
                 if (openCharacterMenuId == character.Id)
                     activeCharacterAction = actionHost;
 
-                var actionGlyph = openCharacterMenuId == character.Id ? "▣" : "⋯";
-                var actionButton = B(actionGlyph, (_, _) =>
+                var actionButton = B("", (_, _) =>
                 {
                     if (openCharacterMenuId != character.Id)
                     {
@@ -473,6 +472,9 @@ public partial class MainWindow
                     deleteCharacterConfirmed = false;
                     RebuildCharacterDropdown();
                 }, true);
+                actionButton.Content = openCharacterMenuId == character.Id
+                    ? CreateTrashIcon()
+                    : T("⋯", 18, true, "#FFB8ADB5");
                 actionButton.Width = 30;
                 actionButton.MinWidth = 30;
                 actionButton.Height = 34;
@@ -526,6 +528,25 @@ public partial class MainWindow
         }
 
         characterDropdownPanel.Child = root;
+    }
+
+    private UIElement CreateTrashIcon()
+    {
+        var icon = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M 3,6 L 21,6 M 8,6 L 8,4 L 16,4 L 16,6 M 6,6 L 7,21 L 17,21 L 18,6 M 10,10 L 10,17 M 14,10 L 14,17"),
+            Stroke = accent,
+            StrokeThickness = 1.7,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round,
+            Stretch = Stretch.Uniform,
+            Width = 15,
+            Height = 16,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        return icon;
     }
 
     private FrameworkElement BuildCreateCharacterPanel()
