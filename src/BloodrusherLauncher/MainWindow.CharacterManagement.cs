@@ -52,7 +52,7 @@ public partial class MainWindow
     private TextBox? newCharacterNameInput;
     private bool profileCharacterOutsideClickHooked;
     private const int MaxLocalCharacters = 3;
-    private enum CharacterPreviewState { NoAccount, NoActiveCharacter, ActiveCharacter }
+    private enum CharacterPreviewState { NoActiveCharacter, ActiveCharacter }
     private CharacterPreviewState CurrentCharacterPreviewState =>
         ActiveLocalCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;
 
@@ -61,6 +61,20 @@ public partial class MainWindow
             "Bloodrusher", "Launcher", "Characters");
 
     private static string CharacterStorePath => Path.Combine(CharacterDataDirectory, "characters.json");
+
+    private static string? ResolveCharacterSkinPath(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) ||
+            !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal) ||
+            !string.Equals(Path.GetExtension(fileName), ".png", StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var root = Path.GetFullPath(CharacterDataDirectory);
+        var candidate = Path.GetFullPath(Path.Combine(root, fileName));
+        var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        return candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) ? candidate : null;
+    }
 
     private void EnsureLocalCharactersLoaded()
     {
@@ -128,8 +142,12 @@ public partial class MainWindow
         profileSkinBitmap = character is null ? null : LoadSkinBitmap(DefaultSteveSkinBase64);
         if (character?.SkinFile is { Length: > 0 } fileName)
         {
-            var fullPath = Path.Combine(CharacterDataDirectory, fileName);
-            if (File.Exists(fullPath))
+            var fullPath = ResolveCharacterSkinPath(fileName);
+            if (fullPath is null)
+            {
+                ToastMsg("В локальных данных персонажа указано недопустимое имя файла скина.");
+            }
+            else if (File.Exists(fullPath))
             {
                 try { profileSkinBitmap = LoadLocalSkin(fullPath); }
                 catch (Exception ex) { ToastMsg("Не удалось загрузить скин персонажа: " + ex.Message); }
@@ -1045,8 +1063,8 @@ public partial class MainWindow
         {
             try
             {
-                var skinPath = Path.Combine(CharacterDataDirectory, character.SkinFile);
-                if (File.Exists(skinPath))
+                var skinPath = ResolveCharacterSkinPath(character.SkinFile);
+                if (skinPath is not null && File.Exists(skinPath))
                     File.Delete(skinPath);
             }
             catch (Exception ex)
