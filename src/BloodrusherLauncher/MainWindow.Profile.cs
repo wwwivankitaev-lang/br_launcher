@@ -113,7 +113,7 @@ public partial class MainWindow : Window
     }
 
     private static Grid CreateProfilePreviewSurface(
-        MinecraftSkinViewer? viewer, Image personArtwork, Image foregroundArtwork, bool showEmptyLabel = false)
+        MinecraftSkinViewer? viewer, Image personArtwork, Image foregroundArtwork, UIElement? emptyState = null)
     {
         var previewSurface = new Grid
         {
@@ -131,19 +131,13 @@ public partial class MainWindow : Window
             previewSurface.Children.Add(viewer);
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Near));
 
-        if (showEmptyLabel)
+        if (emptyState is not null)
         {
-            previewSurface.Children.Add(new TextBlock
-            {
-                Text = "Пусто",
-                Foreground = new SolidColorBrush(Color.FromRgb(235, 235, 235)),
-                FontSize = 24,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                IsHitTestVisible = false
-            });
+            emptyState.HorizontalAlignment = HorizontalAlignment.Center;
+            emptyState.VerticalAlignment = VerticalAlignment.Center;
+            emptyState.Width = 230;
+            emptyState.Height = 430;
+            previewSurface.Children.Add(emptyState);
         }
 
         var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
@@ -181,7 +175,7 @@ public partial class MainWindow : Window
             var emptyPersonArtwork = CreateProfileArtwork("person.webp", emptyArtworkScale);
             var emptyForegroundArtwork = CreateProfileArtwork("person1-converted.webp", emptyArtworkScale);
             profileSkinPreviewHost.Child = CreateProfilePreviewSurface(
-                null, emptyPersonArtwork, emptyForegroundArtwork, showEmptyLabel: true);
+                null, emptyPersonArtwork, emptyForegroundArtwork, new EmptyMinecraftCharacterSilhouette());
             return;
         }
 
