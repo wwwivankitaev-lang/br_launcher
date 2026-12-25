@@ -144,7 +144,13 @@ public partial class MainWindow : Window
             activePage != "Профиль" || profileSkinPreviewHost is null || !profileSkinPreviewHost.IsLoaded)
             return;
 
-        SynchronizeCharacterPreview(recreateViewer: CurrentCharacterPreviewState == CharacterPreviewState.ActiveCharacter);
+        // Recover the existing viewer in place for both populated and empty
+        // profile states. This recreates the WPF 3D viewport/scene graph while
+        // preserving the current camera orientation, zoom, skin and artwork.
+        if (profileSkinViewer is not null)
+            profileSkinViewer.RefreshAfterWindowActivation();
+        else
+            SynchronizeCharacterPreview(recreateViewer: true);
     }
 
     private void RefreshScrollBarTheme()
