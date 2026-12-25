@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private bool disableCardHover;
     private bool isClosing;
     private bool windowWasMinimized;
+    private bool windowWasDeactivated;
     private bool ambientSuspended;
     private bool isAdjustingAspectRatio;
     private System.Windows.Threading.DispatcherOperation? responsiveRefreshOperation;
@@ -77,6 +78,7 @@ public partial class MainWindow : Window
         };
         Deactivated += (_, _) =>
         {
+            windowWasDeactivated = true;
             SuspendAmbientEffects();
             QueueScrollBarThemeRefresh();
         };
@@ -85,10 +87,12 @@ public partial class MainWindow : Window
             ResumeAmbientEffects();
             ScheduleResponsiveRefresh();
             QueueScrollBarThemeRefresh();
-            if (windowWasMinimized)
+            if (windowWasMinimized || windowWasDeactivated)
             {
                 windowWasMinimized = false;
-                QueueProfileSkinViewerRefresh();
+                windowWasDeactivated = false;
+                if (activePage == "Профиль")
+                    QueueProfileSkinViewerRefresh();
             }
         };
         StateChanged += (_, _) =>
