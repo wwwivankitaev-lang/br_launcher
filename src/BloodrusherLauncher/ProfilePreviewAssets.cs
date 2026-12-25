@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -43,9 +44,16 @@ internal sealed class ProfilePreviewAssets
         var foregroundBytes = ReadPhotoResource("person1-converted.webp");
         var leafBytes = LeafSpriteData.ReadSpriteResources();
 
-        return Task.Run(
-            () => Prepare(backgroundBytes, foregroundBytes, leafBytes, cancellationToken),
-            cancellationToken);
+        return Task.Run(() =>
+        {
+            var timer = Stopwatch.StartNew();
+            var assets = Prepare(backgroundBytes, foregroundBytes, leafBytes, cancellationToken);
+            timer.Stop();
+            ProfilePreviewDiagnostics.Write(
+                "profile-assets-prepared",
+                $"elapsedMs={timer.ElapsedMilliseconds}; photoBitmaps=2; leafSprites={assets.LeafSprites.Length}");
+            return assets;
+        }, cancellationToken);
     }
 
     private static ProfilePreviewAssets Prepare(
