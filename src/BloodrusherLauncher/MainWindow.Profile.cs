@@ -1,9 +1,9 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
 
 namespace BloodrusherLauncher;
@@ -113,17 +113,23 @@ public partial class MainWindow : Window
         };
     }
 
-    private static Grid CreateProfilePreviewSurface(
-        MinecraftSkinViewer viewer, Image personArtwork, Image foregroundArtwork)
+    private static Grid CreateProfilePreviewSurface(MinecraftSkinViewer viewer)
     {
+        // Empty and populated profiles share the same composition stack.
+        var artworkScale = new ScaleTransform(viewer.ZoomFactor, viewer.ZoomFactor);
+        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
+        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
+        viewer.ZoomChanged += zoom =>
+        {
+            artworkScale.ScaleX = zoom;
+            artworkScale.ScaleY = zoom;
+        };
+
         var previewSurface = new Grid
         {
             ClipToBounds = true,
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21))
         };
-
-        // Back-to-front composition: distant scene, distant leaves, transparent
-        // foreground artwork, middle leaves, player, then occasional close leaves.
         previewSurface.Children.Add(personArtwork);
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Far));
         previewSurface.Children.Add(foregroundArtwork);
@@ -173,9 +179,11 @@ public partial class MainWindow : Window
         if (profileSkinPreviewHost is not null)
             profileSkinPreviewHost.Child = null;
         profileSkinViewer = null;
-        // Keep the selected character bitmap while navigating between pages.
+        // Keep only the selected character bitmap while navigating. The empty
+        // placeholder belongs to the preview surface, not the character state.
         profileSkinPreviewIsEmpty = false;
         profileSkinPreviewHost = null;
+        ProfilePreviewDiagnostics.Write("viewer-released", "profile page exited");
     }
 
     private void SynchronizeCharacterPreview(bool recreateViewer = false)
@@ -184,83 +192,57 @@ public partial class MainWindow : Window
             return;
 
         var isEmptyState = CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter;
-        if (isEmptyState && profileSkinViewer is not null && profileSkinPreviewIsEmpty && !recreateViewer)
+        var currentViewerMatchesState = profileSkinViewer is not null &&
+            profileSkinPreviewIsEmpty == isEmptyState;
+
+        if (!recreateViewer && currentViewerMatchesState)
         {
-            profileSkinViewer.Opacity = 0.5;
+            if (isEmptyState)
+            {
+                profileSkinViewer!.Opacity = 0.5;
+                return;
+            }
+
+            profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
+            profileSkinViewer!.Opacity = 1.0;
+            profileSkinViewer.LoadSkin(profileSkinBitmap);
+            ProfilePreviewDiagnostics.Write("skin-updated", $"model={profileSkinViewer.ModelType}");
             return;
         }
 
+        // Preserve user-controlled orientation and zoom while replacing the
+        // complete WPF control. The placeholder bitmap is presentation-only
+        // and never overwrites the selected character's real skin bitmap.
+        var viewState = profileSkinViewer?.CaptureViewState() ?? MinecraftSkinViewerState.Default;
+        BitmapSource skinToDisplay;
         if (isEmptyState)
         {
-            var preservedZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
-            profileSkinBitmap = CreateEmptyCharacterSkinBitmap();
-            var emptyViewer = new MinecraftSkinViewer(profileSkinBitmap)
-            {
-                Height = 560,
-                MinHeight = 500,
-                Opacity = 0.5
-            };
-            emptyViewer.SetZoomFactor(preservedZoomFactor);
-
-            var emptyArtworkScale = new ScaleTransform(preservedZoomFactor, preservedZoomFactor);
-            var emptyPersonArtwork = CreateProfileArtwork("person.webp", emptyArtworkScale);
-            var emptyForegroundArtwork = CreateProfileArtwork("person1-converted.webp", emptyArtworkScale);
-            emptyViewer.ZoomChanged += zoom =>
-            {
-                emptyArtworkScale.ScaleX = zoom;
-                emptyArtworkScale.ScaleY = zoom;
-            };
-            emptyArtworkScale.ScaleX = emptyViewer.ZoomFactor;
-            emptyArtworkScale.ScaleY = emptyViewer.ZoomFactor;
-
-            profileSkinViewer = emptyViewer;
-            profileSkinPreviewIsEmpty = true;
-            profileSkinPreviewHost.Child = CreateProfilePreviewSurface(
-                emptyViewer, emptyPersonArtwork, emptyForegroundArtwork);
-            return;
+            skinToDisplay = CreateEmptyCharacterSkinBitmap();
         }
-
-        profileSkinPreviewIsEmpty = false;
-        if (profileSkinBitmap is null)
-            profileSkinBitmap = LoadSkinBitmap(DefaultSteveSkinBase64);
-
-        if (profileSkinViewer is not null && !recreateViewer)
+        else
         {
-            profileSkinViewer.Opacity = 1.0;
-            profileSkinViewer.LoadSkin(profileSkinBitmap);
-            return;
+            profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
+            skinToDisplay = profileSkinBitmap;
         }
 
-        var preservedActiveZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
-        profileSkinViewer = null;
-        var viewer = new MinecraftSkinViewer(profileSkinBitmap)
+        var viewer = new MinecraftSkinViewer(skinToDisplay)
         {
             Height = 560,
             MinHeight = 500,
-            Opacity = 1.0
+            Opacity = isEmptyState ? 0.5 : 1.0
         };
-        viewer.SetZoomFactor(preservedActiveZoomFactor);
-        var artworkScale = new ScaleTransform(preservedActiveZoomFactor, preservedActiveZoomFactor);
-        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
-        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
-        viewer.ZoomChanged += zoom =>
-        {
-            artworkScale.ScaleX = zoom;
-            artworkScale.ScaleY = zoom;
-        };
-        artworkScale.ScaleX = viewer.ZoomFactor;
-        artworkScale.ScaleY = viewer.ZoomFactor;
-        profileSkinViewer = viewer;
-        profileSkinPreviewHost.Child = CreateProfilePreviewSurface(viewer, personArtwork, foregroundArtwork);
-    }
+        viewer.RestoreViewState(viewState);
 
-    private void RecreateProfileSkinViewer()
-    {
-        if (activePage != "Профиль" || profileSkinPreviewHost is null ||
-            !profileSkinPreviewHost.IsLoaded || !profileSkinPreviewHost.IsVisible ||
-            CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter)
-            return;
-        SynchronizeCharacterPreview(recreateViewer: true);
+        // Build replacement content before detaching the previous viewer. If
+        // resource/artwork construction fails, the last valid preview remains.
+        var replacementSurface = CreateProfilePreviewSurface(viewer);
+        profileSkinViewer = viewer;
+        profileSkinPreviewIsEmpty = isEmptyState;
+        profileSkinPreviewHost.Child = replacementSurface;
+
+        ProfilePreviewDiagnostics.Write(
+            "viewer-recreated",
+            $"state={(isEmptyState ? "empty" : "active")}; model={viewer.ModelType}; zoom={viewer.ZoomFactor:F3}");
     }
 
     private static System.Windows.Media.Imaging.BitmapSource LoadSkinBitmap(string base64)
@@ -281,235 +263,47 @@ public partial class MainWindow : Window
         return bitmap;
     }
 
-    private static void AddMinecraftSkinPart(
-        Model3DGroup scene,
-        System.Windows.Media.Imaging.BitmapSource skin,
-        Material innerSkinMaterial,
-        Material outerSkinMaterial,
-        double centerX, double centerY, double centerZ,
-        double width, double height, double depth,
-        int uvX, int uvY, int uvWidth, int uvHeight, int uvDepth,
-        double outerWidth, double outerHeight, double outerDepth,
-        int outerUvX, int outerUvY)
+}
+
+
+/// <summary>
+/// Non-fatal diagnostics for profile preview lifecycle events.
+/// </summary>
+internal static class ProfilePreviewDiagnostics
+{
+    private static readonly object Sync = new();
+    private const long MaximumLogBytes = 1_048_576;
+
+    private static string LogPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Bloodrusher", "Launcher", "Logs", "profile-preview.log");
+
+    public static void Write(string eventName, string? details = null)
     {
-        // Base skin geometry.
-        AddMinecraftSkinBox(scene, skin, innerSkinMaterial,
-            centerX, centerY, centerZ, width, height, depth,
-            uvX, uvY, uvWidth, uvHeight, uvDepth);
-
-        // Separate transparent overlay shell. It uses its own UV island and is
-        // slightly larger, exactly as the Java player model specifies.
-        AddMinecraftSkinBox(scene, skin, outerSkinMaterial,
-            centerX, centerY, centerZ, outerWidth, outerHeight, outerDepth,
-            outerUvX, outerUvY, uvWidth, uvHeight, uvDepth);
-    }
-
-    private static void AddMinecraftSkinBox(
-        Model3DGroup scene,
-        System.Windows.Media.Imaging.BitmapSource skin,
-        Material skinMaterial,
-        double centerX, double centerY, double centerZ,
-        double width, double height, double depth,
-        int u, int v, int uvWidth, int uvHeight, int uvDepth)
-    {
-        var x0 = centerX - width / 2.0;
-        var x1 = centerX + width / 2.0;
-        var y0 = centerY - height / 2.0;
-        var y1 = centerY + height / 2.0;
-        var z0 = centerZ - depth / 2.0;
-        var z1 = centerZ + depth / 2.0;
-
-        // Minecraft box-net UV formula, using the six standard BoxGeometry faces.
-        // Each rectangle below remains in the coordinate space of the original
-        // 64x64 atlas; the face vertices point directly into that shared texture.
-        var top = new Int32Rect(u + uvDepth, v, uvWidth, uvDepth);
-        var bottom = new Int32Rect(u + uvDepth + uvWidth, v, uvWidth, uvDepth);
-        var left = new Int32Rect(u, v + uvDepth, uvDepth, uvHeight);
-        var front = new Int32Rect(u + uvDepth, v + uvDepth, uvWidth, uvHeight);
-        var right = new Int32Rect(u + uvWidth + uvDepth, v + uvDepth, uvDepth, uvHeight);
-        var back = new Int32Rect(u + uvWidth + uvDepth * 2, v + uvDepth, uvWidth, uvHeight);
-
-        // Three.js BoxGeometry order: +X, -X, +Y, -Y, +Z, -Z.
-        AddMinecraftSkinFace(scene, skin, skinMaterial, right,
-            new Point3D(x1, y1, z1), new Point3D(x1, y1, z0),
-            new Point3D(x1, y0, z1), new Point3D(x1, y0, z0),
-            new Vector3D(1, 0, 0));
-
-        AddMinecraftSkinFace(scene, skin, skinMaterial, left,
-            new Point3D(x0, y1, z0), new Point3D(x0, y1, z1),
-            new Point3D(x0, y0, z0), new Point3D(x0, y0, z1),
-            new Vector3D(-1, 0, 0));
-
-        AddMinecraftSkinFace(scene, skin, skinMaterial, top,
-            new Point3D(x0, y1, z0), new Point3D(x1, y1, z0),
-            new Point3D(x0, y1, z1), new Point3D(x1, y1, z1),
-            new Vector3D(0, 1, 0));
-
-        // The bottom face is vertically flipped in the standard Minecraft box net.
-        AddMinecraftSkinFace(scene, skin, skinMaterial, bottom,
-            new Point3D(x0, y0, z1), new Point3D(x1, y0, z1),
-            new Point3D(x0, y0, z0), new Point3D(x1, y0, z0),
-            new Vector3D(0, -1, 0), flipVertically: true);
-
-        AddMinecraftSkinFace(scene, skin, skinMaterial, front,
-            new Point3D(x0, y1, z1), new Point3D(x1, y1, z1),
-            new Point3D(x0, y0, z1), new Point3D(x1, y0, z1),
-            new Vector3D(0, 0, 1));
-
-        AddMinecraftSkinFace(scene, skin, skinMaterial, back,
-            new Point3D(x1, y1, z0), new Point3D(x0, y1, z0),
-            new Point3D(x1, y0, z0), new Point3D(x0, y0, z0),
-            new Vector3D(0, 0, -1));
-    }
-
-    private static System.Windows.Media.Imaging.BitmapSource CreateOpaqueInnerSkinBitmap(
-        System.Windows.Media.Imaging.BitmapSource skin)
-    {
-        // Java player skins have an opaque base layer. Transparent pixels are only
-        // meaningful on the outer overlay, so make alpha fully opaque for the inner
-        // material while retaining the PNG's decoded RGB pixel values.
-        var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(
-            skin, PixelFormats.Bgra32, null, 0);
-        bgra.Freeze();
-
-        var stride = bgra.PixelWidth * 4;
-        var pixels = new byte[stride * bgra.PixelHeight];
-        bgra.CopyPixels(pixels, stride, 0);
-        for (var i = 3; i < pixels.Length; i += 4)
-            pixels[i] = 255;
-
-        var opaque = new System.Windows.Media.Imaging.WriteableBitmap(
-            bgra.PixelWidth, bgra.PixelHeight, 96, 96, PixelFormats.Bgra32, null);
-        opaque.WritePixels(
-            new Int32Rect(0, 0, bgra.PixelWidth, bgra.PixelHeight),
-            pixels, stride, 0);
-        opaque.Freeze();
-        return opaque;
-    }
-
-    private static Point3D InterpolateFace(
-        Point3D p00, Point3D p10, Point3D p01, Point3D p11,
-        double u, double v)
-    {
-        var top = new Point3D(
-            p00.X + (p10.X - p00.X) * u,
-            p00.Y + (p10.Y - p00.Y) * u,
-            p00.Z + (p10.Z - p00.Z) * u);
-        var bottom = new Point3D(
-            p01.X + (p11.X - p01.X) * u,
-            p01.Y + (p11.Y - p01.Y) * u,
-            p01.Z + (p11.Z - p01.Z) * u);
-
-        return new Point3D(
-            top.X + (bottom.X - top.X) * v,
-            top.Y + (bottom.Y - top.Y) * v,
-            top.Z + (bottom.Z - top.Z) * v);
-    }
-
-    private static Material CreateMinecraftSkinMaterial(System.Windows.Media.Imaging.BitmapSource skin)
-    {
-        // Each surface is subdivided into one quad per source skin pixel. All four
-        // vertices of a quad use the exact center of that pixel in the shared atlas,
-        // so the 3D sampler cannot interpolate across neighboring pixels.
-        var atlasImage = new Image
+        try
         {
-            Source = skin,
-            Width = skin.PixelWidth,
-            Height = skin.PixelHeight,
-            Stretch = Stretch.Fill,
-            SnapsToDevicePixels = true,
-            UseLayoutRounding = true,
-            IsHitTestVisible = false
-        };
-
-        RenderOptions.SetBitmapScalingMode(atlasImage, BitmapScalingMode.NearestNeighbor);
-        RenderOptions.SetCachingHint(atlasImage, CachingHint.Cache);
-
-        var atlasBrush = new VisualBrush(atlasImage)
-        {
-            Stretch = Stretch.Fill,
-            TileMode = TileMode.None,
-            Viewbox = new Rect(0, 0, 1, 1),
-            ViewboxUnits = BrushMappingMode.RelativeToBoundingBox,
-            Viewport = new Rect(0, 0, 1, 1),
-            ViewportUnits = BrushMappingMode.RelativeToBoundingBox
-        };
-
-        return new DiffuseMaterial(atlasBrush);
-    }
-
-    private static void AddMinecraftSkinFace(
-        Model3DGroup scene,
-        System.Windows.Media.Imaging.BitmapSource skin,
-        Material skinMaterial,
-        Int32Rect textureRegion,
-        Point3D p0, Point3D p1, Point3D p2, Point3D p3,
-        Vector3D normal,
-        bool flipVertically = false)
-    {
-        if (textureRegion.X < 0 || textureRegion.Y < 0 ||
-            textureRegion.Width <= 0 || textureRegion.Height <= 0 ||
-            textureRegion.X + textureRegion.Width > skin.PixelWidth ||
-            textureRegion.Y + textureRegion.Height > skin.PixelHeight)
-        {
-            throw new InvalidOperationException(
-                $"Invalid Minecraft skin UV region: {textureRegion} for {skin.PixelWidth}x{skin.PixelHeight} texture.");
-        }
-
-        // Build a pixel grid over this face. The body dimensions use one model
-        // unit per source pixel (8x8 head, 8x12 torso, 4x12 limbs). Each grid cell
-        // samples exactly one texel from the common 64x64 atlas.
-        var mesh = new MeshGeometry3D();
-        var rows = textureRegion.Height;
-        var columns = textureRegion.Width;
-
-        for (var row = 0; row < rows; row++)
-        {
-            var sourceY = textureRegion.Y + (flipVertically ? rows - 1 - row : row);
-            var v = (sourceY + 0.5) / skin.PixelHeight;
-
-            for (var column = 0; column < columns; column++)
+            var safeEvent = (eventName ?? "unknown").Replace('\\r', ' ').Replace('\\n', ' ');
+            var safeDetails = (details ?? string.Empty).Replace('\\r', ' ').Replace('\\n', ' ');
+            var line = $"{DateTimeOffset.UtcNow:O}\\t{safeEvent}\\t{safeDetails}{Environment.NewLine}";
+            lock (Sync)
             {
-                var sourceX = textureRegion.X + column;
-                var u = (sourceX + 0.5) / skin.PixelWidth;
-
-                var left = column / (double)columns;
-                var right = (column + 1) / (double)columns;
-                var top = row / (double)rows;
-                var bottom = (row + 1) / (double)rows;
-
-                var p00 = InterpolateFace(p0, p1, p2, p3, left, top);
-                var p10 = InterpolateFace(p0, p1, p2, p3, right, top);
-                var p01 = InterpolateFace(p0, p1, p2, p3, left, bottom);
-                var p11 = InterpolateFace(p0, p1, p2, p3, right, bottom);
-
-                var index = mesh.Positions.Count;
-                mesh.Positions.Add(p00);
-                mesh.Positions.Add(p10);
-                mesh.Positions.Add(p01);
-                mesh.Positions.Add(p11);
-
-                for (var i = 0; i < 4; i++)
-                    mesh.Normals.Add(normal);
-
-                // Constant UV per quad: every point on this little face samples
-                // the same source texel, eliminating bilinear blur and UV bleeding.
-                var pixelUv = new Point(u, v);
-                for (var i = 0; i < 4; i++)
-                    mesh.TextureCoordinates.Add(pixelUv);
-
-                mesh.TriangleIndices.Add(index);
-                mesh.TriangleIndices.Add(index + 2);
-                mesh.TriangleIndices.Add(index + 1);
-                mesh.TriangleIndices.Add(index + 2);
-                mesh.TriangleIndices.Add(index + 3);
-                mesh.TriangleIndices.Add(index + 1);
+                var path = LogPath;
+                var directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(directory))
+                    Directory.CreateDirectory(directory);
+                if (File.Exists(path) && new FileInfo(path).Length >= MaximumLogBytes)
+                {
+                    var previous = path + ".1";
+                    if (File.Exists(previous))
+                        File.Delete(previous);
+                    File.Move(path, previous);
+                }
+                File.AppendAllText(path, line);
             }
         }
-
-        scene.Children.Add(new GeometryModel3D(mesh, skinMaterial)
+        catch
         {
-            BackMaterial = skinMaterial
-        });
+            // Diagnostics must never interfere with rendering or navigation.
+        }
     }
 }
