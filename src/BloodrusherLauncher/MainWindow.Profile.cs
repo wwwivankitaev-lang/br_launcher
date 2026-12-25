@@ -113,7 +113,7 @@ public partial class MainWindow : Window
     }
 
     private static Grid CreateProfilePreviewSurface(
-        MinecraftSkinViewer? viewer, Image personArtwork, Image foregroundArtwork, UIElement? emptyState = null)
+        MinecraftSkinViewer? viewer, Image personArtwork, Image foregroundArtwork, FrameworkElement? emptyState = null)
     {
         var previewSurface = new Grid
         {
