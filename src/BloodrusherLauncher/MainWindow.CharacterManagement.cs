@@ -229,7 +229,7 @@ public partial class MainWindow
         return grid;
     }
 
-    private void CreateCharacterDropdown()    private void CreateCharacterDropdown()
+    private void CreateCharacterDropdown()
     {
         if (characterDropdownButton is null)
             return;
@@ -599,7 +599,7 @@ public partial class MainWindow
         return head;
     }
 
-    private void SelectLocalCharacter(string id)    private void SelectLocalCharacter(string id)
+    private void SelectLocalCharacter(string id)
     {
         if (!localCharacters.Any(c => c.Id == id))
             return;
