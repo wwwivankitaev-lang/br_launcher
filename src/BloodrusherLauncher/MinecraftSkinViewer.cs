@@ -21,11 +21,10 @@ namespace BloodrusherLauncher;
 public sealed class MinecraftSkinViewer : UserControl
 {
     private Viewport3D viewport;
-    private DispatcherOperation? viewportRefreshOperation;
     private readonly Border inputSurface;
     private readonly Grid interactionRoot;
     private readonly PerspectiveCamera camera;
-    private readonly Model3DGroup character = new();
+    private Model3DGroup character = new();
     private readonly Model3DGroup scene = new();
     private readonly AxisAngleRotation3D yaw = new(new Vector3D(0, 1, 0), -18);
     private readonly AxisAngleRotation3D pitch = new(new Vector3D(1, 0, 0), 0);
@@ -73,8 +72,6 @@ public sealed class MinecraftSkinViewer : UserControl
     private const double DefaultCameraDistance = MaxCameraDistance;
     private double cameraDistance = DefaultCameraDistance;
     private BitmapSource? currentSkin;
-    private byte[]? currentSkinPixels;
-    private int currentSkinStride;
 
     public string ModelType { get; private set; } = "classic";
     public BitmapSource? SkinSource => currentSkin;
@@ -85,12 +82,38 @@ public sealed class MinecraftSkinViewer : UserControl
     /// Restores the preview zoom when the WPF 3D surface is recreated after
     /// window deactivation (for example, while taking a desktop screenshot).
     /// </summary>
+    public int RenderedPartCount => character.Children.Count;
+
     public void SetZoomFactor(double zoomFactor)
     {
-        var safeZoom = Math.Clamp(zoomFactor, 1.0, DefaultCameraDistance / MinCameraDistance);
+        var safeZoom = double.IsFinite(zoomFactor)
+            ? Math.Clamp(zoomFactor, MinecraftSkinViewerState.DefaultZoomFactor,
+                MinecraftSkinViewerState.MaximumZoomFactor)
+            : MinecraftSkinViewerState.DefaultZoomFactor;
         cameraDistance = DefaultCameraDistance / safeZoom;
         camera.Position = new Point3D(0, 0, cameraDistance);
         camera.LookDirection = new Vector3D(0, 0, -cameraDistance);
+    }
+
+    public MinecraftSkinViewerState CaptureViewState()
+        => new(ZoomFactor, yaw.Angle + bodyFollowYaw.Angle, pitch.Angle).Normalize();
+
+    public void RestoreViewState(MinecraftSkinViewerState viewState)
+    {
+        var state = viewState.Normalize();
+        yaw.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        pitch.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        bodyFollowYaw.BeginAnimation(AxisAngleRotation3D.AngleProperty, null);
+        yaw.Angle = state.YawAngle;
+        pitch.Angle = state.PitchAngle;
+        bodyFollowYaw.Angle = 0;
+        pointerInside = false;
+        dragging = false;
+        desiredLookYaw = 0;
+        targetBodyFollowYaw = 0;
+        targetHeadYaw = 0;
+        targetHeadPitch = 0;
+        SetZoomFactor(state.ZoomFactor);
     }
 
     public MinecraftSkinViewer(BitmapSource initialSkin)
@@ -113,7 +136,7 @@ public sealed class MinecraftSkinViewer : UserControl
 
         yawTransform = new RotateTransform3D(yaw);
         pitchTransform = new RotateTransform3D(pitch);
-        RebuildSceneGraph();
+        BuildSceneGraph();
         viewport = CreateViewport();
 
         inputSurface.MouseLeftButtonDown += OnMouseDown;
@@ -179,80 +202,95 @@ public sealed class MinecraftSkinViewer : UserControl
 
     public void LoadSkin(BitmapSource source)
     {
+        ArgumentNullException.ThrowIfNull(source);
         if (source.PixelWidth != 64 || source.PixelHeight != 64)
             throw new ArgumentException("Minecraft Java skin must be 64×64 pixels.", nameof(source));
 
-        currentSkin = ConvertToBgra(source);
-        currentSkinStride = currentSkin.PixelWidth * 4;
-        currentSkinPixels = new byte[currentSkinStride * currentSkin.PixelHeight];
-        currentSkin.CopyPixels(currentSkinPixels, currentSkinStride, 0);
-        ModelType = IsSlim(currentSkin) ? "slim" : "classic";
-        RebuildCharacter();
+        // Build every mesh off-scene from local inputs, then replace the live
+        // Model3DGroup in one operation. A failed build leaves the old skin intact.
+        var nextSkin = ConvertToBgra(source);
+        var nextStride = nextSkin.PixelWidth * 4;
+        var nextPixels = new byte[nextStride * nextSkin.PixelHeight];
+        nextSkin.CopyPixels(nextPixels, nextStride, 0);
+        var nextModelType = IsSlim(nextSkin) ? "slim" : "classic";
+        var nextCharacter = BuildCharacter(nextSkin, nextPixels, nextStride, nextModelType);
+
+        var existingIndex = scene.Children.IndexOf(character);
+        if (existingIndex < 0)
+            throw new InvalidOperationException("The character model is detached from the preview scene.");
+
+        scene.Children[existingIndex] = nextCharacter;
+        character = nextCharacter;
+        currentSkin = nextSkin;
+        ModelType = nextModelType;
     }
 
-    private void RebuildCharacter()
+    private Model3DGroup CreateCharacterRoot()
     {
-        character.Children.Clear();
-        if (currentSkin is null) return;
+        var root = new Model3DGroup();
+        var transformGroup = new Transform3DGroup();
+        transformGroup.Children.Add(new RotateTransform3D(idleSway));
+        transformGroup.Children.Add(new RotateTransform3D(randomBodyTilt));
+        transformGroup.Children.Add(new RotateTransform3D(randomBodyYaw));
+        transformGroup.Children.Add(pitchTransform);
+        transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
+        transformGroup.Children.Add(yawTransform);
+        transformGroup.Children.Add(new ScaleTransform3D(0.84, 0.84, 0.84));
+        root.Transform = transformGroup;
+        return root;
+    }
 
-        var skin = currentSkin;
-        var opaqueBase = MakeBaseLayerOpaque(skin);
-        var inner = MakeBrush(opaqueBase);
+    private Model3DGroup BuildCharacter(BitmapSource skin, byte[] skinPixels, int skinStride, string modelType)
+    {
+        var target = CreateCharacterRoot();
+        var inner = MakeBrush(MakeBaseLayerOpaque(skin));
         var outer = MakeBrush(skin);
 
-        // The local origin and pivots match skinview3d PlayerObject/SkinObject.
-        // Head: 8×8×8 at y=12; body: 8×12×4 at y=2.
-        // A tiny overlap (0.05 model units) prevents WPF's depth-buffer
-        // rasterization from leaving hairline cracks where separate cuboids meet.
-        AddPart(0, 11.975, 0, 8, 8.05, 8.05, 0, 0, 8, 8, 8,
-            9, 9, 9, 32, 0, inner, outer,
+        // Pixel-aligned Minecraft Java box geometry. UV coordinates and the
+        // nearest-neighbour texel sampling are intentionally preserved.
+        AddPart(target, 0, 11.975, 0, 8, 8.05, 8.05, 0, 0, 8, 8, 8,
+            9, 9, 9, 32, 0, inner, outer, skinPixels, skinStride,
             new Point3D(0, 8, 0), headIdleRotation, headLookYaw, headLookPitch, randomHeadYaw, randomHeadPitch);
-        AddPart(0, 2, 0, 8.05, 12.05, 4.05, 16, 16, 8, 12, 4,
-            8.5, 12.5, 4.5, 16, 32, inner, outer,
+        AddPart(target, 0, 2, 0, 8.05, 12.05, 4.05, 16, 16, 8, 12, 4,
+            8.5, 12.5, 4.5, 16, 32, inner, outer, skinPixels, skinStride,
             new Point3D(0, 2, 0));
 
-        var armWidth = ModelType == "slim" ? 3 : 4;
+        var armWidth = modelType == "slim" ? 3 : 4;
         var armOuterWidth = armWidth + 0.5;
-        // Match skinview3d's hierarchy exactly:
-        // shoulder groups are at x=±5; the arm mesh pivot is offset inward
-        // by 1 unit (classic) or 0.5 units (slim). Therefore the mesh centers
-        // are at ±6 (classic) or ±5.5 (slim), not ±(5 + width/2).
-        var armCenterOffset = ModelType == "slim" ? 0.475 : 0.975;
-        AddPart(-5 - armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
-            40, 16, armWidth, 12, 4,
-            armOuterWidth, 12.5, 4.5, 40, 32, inner, outer,
+        var armCenterOffset = modelType == "slim" ? 0.475 : 0.975;
+        AddPart(target, -5 - armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
+            40, 16, armWidth, 12, 4, armOuterWidth, 12.5, 4.5, 40, 32,
+            inner, outer, skinPixels, skinStride,
             new Point3D(-5, 8, 0), rightArmIdleRotation, randomRightArm, randomRightArmSwing);
-        AddPart(5 + armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
-            32, 48, armWidth, 12, 4,
-            armOuterWidth, 12.5, 4.5, 48, 48, inner, outer,
+        AddPart(target, 5 + armCenterOffset, 2, 0, armWidth + 0.05, 12.05, 4.05,
+            32, 48, armWidth, 12, 4, armOuterWidth, 12.5, 4.5, 48, 48,
+            inner, outer, skinPixels, skinStride,
             new Point3D(5, 8, 0), leftArmIdleRotation, randomLeftArm, randomLeftArmSwing);
 
-        // Leg geometry rises 0.05 units into the torso to suppress a visible
-        // raster crack at the waist. Texture coordinates remain 4x12x4 pixels.
-        AddPart(-1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 0, 16, 4, 12, 4,
-            4.5, 12.5, 4.5, 0, 32, inner, outer,
+        AddPart(target, -1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 0, 16, 4, 12, 4,
+            4.5, 12.5, 4.5, 0, 32, inner, outer, skinPixels, skinStride,
             new Point3D(-1.9, -4, -0.1), rightLegIdleRotation);
-        AddPart(1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 16, 48, 4, 12, 4,
-            4.5, 12.5, 4.5, 0, 48, inner, outer,
+        AddPart(target, 1.9, -9.975, -0.1, 4.05, 12.05, 4.05, 16, 48, 4, 12, 4,
+            4.5, 12.5, 4.5, 0, 48, inner, outer, skinPixels, skinStride,
             new Point3D(1.9, -4, -0.1), leftLegIdleRotation);
+        return target;
     }
 
-    private void AddPart(double x, double y, double z,
+    private void AddPart(Model3DGroup target, double x, double y, double z,
         double width, double height, double depth,
         int u, int v, int uvWidth, int uvHeight, int uvDepth,
         double outerWidth, double outerHeight, double outerDepth,
         int outerU, int outerV, Brush inner, Brush outer,
-        Point3D pivot, params AxisAngleRotation3D[] rotations)
+        byte[] skinPixels, int skinStride, Point3D pivot, params AxisAngleRotation3D[] rotations)
     {
         var part = new Model3DGroup();
-        AddBox(part, x, y, z, width, height, depth, u, v, uvWidth, uvHeight, uvDepth, inner, false);
+        AddBox(part, x, y, z, width, height, depth, u, v, uvWidth, uvHeight, uvDepth,
+            inner, false, skinPixels, skinStride);
         AddBox(part, x, y, z, outerWidth, outerHeight, outerDepth,
-            outerU, outerV, uvWidth, uvHeight, uvDepth, outer, true);
-
+            outerU, outerV, uvWidth, uvHeight, uvDepth, outer, true, skinPixels, skinStride);
         if (rotations.Length > 0)
             part.Transform = CreatePivotTransform(pivot, rotations);
-
-        character.Children.Add(part);
+        target.Children.Add(part);
     }
 
     private static Transform3D CreatePivotTransform(Point3D pivot, AxisAngleRotation3D[] rotations)
@@ -267,7 +305,8 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void AddBox(Model3DGroup target, double cx, double cy, double cz,
         double width, double height, double depth,
-        int u, int v, int w, int h, int d, Brush brush, bool overlay)
+        int u, int v, int w, int h, int d, Brush brush, bool overlay,
+        byte[] skinPixels, int skinStride)
     {
         var x0 = cx - width / 2; var x1 = cx + width / 2;
         var y0 = cy - height / 2; var y1 = cy + height / 2;
@@ -281,12 +320,12 @@ public sealed class MinecraftSkinViewer : UserControl
         var right = Rect(u + d + w, v + d, u + d + w + d, v + d + h);
         var back = Rect(u + w + d * 2, v + d, u + w * 2 + d * 2, v + d + h);
 
-        AddFace(target, new Point3D(x1,y1,z1), new Point3D(x1,y1,z0), new Point3D(x1,y0,z1), new Point3D(x1,y0,z0), right, brush, overlay: overlay);
-        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x0,y1,z1), new Point3D(x0,y0,z0), new Point3D(x0,y0,z1), left, brush, overlay: overlay);
-        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x1,y1,z0), new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), top, brush, overlay: overlay);
-        AddFace(target, new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), new Point3D(x0,y0,z0), new Point3D(x1,y0,z0), bottom, brush, flipV: true, overlay: overlay);
-        AddFace(target, new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), front, brush, overlay: overlay);
-        AddFace(target, new Point3D(x1,y1,z0), new Point3D(x0,y1,z0), new Point3D(x1,y0,z0), new Point3D(x0,y0,z0), back, brush, overlay: overlay);
+        AddFace(target, new Point3D(x1,y1,z1), new Point3D(x1,y1,z0), new Point3D(x1,y0,z1), new Point3D(x1,y0,z0), right, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x0,y1,z1), new Point3D(x0,y0,z0), new Point3D(x0,y0,z1), left, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x0,y1,z0), new Point3D(x1,y1,z0), new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), top, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), new Point3D(x0,y0,z0), new Point3D(x1,y0,z0), bottom, brush, skinPixels, skinStride, flipV: true, overlay: overlay);
+        AddFace(target, new Point3D(x0,y1,z1), new Point3D(x1,y1,z1), new Point3D(x0,y0,z1), new Point3D(x1,y0,z1), front, brush, skinPixels, skinStride, overlay: overlay);
+        AddFace(target, new Point3D(x1,y1,z0), new Point3D(x0,y1,z0), new Point3D(x1,y0,z0), new Point3D(x0,y0,z0), back, brush, skinPixels, skinStride, overlay: overlay);
     }
 
     private static (int x1, int y1, int x2, int y2) Rect(int x1, int y1, int x2, int y2)
@@ -294,7 +333,7 @@ public sealed class MinecraftSkinViewer : UserControl
 
     private void AddFace(Model3DGroup target, Point3D p00, Point3D p10, Point3D p01, Point3D p11,
         (int x1, int y1, int x2, int y2) r, Brush brush,
-        bool flipV = false, bool overlay = false)
+        byte[] skinPixels, int skinStride, bool flipV = false, bool overlay = false)
     {
         if (r.x1 < 0 || r.y1 < 0 || r.x2 > 64 || r.y2 > 64 || r.x2 <= r.x1 || r.y2 <= r.y1)
             throw new InvalidDataException($"UV face outside 64×64 atlas: {r}");
@@ -325,8 +364,7 @@ public sealed class MinecraftSkinViewer : UserControl
                 // uses alphaTest on its outer-layer material; reproduce that
                 // cutout behavior here by not creating geometry for alpha=0 pixels.
                 // This is especially important for an empty head-hat layer.
-                if (overlay && currentSkinPixels is not null &&
-                    currentSkinPixels[sourceY * currentSkinStride + sourceX * 4 + 3] == 0)
+                if (overlay && skinPixels[sourceY * skinStride + sourceX * 4 + 3] == 0)
                     continue;
 
                 var left = column / (double)columns;
@@ -464,67 +502,9 @@ public sealed class MinecraftSkinViewer : UserControl
     private void OnViewerUnloaded(object sender, RoutedEventArgs e)
     {
         CompositionTarget.Rendering -= OnCompositionTargetRendering;
-        viewportRefreshOperation?.Abort();
-        viewportRefreshOperation = null;
         StopIdleAnimation();
         StopRandomIdleAnimations();
         StopHeadTrackingAndReturn();
-    }
-
-    /// <summary>
-    /// Recreates the Viewport3D host after a window activation. WPF can retain a
-    /// stale 3D composition surface after minimize/restore; replacing only its
-    /// ModelVisual3D child does not recreate that surface. The camera, model,
-    /// skin meshes, materials and animation transforms remain owned by this
-    /// control and are reused by the new viewport.
-    /// </summary>
-    public void RefreshAfterWindowActivation()
-    {
-        if (!IsLoaded || !IsVisible || PresentationSource.FromVisual(this) is null)
-            return;
-
-        if (viewportRefreshOperation?.Status == DispatcherOperationStatus.Pending)
-            return;
-
-        viewportRefreshOperation = Dispatcher.BeginInvoke(
-            DispatcherPriority.Render,
-            new Action(() =>
-            {
-                viewportRefreshOperation = null;
-                if (!IsLoaded || !IsVisible || PresentationSource.FromVisual(this) is null)
-                    return;
-
-                interactionRoot.UpdateLayout();
-
-                var oldViewport = viewport;
-                var childIndex = interactionRoot.Children.IndexOf(oldViewport);
-                if (childIndex < 0)
-                    return;
-
-                // A new Viewport3D alone is not sufficient after Windows changes
-                // the desktop composition surface (minimize/restore, Win+Shift+S,
-                // display-mode changes). Rebuild the Model3D graph as well so WPF
-                // creates fresh GeometryModel3D, MeshGeometry3D and material
-                // resources from the retained skin bitmap instead of reusing a
-                // possibly stale graph from the previous D3D composition cycle.
-                interactionRoot.Children.RemoveAt(childIndex);
-                oldViewport.Camera = null;
-                oldViewport.Children.Clear();
-
-                RebuildSceneGraph();
-                viewport = CreateViewport();
-                interactionRoot.Children.Insert(childIndex, viewport);
-
-                viewport.InvalidateMeasure();
-                viewport.InvalidateArrange();
-                viewport.InvalidateVisual();
-                interactionRoot.InvalidateMeasure();
-                interactionRoot.InvalidateArrange();
-                interactionRoot.InvalidateVisual();
-                interactionRoot.UpdateLayout();
-
-                lastHeadFrameTimestamp = Stopwatch.GetTimestamp();
-            }));
     }
 
     private PerspectiveCamera CreateCamera()
@@ -536,7 +516,7 @@ public sealed class MinecraftSkinViewer : UserControl
             FieldOfView = 35
         };
 
-    private void RebuildSceneGraph()
+    private void BuildSceneGraph()
     {
         // Recreate the scene graph only during an explicit activation recovery.
         // The skin bitmap and pixel buffer remain owned by this viewer.
@@ -570,20 +550,8 @@ public sealed class MinecraftSkinViewer : UserControl
             QuadraticAttenuation = 0.004
         });
 
-        character.Children.Clear();
-        var transformGroup = new Transform3DGroup();
-        transformGroup.Children.Add(new RotateTransform3D(idleSway));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyTilt));
-        transformGroup.Children.Add(new RotateTransform3D(randomBodyYaw));
-        transformGroup.Children.Add(pitchTransform);
-        transformGroup.Children.Add(new RotateTransform3D(bodyFollowYaw));
-        transformGroup.Children.Add(yawTransform);
-        // Keep the player visually farther away without changing camera zoom
-        // limits or wheel sensitivity. Scale the complete model around its center.
-        transformGroup.Children.Add(new ScaleTransform3D(0.84, 0.84, 0.84));
-        character.Transform = transformGroup;
+        character = CreateCharacterRoot();
         scene.Children.Add(character);
-        RebuildCharacter();
     }
 
     private Viewport3D CreateViewport()
