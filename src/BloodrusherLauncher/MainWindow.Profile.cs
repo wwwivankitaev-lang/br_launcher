@@ -324,6 +324,11 @@ public partial class MainWindow : Window
         var waitTimer = Stopwatch.StartNew();
         try
         {
+            // Let Navigate finish and allow WPF to render the lightweight page
+            // shell before any viewer/Viewport3D wrappers are assembled.
+            await System.Windows.Threading.Dispatcher.Yield(
+                System.Windows.Threading.DispatcherPriority.Background);
+
             var skinTask = GetPreparedProfileSkinTask(skin, contentKey);
             var assetsTask = GetProfilePreviewAssetsTask();
             await Task.WhenAll(skinTask, assetsTask);
