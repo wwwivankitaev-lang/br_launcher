@@ -173,7 +173,7 @@ public partial class MainWindow : Window
         if (profileSkinPreviewHost is not null)
             profileSkinPreviewHost.Child = null;
         profileSkinViewer = null;
-        profileSkinBitmap = null;
+        // Keep the selected character bitmap while navigating between pages.
         profileSkinPreviewIsEmpty = false;
         profileSkinPreviewHost = null;
     }
