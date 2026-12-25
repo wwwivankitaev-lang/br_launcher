@@ -350,7 +350,7 @@ public partial class MainWindow
                     Style = (Style)FindResource("SecondaryButtonStyle"),
                     HorizontalContentAlignment = HorizontalAlignment.Stretch,
                     VerticalContentAlignment = VerticalAlignment.Center,
-                    Background = character.Id == activeLocalCharacterId ? Brush("#332A141D") : Brushes.Transparent,
+                    Background = character.Id == activeLocalCharacterId ? card : Brushes.Transparent,
                     BorderBrush = character.Id == activeLocalCharacterId ? accent : Brushes.Transparent,
                     BorderThickness = new Thickness(1),
                     Padding = new Thickness(8, 6, 6, 6),
