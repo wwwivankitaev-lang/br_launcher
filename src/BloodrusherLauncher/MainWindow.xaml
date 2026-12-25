@@ -236,19 +236,23 @@
       <Button x:Name="SettingsNavButton" Style="{StaticResource NavButtonStyle}" Height="42" MinWidth="0" Content="⚙  Настройки" Tag="Настройки" Click="Navigate_Click" Margin="0,3"/>
       <Button x:Name="AboutNavButton" Style="{StaticResource NavButtonStyle}" Height="42" MinWidth="0" Content="ⓘ  О проекте" Tag="О проекте" Click="Navigate_Click" Margin="0,3"/>
      </StackPanel>
-     <Border x:Name="SidebarAccountCard" DockPanel.Dock="Bottom" Background="#FF19151C" BorderBrush="#FF4B3038" BorderThickness="1" CornerRadius="9" Padding="10" Margin="0,12,0,0" VerticalAlignment="Bottom">
-      <Grid>
-       <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-       <Border x:Name="SidebarAccountIcon" Width="36" Height="36" CornerRadius="7" Background="#FF351820" VerticalAlignment="Center">
-        <TextBlock x:Name="SidebarAccountMark" Text="BR" Foreground="#FFE33D48" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-       </Border>
-       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-        <TextBlock x:Name="SidebarAccountName" Text="Bloodrusher" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
-        <TextBlock x:Name="SidebarAccountSubtitle" Text="Аккаунт лаунчера" Foreground="#FF9D9299" FontSize="9" Margin="0,2,0,0"/>
-       </StackPanel>
-       <Button Grid.Column="2" Content="⌄" Width="28" MinWidth="28" Padding="2" Click="ComingSoon_Click"/>
-      </Grid>
-     </Border>
+     <Button x:Name="SidebarAccountCard" DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButtonStyle}"
+              Background="#FF19151C" BorderBrush="#FF4B3038" BorderThickness="1" Padding="10"
+              Margin="0,12,0,0" MinHeight="60" HorizontalContentAlignment="Stretch"
+              Tag="Профиль" Click="Navigate_Click" ToolTip="Открыть профиль и настройки аккаунта">
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Border x:Name="SidebarAccountIcon" Width="36" Height="36" CornerRadius="7" Background="#FF351820" VerticalAlignment="Center">
+         <TextBlock x:Name="SidebarAccountMark" Text="BR" Foreground="#FFE33D48" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+         <TextBlock x:Name="SidebarAccountName" Text="Bloodrusher" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+         <TextBlock x:Name="SidebarAccountSubtitle" Text="Аккаунт лаунчера" Foreground="#FF9D9299" FontSize="9" Margin="0,2,0,0"/>
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="›" Foreground="#FFB8ADB5" FontSize="20"
+                   VerticalAlignment="Center" Margin="6,0,0,0"/>
+       </Grid>
+      </Button>
     </DockPanel>
    </Border>
    <Grid x:Name="MainContentFrame" Grid.Column="1" Margin="12,10,12,10">
