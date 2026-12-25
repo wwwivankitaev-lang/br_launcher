@@ -500,7 +500,17 @@ public partial class MainWindow
                     more.MouseLeftButtonUp += (_, e) =>
                     {
                         e.Handled = true;
-                        openCharacterMenuId = character.Id;
+                        // A click on another row is an outside click for the
+                        // currently expanded action: close it rather than
+                        // immediately opening a second row's menu.
+                        if (openCharacterMenuId is not null && openCharacterMenuId != character.Id)
+                        {
+                            openCharacterMenuId = null;
+                        }
+                        else
+                        {
+                            openCharacterMenuId = character.Id;
+                        }
                         confirmingDeleteCharacterId = null;
                         deleteCharacterConfirmed = false;
                         RebuildCharacterDropdown();
