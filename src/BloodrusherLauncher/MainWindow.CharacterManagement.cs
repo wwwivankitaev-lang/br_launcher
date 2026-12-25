@@ -249,8 +249,9 @@ public partial class MainWindow
             Grid.SetColumn(labels, 1);
             row.Children.Add(labels);
 
-            var more = B("⋯", (_, _) =>
+            var more = B("⋯", (sender, args) =>
             {
+                args.Handled = true;
                 openCharacterMenuId = openCharacterMenuId == character.Id ? null : character.Id;
                 confirmingDeleteCharacterId = null;
                 deleteCharacterConfirmed = false;
