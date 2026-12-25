@@ -23,8 +23,7 @@ public sealed class LeafParticleLayer : FrameworkElement
     // base made them read as tiny specks in the launcher; 38 px keeps their
     // pixel edges crisp while giving each depth layer a clearly visible size.
     private const double BaseSpriteSize = 38;
-    private static readonly BitmapSource[] Sprites = LeafSpriteData.CreateSprites();
-
+    private readonly BitmapSource[] sprites;
     private readonly Particle[] particles;
     private readonly LeafParticleDepth depth;
     private readonly double minimumScale;
@@ -35,9 +34,14 @@ public sealed class LeafParticleLayer : FrameworkElement
     private long previousTimestamp;
     private bool particlesInitialized;
 
-    public LeafParticleLayer(LeafParticleDepth depth)
+    public LeafParticleLayer(LeafParticleDepth depth, BitmapSource[] preparedSprites)
     {
+        ArgumentNullException.ThrowIfNull(preparedSprites);
+        if (preparedSprites.Length == 0)
+            throw new ArgumentException("At least one prepared leaf sprite is required.", nameof(preparedSprites));
+
         this.depth = depth;
+        sprites = preparedSprites;
         IsHitTestVisible = false;
         Focusable = false;
         ClipToBounds = true;
@@ -185,7 +189,7 @@ public sealed class LeafParticleLayer : FrameworkElement
             X = Random.Shared.NextDouble() * Math.Max(ActualWidth, 1),
             Y = randomizeY ? Random.Shared.NextDouble() * Math.Max(ActualHeight, 1) : -24,
             Scale = scale,
-            ShapeIndex = Random.Shared.Next(Sprites.Length),
+            ShapeIndex = Random.Shared.Next(sprites.Length),
             Speed = minimumSpeed + Random.Shared.NextDouble() * (maximumSpeed - minimumSpeed),
             Drift = (Random.Shared.NextDouble() - 0.5) * horizontalDrift,
             WobbleAmplitude = 5 + Random.Shared.NextDouble() * 11,
@@ -201,15 +205,15 @@ public sealed class LeafParticleLayer : FrameworkElement
     protected override void OnRender(DrawingContext drawingContext)
     {
         base.OnRender(drawingContext);
-        if (!particlesInitialized || Sprites.Length == 0)
+        if (!particlesInitialized || sprites.Length == 0)
             return;
 
         foreach (var particle in particles)
         {
-            if (particle is null || (uint)particle.ShapeIndex >= (uint)Sprites.Length)
+            if (particle is null || (uint)particle.ShapeIndex >= (uint)sprites.Length)
                 continue;
 
-            var sprite = Sprites[particle.ShapeIndex];
+            var sprite = sprites[particle.ShapeIndex];
             if (sprite is null)
                 continue;
 
