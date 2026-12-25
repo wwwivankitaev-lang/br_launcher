@@ -282,9 +282,9 @@ internal static class ProfilePreviewDiagnostics
     {
         try
         {
-            var safeEvent = (eventName ?? "unknown").Replace('\\r', ' ').Replace('\\n', ' ');
-            var safeDetails = (details ?? string.Empty).Replace('\\r', ' ').Replace('\\n', ' ');
-            var line = $"{DateTimeOffset.UtcNow:O}\\t{safeEvent}\\t{safeDetails}{Environment.NewLine}";
+            var safeEvent = (eventName ?? "unknown").Replace('\r', ' ').Replace('\n', ' ');
+            var safeDetails = (details ?? string.Empty).Replace('\r', ' ').Replace('\n', ' ');
+            var line = $"{DateTimeOffset.UtcNow:O}\t{safeEvent}\t{safeDetails}{Environment.NewLine}";
             lock (Sync)
             {
                 var path = LogPath;
