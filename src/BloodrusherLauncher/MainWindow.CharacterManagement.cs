@@ -410,29 +410,45 @@ public partial class MainWindow
                     rowContent = mainContent;
                 }
 
-                var select = new Button
+                if (confirmingDeleteCharacterId == character.Id)
                 {
-                    Content = rowContent,
-                    Style = (Style)FindResource("SecondaryButtonStyle"),
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    VerticalContentAlignment = VerticalAlignment.Center,
-                    Background = character.Id == activeLocalCharacterId ? card : Brushes.Transparent,
-                    BorderBrush = character.Id == activeLocalCharacterId ? accent : Brushes.Transparent,
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(8, 6, 6, 6),
-                    Margin = new Thickness(0),
-                    Cursor = System.Windows.Input.Cursors.Hand,
-                    MinHeight = 50,
-                    IsEnabled = confirmingDeleteCharacterId != character.Id
-                };
-                select.Click += (_, _) =>
+                    var confirmationHost = new Border
+                    {
+                        Child = rowContent,
+                        Background = card,
+                        BorderBrush = accent,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(7),
+                        Padding = new Thickness(7, 5, 7, 5),
+                        MinHeight = 50
+                    };
+                    row.Children.Add(confirmationHost);
+                }
+                else
                 {
-                    openCharacterMenuId = null;
-                    confirmingDeleteCharacterId = null;
-                    deleteCharacterConfirmed = false;
-                    SelectLocalCharacter(character.Id);
-                };
-                row.Children.Add(select);
+                    var select = new Button
+                    {
+                        Content = rowContent,
+                        Style = (Style)FindResource("SecondaryButtonStyle"),
+                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                        VerticalContentAlignment = VerticalAlignment.Center,
+                        Background = character.Id == activeLocalCharacterId ? card : Brushes.Transparent,
+                        BorderBrush = character.Id == activeLocalCharacterId ? accent : Brushes.Transparent,
+                        BorderThickness = new Thickness(1),
+                        Padding = new Thickness(8, 6, 6, 6),
+                        Margin = new Thickness(0),
+                        Cursor = System.Windows.Input.Cursors.Hand,
+                        MinHeight = 50
+                    };
+                    select.Click += (_, _) =>
+                    {
+                        openCharacterMenuId = null;
+                        confirmingDeleteCharacterId = null;
+                        deleteCharacterConfirmed = false;
+                        SelectLocalCharacter(character.Id);
+                    };
+                    row.Children.Add(select);
+                }
 
                 var actionHost = new Grid
                 {
@@ -445,7 +461,7 @@ public partial class MainWindow
                 row.Children.Add(actionHost);
 
                 if (openCharacterMenuId == character.Id)
-                    activeCharacterAction = actionHost;
+                    activeCharacterAction = row;
 
                 var actionButton = B("", (_, _) =>
                 {
