@@ -79,35 +79,6 @@ public partial class MainWindow : Window
 
     private FrameworkElement BuildMinecraftCharacterPreview()
     {
-        // Offline fallback skin; user can replace it through the upload action.
-
-        // PageContent is rebuilt on every navigation. WPF 3D controls are not
-        // safely reusable after their visual tree has been detached, so retain
-        // only the decoded bitmap and create a fresh viewer for each Profile()
-        // invocation. This gives every visit a new Viewport3D and composition host.
-        profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
-        profileSkinViewer = new MinecraftSkinViewer(profileSkinBitmap);
-
-        profileSkinViewer.Height = 560;
-        profileSkinViewer.MinHeight = 500;
-
-        // Show the complete background artwork at the default (maximum-distance)
-        // camera position. Keep the image centered and scale it with the player.
-        var artworkScale = new ScaleTransform(1.0, 1.0);
-        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
-        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
-
-        // Both artwork planes follow the player's camera zoom and remain aligned.
-        profileSkinViewer.ZoomChanged += zoom =>
-        {
-            artworkScale.ScaleX = zoom;
-            artworkScale.ScaleY = zoom;
-        };
-        artworkScale.ScaleX = profileSkinViewer.ZoomFactor;
-        artworkScale.ScaleY = profileSkinViewer.ZoomFactor;
-
-        var previewSurface = CreateProfilePreviewSurface(profileSkinViewer, personArtwork, foregroundArtwork);
-
         profileSkinPreviewHost = new Border
         {
             Height = 560,
@@ -117,12 +88,11 @@ public partial class MainWindow : Window
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromRgb(68, 43, 53)),
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21)),
-            ClipToBounds = true,
-            Child = previewSurface
+            ClipToBounds = true
         };
+        SynchronizeCharacterPreview();
         return profileSkinPreviewHost;
     }
-
 
     private static Image CreateProfileArtwork(string assetName, ScaleTransform artworkScale)
     {
@@ -172,61 +142,74 @@ public partial class MainWindow : Window
         return previewSurface;
     }
 
-    // Explicitly release the active preview when leaving the profile page.
-    // Keep only the immutable skin bitmap; the next visit creates one new viewer.
     private void ReleaseProfileSkinViewer()
     {
-        if (profileSkinViewer?.SkinSource is BitmapSource currentSkin)
-            profileSkinBitmap = currentSkin;
-
         if (profileSkinPreviewHost is not null)
             profileSkinPreviewHost.Child = null;
-
         profileSkinViewer = null;
         profileSkinPreviewHost = null;
     }
 
-    // Use the same proven lifecycle as Profile() navigation: create a fresh
-    // viewer and attach it to the existing preview host, retaining only the skin bitmap.
-    private void RecreateProfileSkinViewer()
+    private void SynchronizeCharacterPreview(bool recreateViewer = false)
     {
-        if (activePage != "Профиль" || profileSkinPreviewHost is null ||
-            !profileSkinPreviewHost.IsLoaded || !profileSkinPreviewHost.IsVisible)
+        if (profileSkinPreviewHost is null)
             return;
 
-        if (profileSkinViewer?.SkinSource is BitmapSource currentSkin)
-            profileSkinBitmap = currentSkin;
+        if (CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter)
+        {
+            profileSkinViewer = null;
+            profileSkinBitmap = null;
+            profileSkinPreviewHost.Child = new TextBlock
+            {
+                Text = "Пусто",
+                Foreground = new SolidColorBrush(Color.FromRgb(235, 235, 235)),
+                FontSize = 24,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Center
+            };
+            return;
+        }
 
         if (profileSkinBitmap is null)
-            return;
+            profileSkinBitmap = LoadSkinBitmap(DefaultSteveSkinBase64);
 
-        // Windows screenshot overlays (for example Win+Shift+S) deactivate
-        // the launcher. Keep the current camera zoom so the artwork does not
-        // snap back to its unzoomed size when the preview is reconstructed.
+        if (profileSkinViewer is not null && !recreateViewer)
+        {
+            profileSkinViewer.LoadSkin(profileSkinBitmap);
+            return;
+        }
+
         var preservedZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
-        var replacement = new MinecraftSkinViewer(profileSkinBitmap)
+        profileSkinViewer = null;
+        var viewer = new MinecraftSkinViewer(profileSkinBitmap)
         {
             Height = 560,
             MinHeight = 500
         };
-        replacement.SetZoomFactor(preservedZoomFactor);
-
-        // Rebuild both visual layers after activation recovery; replacing the
-        // host child with the 3D viewer alone drops the person.webp background.
-        // Start the artwork at the exact zoom already restored on the viewer.
+        viewer.SetZoomFactor(preservedZoomFactor);
         var artworkScale = new ScaleTransform(preservedZoomFactor, preservedZoomFactor);
         var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
         var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
-        replacement.ZoomChanged += zoom =>
+        viewer.ZoomChanged += zoom =>
         {
             artworkScale.ScaleX = zoom;
             artworkScale.ScaleY = zoom;
         };
-        artworkScale.ScaleX = replacement.ZoomFactor;
-        artworkScale.ScaleY = replacement.ZoomFactor;
+        artworkScale.ScaleX = viewer.ZoomFactor;
+        artworkScale.ScaleY = viewer.ZoomFactor;
+        profileSkinViewer = viewer;
+        profileSkinPreviewHost.Child = CreateProfilePreviewSurface(viewer, personArtwork, foregroundArtwork);
+    }
 
-        profileSkinViewer = replacement;
-        profileSkinPreviewHost.Child = CreateProfilePreviewSurface(replacement, personArtwork, foregroundArtwork);
+    private void RecreateProfileSkinViewer()
+    {
+        if (activePage != "Профиль" || profileSkinPreviewHost is null ||
+            !profileSkinPreviewHost.IsLoaded || !profileSkinPreviewHost.IsVisible ||
+            CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter)
+            return;
+        SynchronizeCharacterPreview(recreateViewer: true);
     }
 
     private static System.Windows.Media.Imaging.BitmapSource LoadSkinBitmap(string base64)

@@ -52,6 +52,9 @@ public partial class MainWindow
     private TextBox? newCharacterNameInput;
     private bool profileCharacterOutsideClickHooked;
     private const int MaxLocalCharacters = 3;
+    private enum CharacterPreviewState { NoAccount, NoActiveCharacter, ActiveCharacter }
+    private CharacterPreviewState CurrentCharacterPreviewState =>
+        ActiveLocalCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;
 
     private static string CharacterDataDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -118,27 +121,19 @@ public partial class MainWindow
     private void ApplyActiveCharacterSkin()
     {
         var character = ActiveLocalCharacter;
-        // Always begin with the built-in Steve skin so a character without a
-        // custom texture never inherits the previous character's appearance.
-        profileSkinBitmap = LoadSkinBitmap(DefaultSteveSkinBase64);
+        // A fallback Steve texture is used only for a real character without a
+        // custom skin. An empty profile must never retain or load a fallback model.
+        profileSkinBitmap = character is null ? null : LoadSkinBitmap(DefaultSteveSkinBase64);
         if (character?.SkinFile is { Length: > 0 } fileName)
         {
             var fullPath = Path.Combine(CharacterDataDirectory, fileName);
             if (File.Exists(fullPath))
             {
-                try
-                {
-                    profileSkinBitmap = LoadLocalSkin(fullPath);
-                }
-                catch (Exception ex)
-                {
-                    ToastMsg("Не удалось загрузить скин персонажа: " + ex.Message);
-                }
+                try { profileSkinBitmap = LoadLocalSkin(fullPath); }
+                catch (Exception ex) { ToastMsg("Не удалось загрузить скин персонажа: " + ex.Message); }
             }
         }
-
-        if (profileSkinViewer is not null && profileSkinBitmap is not null)
-            profileSkinViewer.LoadSkin(profileSkinBitmap);
+        SynchronizeCharacterPreview();
     }
 
     private static BitmapSource LoadLocalSkin(string path)
@@ -207,7 +202,7 @@ public partial class MainWindow
 
         var head = ActiveLocalCharacter is { } active
             ? GetCharacterHead(active)
-            : GetDefaultCharacterHead();
+            : CreateEmptyCharacterHeadBitmap();
         var avatar = new Border
         {
             Width = 26,
@@ -219,7 +214,7 @@ public partial class MainWindow
         };
         grid.Children.Add(avatar);
 
-        var name = T(ActiveLocalCharacter?.Name ?? "Нет персонажа", 10, true);
+        var name = T(ActiveLocalCharacter?.Name ?? "Пусто", 10, true);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(7, 0, 3, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -850,6 +845,32 @@ public partial class MainWindow
         RebuildCharacterDropdown();
     }
 
+    private static BitmapSource CreateEmptyCharacterHeadBitmap()
+    {
+        string[] pixels =
+        {
+            "00111100", "01100110", "00000110", "00001100",
+            "00011000", "00011000", "00000000", "00011000"
+        };
+        const int scale = 8;
+        var bitmap = new WriteableBitmap(8 * scale, 8 * scale, 96, 96, PixelFormats.Bgra32, null);
+        var stride = 8 * scale * 4;
+        var data = new byte[stride * 8 * scale];
+        for (var y = 0; y < 8 * scale; y++)
+        for (var x = 0; x < 8 * scale; x++)
+        {
+            var red = pixels[y / scale][x / scale] == '1';
+            var offset = y * stride + x * 4;
+            data[offset] = red ? (byte)48 : (byte)255;
+            data[offset + 1] = red ? (byte)48 : (byte)255;
+            data[offset + 2] = red ? (byte)224 : (byte)255;
+            data[offset + 3] = 255;
+        }
+        bitmap.WritePixels(new Int32Rect(0, 0, 8 * scale, 8 * scale), data, stride, 0);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     private BitmapSource GetDefaultCharacterHead() =>
         CreateCrispCharacterHead(LoadSkinBitmap(DefaultSteveSkinBase64));
 
@@ -1068,10 +1089,10 @@ public partial class MainWindow
             var targetPath = Path.Combine(CharacterDataDirectory, safeFileName);
             SaveSkinPng(bitmap, targetPath);
 
-            profileSkinViewer.LoadSkin(bitmap);
-            profileSkinBitmap = profileSkinViewer.SkinSource ?? bitmap;
+            profileSkinBitmap = bitmap;
+            SynchronizeCharacterPreview();
             character.SkinFile = safeFileName;
-            character.ModelType = profileSkinViewer.ModelType;
+            character.ModelType = profileSkinViewer?.ModelType ?? character.ModelType;
             SaveLocalCharacters();
             RefreshCharacterControls();
             ToastMsg("Скин загружен и сохранён для персонажа " + character.Name + ".");

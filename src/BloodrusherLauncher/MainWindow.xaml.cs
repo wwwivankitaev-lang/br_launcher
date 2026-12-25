@@ -141,12 +141,10 @@ public partial class MainWindow : Window
     private void RefreshProfileSkinViewer()
     {
         if (!IsLoaded || isClosing || WindowState == WindowState.Minimized ||
-            activePage != "Профиль" || profileSkinViewer is null || !profileSkinViewer.IsLoaded)
+            activePage != "Профиль" || profileSkinPreviewHost is null || !profileSkinPreviewHost.IsLoaded)
             return;
 
-        // Navigation recreates the viewer successfully; mirror that exact lifecycle
-        // after window activation instead of trying to revive a stale WPF 3D host.
-        RecreateProfileSkinViewer();
+        SynchronizeCharacterPreview(recreateViewer: CurrentCharacterPreviewState == CharacterPreviewState.ActiveCharacter);
     }
 
     private void RefreshScrollBarTheme()
