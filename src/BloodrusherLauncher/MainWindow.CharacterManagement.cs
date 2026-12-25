@@ -105,6 +105,9 @@ public partial class MainWindow
     private void ApplyActiveCharacterSkin()
     {
         var character = ActiveLocalCharacter;
+        // Always begin with the built-in Steve skin so a character without a
+        // custom texture never inherits the previous character's appearance.
+        profileSkinBitmap = LoadSkinBitmap(DefaultSteveSkinBase64);
         if (character?.SkinFile is { Length: > 0 } fileName)
         {
             var fullPath = Path.Combine(CharacterDataDirectory, fileName);
