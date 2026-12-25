@@ -899,7 +899,7 @@ public partial class MainWindow
         if (active && profileSkinBitmap is not null)
         {
             cacheKey = character.Id + "|active|" + character.SkinFile + "|" +
-                profileSkinBitmap.PixelWidth + "x" + profileSkinBitmap.PixelHeight;
+                GetSkinContentKey(profileSkinBitmap);
         }
         else
         {
