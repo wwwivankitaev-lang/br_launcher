@@ -1,21 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using BloodrusherLauncher;
 
-static void Equal<T>(T expected, T actual, string name)
+internal static class Program
 {
-    if (!EqualityComparer<T>.Default.Equals(expected, actual))
-        throw new InvalidOperationException($"{name}: expected {expected}, got {actual}");
+    private static void Equal<T>(T expected, T actual, string name)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+            throw new InvalidOperationException($"{name}: expected {expected}, got {actual}");
+    }
+
+    private static void Throws<TException>(Action action, string name) where TException : Exception
+    {
+        try { action(); }
+        catch (TException) { return; }
+        throw new InvalidOperationException($"{name}: expected {typeof(TException).Name}");
+    }
+
+    private static WriteableBitmap CreateSkin(int width = 64, int height = 64, bool slim = false)
+    {
+        var stride = width * 4;
+        var pixels = new byte[stride * height];
+        for (var i = 3; i < pixels.Length; i += 4)
+            pixels[i] = 255;
+        if (slim && width == 64 && height == 64)
+            pixels[20 * stride + 54 * 4 + 3] = 0;
+
+        var bitmap = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgra32, null);
+        bitmap.WritePixels(new Int32Rect(0, 0, width, height), pixels, stride, 0);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    [STAThread]
+    private static void Main()
+    {
+        Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
+        Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
+        Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
+        Equal(true, ResponsiveMetrics.ShouldStackColumns(899), "compact columns");
+        Equal(false, ResponsiveMetrics.ShouldStackColumns(900), "wide columns");
+        Equal(1, ResponsiveMetrics.GetGridColumns(600, 4, 2, 1), "narrow grid");
+        Equal(2, ResponsiveMetrics.GetGridColumns(800, 4, 2, 1), "compact grid");
+        Equal(4, ResponsiveMetrics.GetGridColumns(1200, 4, 2, 1), "wide grid");
+        Equal(1.0, ResponsiveMetrics.GetTypographyScale(0, 0, 1600, 900, .9, 1.16), "unmeasured scale");
+        Equal(.9, ResponsiveMetrics.GetTypographyScale(800, 450, 1600, 900, .9, 1.16), "minimum scale");
+        Equal(1.16, ResponsiveMetrics.GetTypographyScale(2400, 1400, 1600, 900, .9, 1.16), "maximum scale");
+
+        var defaults = MinecraftSkinViewerState.Default.Normalize();
+        Equal(1.0, defaults.ZoomFactor, "default zoom");
+        Equal(-18.0, defaults.YawAngle, "default yaw");
+        Equal(0.0, defaults.PitchAngle, "default pitch");
+
+        var normalized = new MinecraftSkinViewerState(double.NaN, 540, 120).Normalize();
+        Equal(1.0, normalized.ZoomFactor, "non-finite zoom fallback");
+        Equal(-180.0, normalized.YawAngle, "wrapped yaw");
+        Equal(75.0, normalized.PitchAngle, "clamped pitch");
+
+        var viewer = new MinecraftSkinViewer(CreateSkin());
+        Equal("classic", viewer.ModelType, "classic skin detection");
+        Equal(6, viewer.RenderedPartCount, "six player model parts");
+        Equal(64, viewer.SkinSource!.PixelWidth, "initial texture width");
+        Equal(64, viewer.SkinSource.PixelHeight, "initial texture height");
+
+        var snapshot = new MinecraftSkinViewerState(1.12, 151, -42).Normalize();
+        viewer.RestoreViewState(snapshot);
+        var restored = viewer.CaptureViewState();
+        Equal(snapshot.ZoomFactor, restored.ZoomFactor, "restored zoom");
+        Equal(snapshot.YawAngle, restored.YawAngle, "restored yaw");
+        Equal(snapshot.PitchAngle, restored.PitchAngle, "restored pitch");
+
+        viewer.SetZoomFactor(double.NaN);
+        Equal(1.0, viewer.ZoomFactor, "invalid zoom fallback");
+
+        viewer.LoadSkin(CreateSkin(slim: true));
+        Equal("slim", viewer.ModelType, "slim skin detection");
+        Equal(6, viewer.RenderedPartCount, "six parts after skin swap");
+
+        for (var i = 0; i < 10; i++)
+        {
+            viewer.LoadSkin(CreateSkin(slim: i % 2 == 0));
+            Equal(6, viewer.RenderedPartCount, $"stable part count after swap {i}");
+        }
+
+        Throws<ArgumentException>(() => viewer.LoadSkin(CreateSkin(32, 64)), "reject invalid dimensions");
+        Console.WriteLine("All responsive, viewer-state, skin validation and WPF 3D model smoke checks passed.");
+    }
 }
-
-Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
-Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
-Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
-Equal(true, ResponsiveMetrics.ShouldStackColumns(899), "compact columns");
-Equal(false, ResponsiveMetrics.ShouldStackColumns(900), "wide columns");
-Equal(1, ResponsiveMetrics.GetGridColumns(600, 4, 2, 1), "narrow grid");
-Equal(2, ResponsiveMetrics.GetGridColumns(800, 4, 2, 1), "compact grid");
-Equal(4, ResponsiveMetrics.GetGridColumns(1200, 4, 2, 1), "wide grid");
-Equal(1.0, ResponsiveMetrics.GetTypographyScale(0, 0, 1600, 900, .9, 1.16), "unmeasured scale");
-Equal(.9, ResponsiveMetrics.GetTypographyScale(800, 450, 1600, 900, .9, 1.16), "minimum scale");
-Equal(1.16, ResponsiveMetrics.GetTypographyScale(2400, 1400, 1600, 900, .9, 1.16), "maximum scale");
-
-Console.WriteLine("All responsive and interaction metric checks passed.");
