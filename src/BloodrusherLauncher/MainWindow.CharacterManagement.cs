@@ -45,6 +45,7 @@ public partial class MainWindow
     private Border? characterDropdownPanel;
     private Grid? characterControlsRoot;
     private Border? characterDropdownButton;
+    private Canvas? characterDropdownOverlay;
     private StackPanel? characterDropdownContentHost;
     private Button? skinUploadButton;
     private TextBox? newCharacterNameInput;
@@ -258,6 +259,13 @@ public partial class MainWindow
         {
             e.Handled = true;
             isCharacterDropdownOpen = !isCharacterDropdownOpen;
+            if (!isCharacterDropdownOpen)
+            {
+                openCharacterMenuId = null;
+                confirmingDeleteCharacterId = null;
+                deleteCharacterConfirmed = false;
+                characterFormError = null;
+            }
             RebuildCharacterDropdown();
         };
         content.Children.Add(characterDropdownButton);
@@ -270,8 +278,25 @@ public partial class MainWindow
         content.Children.Add(characterDropdownContentHost);
         characterDropdownPanel.Child = content;
 
-        Grid.SetColumn(characterDropdownPanel, 1);
-        characterControlsRoot.Children.Add(characterDropdownPanel);
+        // Keep the layout slot fixed at the selector's closed height. Canvas does
+        // not measure its child, so the expanded surface overlays the profile column
+        // instead of increasing the shared Grid row and pushing the right column down.
+        characterDropdownOverlay = new Canvas
+        {
+            Height = 44,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            ClipToBounds = false
+        };
+        characterDropdownOverlay.SizeChanged += (_, _) =>
+        {
+            if (characterDropdownPanel is not null && characterDropdownOverlay.ActualWidth > 0)
+                characterDropdownPanel.Width = characterDropdownOverlay.ActualWidth;
+        };
+        characterDropdownPanel.Width = characterDropdownOverlay.ActualWidth;
+        characterDropdownOverlay.Children.Add(characterDropdownPanel);
+        Grid.SetColumn(characterDropdownOverlay, 1);
+        characterControlsRoot.Children.Add(characterDropdownOverlay);
     }
 
     private void RebuildCharacterDropdown()
@@ -530,7 +555,17 @@ public partial class MainWindow
                 Content = list,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = 218
+                MaxHeight = 218,
+                MinHeight = 0,
+                Focusable = true,
+                CanContentScroll = true
+            };
+            // Consume the wheel here so a long character list scrolls internally
+            // instead of scrolling the whole profile page underneath it.
+            scroll.PreviewMouseWheel += (_, e) =>
+            {
+                scroll.ScrollToVerticalOffset(scroll.VerticalOffset + (e.Delta > 0 ? -48 : 48));
+                e.Handled = true;
             };
             Grid.SetRow(scroll, 1);
             root.Children.Add(scroll);
@@ -611,9 +646,11 @@ public partial class MainWindow
 
     private void ProfileCharacterOutsideClick(object sender, MouseButtonEventArgs e)
     {
-        if (!isCharacterDropdownOpen || openCharacterMenuId is null)
+        if (!isCharacterDropdownOpen)
             return;
 
+        // A click outside the selector dismisses any pending row action.
+        // The dropdown itself stays open; only the transient delete state resets.
         // Clicks inside the expanded selector are handled by its rows and root.
         if (characterDropdownPanel?.IsMouseOver == true)
             return;
