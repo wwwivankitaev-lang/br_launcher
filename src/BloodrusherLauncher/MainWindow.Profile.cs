@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,9 +17,14 @@ public partial class MainWindow : Window
 {
     private MinecraftSkinViewer? profileSkinViewer;
     private Border? profileSkinPreviewHost;
-    private System.Windows.Media.Imaging.BitmapSource? profileSkinBitmap;
-    private BitmapSource? profileSkinAppliedBitmap;
+    private BitmapSource? profileSkinBitmap;
+    private string? profileSkinAppliedKey;
+    private readonly Dictionary<string, Task<PreparedMinecraftSkin>> preparedProfileSkins = new(StringComparer.Ordinal);
+    private Task<ProfilePreviewAssets>? profilePreviewAssetsTask;
+    private readonly CancellationTokenSource profilePreviewLifetime = new();
     private System.Windows.Threading.DispatcherOperation? profilePreviewPreparationOperation;
+    private MinecraftSkinViewerState profilePreviewViewState = MinecraftSkinViewerState.Default;
+    private long profilePreviewGeneration;
     private bool profileSkinPreviewIsEmpty;
     private const string DefaultSteveSkinBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADY0lEQVR4Xu2ZP2/UQBTEU4ciRSISRRFKCDUFBXU+AE26FCDRIVHzQVLyzeiQUkEQVSQaEDIZS3N6+d3a672zT/iyoxut7fd2/Wb8b33e2cng6f5+c3x42LiNy2rfXL5trt59bKllrnO8KeD9kcxbCRL67Pi4Faw2Lqv1zhgftYgedO2na3sxdJSfn54uBHpZrWIWn+IoBWTQt4++2GBYbMoAtTrNfeTJTVwCfSL7YoORM8Db//78/oC+FDje7JC7BESKNxXjeLODhbuNy2p/f/2yJNxUjOPNDrnH4KYM4P4ZXxk5gVPHWU8X2J/xlaEB+07xqeOsJ4Wu/sxbCRos3ti8g3iXHxpXLPWU6OvPeiLcP4qO+3Kc/YqQK7AkvrUG7O4+adn8umua+5ub1ylwSgO07vG97PjDXoXIFSheXl41Z2cvFgZoWdsocCoD4jYb0BUvRnx7U3HxdFOrO+63H3fN9fXn5s/9Y03Usrb5zhz7iB6Pb4ekY+8/fGrJ2laFx/N++tYfGKBli1ar53juOS/GPhwvt66Cvd4WtCY4dtxGxn4LnJ+fN6KTIm5ubtKdAnJHnEc9Ho1YdBc4Fg8K84tRDRjRABfFoqsB/5MBFkx6R110nguJdNxFeTzmxfwUc7EclUe9S6Bw8+TkpDk4OEhSsSEGuNh1DOCZYnKMFJVHvUug8DEM0I4Vc7FeZl7MTzEXy1F51LsECh/LgMgpDODZEs+ajRrAAkQW21d0n8i+GMepBlQDttQA1mUeHR0lyTzqXQI7iAaF04BXL18vCZqdAWGitwTN/FKMoKBHZ0C85uK1lyLzhuRTUJcB0lJiwIVw30xiQOos8NFOsS+fc/1SUrhx0f5aVlRUVKShGxG3VVRUDIInJxU71YyKdcApcpwqp6bQJMfbeuReggbBLzrcPgcUGxDf7Ai9+TGfb4OMj429vb1mHXK82YGCSsnxKqaG786+FksvmfgniTj0D47/BtWAasAjM8CFkvx3lnQe/yCN4rsYc1nPxsGPJvxy1EV/eaJ4kdNZshqwTQbw9BYpmKwGVAOqAQuyb64/c6mnGBRfagA/cnZ95Y3kR9HRcXt724jcngLFi+7PwmdhAGdufeBX49TX4z4ol8JLDeDrbympvxgUXw0oNIBz/VKynlL8A2pCifZGHIBsAAAAAElFTkSuQmCC";
 
@@ -83,9 +92,7 @@ public partial class MainWindow : Window
 
     private FrameworkElement BuildMinecraftCharacterPreview()
     {
-        // Keep the prepared preview host alive across navigation. Its child tree
-        // contains the viewer, artwork and particle layers and is reused as-is.
-        profileSkinPreviewHost ??= new Border
+        profileSkinPreviewHost = new Border
         {
             Height = 560,
             MinHeight = 500,
@@ -94,21 +101,34 @@ public partial class MainWindow : Window
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromRgb(68, 43, 53)),
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21)),
-            ClipToBounds = true
+            ClipToBounds = true,
+            Child = CreateProfilePreviewPlaceholder("Загружаем 3D-персонажа…")
         };
 
-        // This is a no-op for an unchanged, already prepared skin. It also
-        // completes preparation when the user opens Profile before the idle
-        // startup callback has run.
+        // Build the page shell immediately; wait for immutable geometry and artwork asynchronously.
         SynchronizeCharacterPreview();
         return profileSkinPreviewHost;
     }
 
-    private static Image CreateProfileArtwork(string assetName, ScaleTransform artworkScale)
-    {
-        var source = (PhotoBrush(assetName) as ImageBrush)?.ImageSource
-            ?? throw new InvalidOperationException($"Не удалось загрузить Assets/Photos/{assetName}.");
-        return new Image
+    private static FrameworkElement CreateProfilePreviewPlaceholder(string message)
+        => new Grid
+        {
+            Background = Brushes.Transparent,
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = message,
+                    Foreground = new SolidColorBrush(Color.FromRgb(184, 173, 181)),
+                    FontSize = 12,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+            }
+        };
+
+    private static Image CreateProfileArtwork(BitmapSource source, ScaleTransform artworkScale)
+        => new()
         {
             Source = source,
             Stretch = Stretch.Uniform,
@@ -120,14 +140,12 @@ public partial class MainWindow : Window
             RenderTransformOrigin = new Point(.5, .5),
             RenderTransform = artworkScale
         };
-    }
 
-    private static Grid CreateProfilePreviewSurface(MinecraftSkinViewer viewer)
+    private static Grid CreateProfilePreviewSurface(MinecraftSkinViewer viewer, ProfilePreviewAssets assets)
     {
-        // Empty and populated profiles share the same composition stack.
         var artworkScale = new ScaleTransform(viewer.ZoomFactor, viewer.ZoomFactor);
-        var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
-        var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
+        var personArtwork = CreateProfileArtwork(assets.PersonBackground, artworkScale);
+        var foregroundArtwork = CreateProfileArtwork(assets.PersonForeground, artworkScale);
         viewer.ZoomChanged += zoom =>
         {
             artworkScale.ScaleX = zoom;
@@ -140,11 +158,11 @@ public partial class MainWindow : Window
             Background = new SolidColorBrush(Color.FromRgb(20, 15, 21))
         };
         previewSurface.Children.Add(personArtwork);
-        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Far));
+        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Far, assets.LeafSprites));
         previewSurface.Children.Add(foregroundArtwork);
-        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Middle));
+        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Middle, assets.LeafSprites));
         previewSurface.Children.Add(viewer);
-        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Near));
+        previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Near, assets.LeafSprites));
 
         var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
         void UpdatePreviewClip()
@@ -171,9 +189,9 @@ public partial class MainWindow : Window
         for (var x = 0; x < size; x++)
         {
             var offset = y * stride + x * bytesPerPixel;
-            pixels[offset] = gray;     // Blue
-            pixels[offset + 1] = gray; // Green
-            pixels[offset + 2] = gray; // Red
+            pixels[offset] = gray;
+            pixels[offset + 1] = gray;
+            pixels[offset + 2] = gray;
             pixels[offset + 3] = alpha;
         }
 
@@ -183,132 +201,228 @@ public partial class MainWindow : Window
         return bitmap;
     }
 
+    private BitmapSource GetCurrentProfileSkin()
+    {
+        if (CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter)
+            return CreateEmptyCharacterSkinBitmap();
+
+        profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
+        return profileSkinBitmap;
+    }
+
+    private static string GetSkinContentKey(BitmapSource source)
+    {
+        BitmapSource bgra = source.Format == PixelFormats.Bgra32
+            ? source
+            : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        var stride = checked(bgra.PixelWidth * 4);
+        var pixels = new byte[checked(stride * bgra.PixelHeight)];
+        bgra.CopyPixels(pixels, stride, 0);
+        return Convert.ToHexString(SHA256.HashData(pixels));
+    }
+
+    private Task<PreparedMinecraftSkin> GetPreparedProfileSkinTask(BitmapSource source, string contentKey)
+    {
+        if (preparedProfileSkins.TryGetValue(contentKey, out var cached) && !cached.IsFaulted && !cached.IsCanceled)
+            return cached;
+
+        preparedProfileSkins.Remove(contentKey);
+        var token = profilePreviewLifetime.Token;
+        var task = Task.Run(() => PreparedMinecraftSkin.Prepare(source, token), token);
+        preparedProfileSkins[contentKey] = task;
+
+        if (preparedProfileSkins.Count > 4)
+        {
+            foreach (var old in new List<string>(preparedProfileSkins.Keys))
+            {
+                if (old == contentKey)
+                    continue;
+                if (preparedProfileSkins[old].IsCompleted)
+                {
+                    preparedProfileSkins.Remove(old);
+                    if (preparedProfileSkins.Count <= 4)
+                        break;
+                }
+            }
+        }
+        return task;
+    }
+
+    private Task<ProfilePreviewAssets> GetProfilePreviewAssetsTask()
+    {
+        if (profilePreviewAssetsTask is null || profilePreviewAssetsTask.IsFaulted || profilePreviewAssetsTask.IsCanceled)
+            profilePreviewAssetsTask = ProfilePreviewAssets.PrepareAsync(profilePreviewLifetime.Token);
+        return profilePreviewAssetsTask;
+    }
+
     private void ReleaseProfileSkinViewer()
     {
-        // Detach the cached host from the old page so it can be attached to a
-        // newly built Profile page. Keep its child tree and viewer alive.
-        if (profileSkinPreviewHost?.Parent is Panel parentPanel)
-            parentPanel.Children.Remove(profileSkinPreviewHost);
+        if (profileSkinViewer is not null)
+        {
+            profilePreviewViewState = profileSkinViewer.CaptureViewState();
+            ProfilePreviewDiagnostics.Write("viewer-released", "page navigation; WPF viewer disposed");
+        }
 
-        if (profileSkinPreviewHost is not null && profileSkinViewer is not null)
-            ProfilePreviewDiagnostics.Write("viewer-cached", "profile page detached; preview retained for reuse");
+        // Never keep a live Viewport3D across page navigation. Only frozen preparation data remains cached.
+        profilePreviewGeneration++;
+        if (profileSkinPreviewHost is not null)
+            profileSkinPreviewHost.Child = null;
+        profileSkinViewer = null;
+        profileSkinPreviewHost = null;
+        profileSkinAppliedKey = null;
+        profileSkinPreviewIsEmpty = false;
     }
 
     private void SynchronizeCharacterPreview(bool recreateViewer = false)
     {
-        if (profileSkinPreviewHost is null)
+        var host = profileSkinPreviewHost;
+        if (host is null)
             return;
 
         var isEmptyState = CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter;
-        var currentViewerMatchesState = profileSkinViewer is not null &&
-            profileSkinPreviewIsEmpty == isEmptyState;
+        var skin = GetCurrentProfileSkin();
+        var contentKey = GetSkinContentKey(skin);
 
-        if (!recreateViewer && currentViewerMatchesState)
+        if (!recreateViewer && profileSkinViewer is not null &&
+            profileSkinPreviewIsEmpty == isEmptyState &&
+            string.Equals(profileSkinAppliedKey, contentKey, StringComparison.Ordinal))
         {
-            if (isEmptyState)
-            {
-                profileSkinViewer!.Opacity = 0.5;
-                return;
-            }
-
-            profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
-            profileSkinViewer!.Opacity = 1.0;
-            if (!ReferenceEquals(profileSkinAppliedBitmap, profileSkinBitmap))
-            {
-                profileSkinViewer.LoadSkin(profileSkinBitmap);
-                profileSkinAppliedBitmap = profileSkinBitmap;
-                ProfilePreviewDiagnostics.Write("skin-updated", $"model={profileSkinViewer.ModelType}");
-            }
-            else
-            {
-                ProfilePreviewDiagnostics.Write("skin-cache-hit", $"model={profileSkinViewer.ModelType}");
-            }
+            ProfilePreviewDiagnostics.Write("viewer-cache-hit", "prepared skin unchanged; page viewer retained");
             return;
         }
 
-        // Preserve user-controlled orientation and zoom while replacing the
-        // complete WPF control. The placeholder bitmap is presentation-only
-        // and never overwrites the selected character's real skin bitmap.
-        var viewState = profileSkinViewer?.CaptureViewState() ?? MinecraftSkinViewerState.Default;
-        BitmapSource skinToDisplay;
-        if (isEmptyState)
-        {
-            skinToDisplay = CreateEmptyCharacterSkinBitmap();
-        }
-        else
-        {
-            profileSkinBitmap ??= LoadSkinBitmap(DefaultSteveSkinBase64);
-            skinToDisplay = profileSkinBitmap;
-        }
+        if (profileSkinViewer is not null)
+            profilePreviewViewState = profileSkinViewer.CaptureViewState();
 
-        var viewer = new MinecraftSkinViewer(skinToDisplay)
-        {
-            Height = 560,
-            MinHeight = 500,
-            Opacity = isEmptyState ? 0.5 : 1.0
-        };
-        viewer.RestoreViewState(viewState);
-
-        // Build replacement content before detaching the previous viewer. If
-        // resource/artwork construction fails, the last valid preview remains.
-        var replacementSurface = CreateProfilePreviewSurface(viewer);
-        profileSkinViewer = viewer;
-        profileSkinAppliedBitmap = skinToDisplay;
+        profileSkinViewer = null;
+        profileSkinAppliedKey = null;
         profileSkinPreviewIsEmpty = isEmptyState;
-        profileSkinPreviewHost.Child = replacementSurface;
+        host.Child = CreateProfilePreviewPlaceholder("Загружаем 3D-персонажа…");
 
-        ProfilePreviewDiagnostics.Write(
-            "viewer-recreated",
-            $"state={(isEmptyState ? "empty" : "active")}; model={viewer.ModelType}; zoom={viewer.ZoomFactor:F3}");
+        var generation = ++profilePreviewGeneration;
+        _ = AttachPreparedProfilePreviewAsync(host, generation, isEmptyState, skin, contentKey, profilePreviewViewState);
+    }
+
+    private async Task AttachPreparedProfilePreviewAsync(
+        Border host, long generation, bool isEmptyState, BitmapSource skin, string contentKey, MinecraftSkinViewerState viewState)
+    {
+        var waitTimer = Stopwatch.StartNew();
+        try
+        {
+            var skinTask = GetPreparedProfileSkinTask(skin, contentKey);
+            var assetsTask = GetProfilePreviewAssetsTask();
+            await Task.WhenAll(skinTask, assetsTask);
+
+            if (isClosing || generation != profilePreviewGeneration ||
+                !ReferenceEquals(host, profileSkinPreviewHost) || activePage != "Профиль")
+                return;
+
+            var currentSkin = GetCurrentProfileSkin();
+            if (!string.Equals(GetSkinContentKey(currentSkin), contentKey, StringComparison.Ordinal) ||
+                (CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter) != isEmptyState)
+            {
+                SynchronizeCharacterPreview();
+                return;
+            }
+
+            var prepared = await skinTask;
+            var assets = await assetsTask;
+            var assemblyTimer = Stopwatch.StartNew();
+            var viewer = new MinecraftSkinViewer(prepared)
+            {
+                Height = 560,
+                MinHeight = 500,
+                Opacity = isEmptyState ? 0.5 : 1.0
+            };
+            viewer.RestoreViewState(viewState);
+            var surface = CreateProfilePreviewSurface(viewer, assets);
+            assemblyTimer.Stop();
+
+            if (isClosing || generation != profilePreviewGeneration ||
+                !ReferenceEquals(host, profileSkinPreviewHost) || activePage != "Профиль")
+                return;
+
+            host.Child = surface;
+            profileSkinViewer = viewer;
+            profileSkinAppliedKey = contentKey;
+            profileSkinPreviewIsEmpty = isEmptyState;
+            waitTimer.Stop();
+            ProfilePreviewDiagnostics.Write("viewer-attached",
+                $"model={viewer.ModelType}; waitMs={waitTimer.ElapsedMilliseconds}; uiAssemblyMs={assemblyTimer.ElapsedMilliseconds}; generation={generation}");
+        }
+        catch (OperationCanceledException)
+        {
+            ProfilePreviewDiagnostics.Write("preview-preparation-cancelled", $"generation={generation}");
+        }
+        catch (Exception ex)
+        {
+            waitTimer.Stop();
+            ProfilePreviewDiagnostics.Write("preview-attach-failed",
+                $"waitMs={waitTimer.ElapsedMilliseconds}; generation={generation}; {ex}");
+            if (!isClosing && generation == profilePreviewGeneration &&
+                ReferenceEquals(host, profileSkinPreviewHost) && activePage == "Профиль")
+            {
+                host.Child = CreateProfilePreviewPlaceholder("Не удалось подготовить 3D-модель");
+                ToastMsg("Не удалось подготовить 3D-персонажа. Подробности записаны в журнале.");
+            }
+        }
     }
 
     private void QueueProfilePreviewPreparation()
     {
         if (!IsLoaded || isClosing ||
-            (profileSkinPreviewHost is not null && profileSkinViewer is not null) ||
             profilePreviewPreparationOperation?.Status == System.Windows.Threading.DispatcherOperationStatus.Pending)
             return;
 
-        ProfilePreviewDiagnostics.Write("preload-queued", "startup; priority=ContextIdle");
+        ProfilePreviewDiagnostics.Write("preload-queued", "background geometry and artwork preparation");
         profilePreviewPreparationOperation = Dispatcher.BeginInvoke(
             System.Windows.Threading.DispatcherPriority.ContextIdle,
-            new Action(PrepareProfilePreviewAtStartup));
+            new Action(StartProfilePreviewPreparation));
     }
 
-    private void PrepareProfilePreviewAtStartup()
+    private void StartProfilePreviewPreparation()
     {
         profilePreviewPreparationOperation = null;
         if (!IsLoaded || isClosing)
             return;
 
-        if (profileSkinPreviewHost is not null && profileSkinViewer is not null)
-        {
-            ProfilePreviewDiagnostics.Write("preload-skipped", "preview was already prepared before startup callback");
-            return;
-        }
-
         var stopwatch = Stopwatch.StartNew();
-        ProfilePreviewDiagnostics.Write("preload-started", "startup");
         try
         {
-            // Character metadata and the selected skin are loaded before the
-            // viewer is built. All WPF controls and 3D objects stay on this
-            // window's Dispatcher; the callback runs after the first UI render.
             EnsureLocalCharactersLoaded();
-            BuildMinecraftCharacterPreview();
-            stopwatch.Stop();
-            ProfilePreviewDiagnostics.Write(
-                "preload-completed",
-                $"elapsedMs={stopwatch.ElapsedMilliseconds}; state={(profileSkinPreviewIsEmpty ? "empty" : "active")}; model={profileSkinViewer?.ModelType ?? "none"}");
+            var skin = GetCurrentProfileSkin();
+            var key = GetSkinContentKey(skin);
+            var skinTask = GetPreparedProfileSkinTask(skin, key);
+            var assetsTask = GetProfilePreviewAssetsTask();
+            _ = LogStartupPreviewPreparationAsync(skinTask, assetsTask, stopwatch);
         }
         catch (Exception ex)
         {
             stopwatch.Stop();
-            ProfilePreviewDiagnostics.Write(
-                "preload-failed",
-                $"elapsedMs={stopwatch.ElapsedMilliseconds}; {ex}");
-            // Do not block or interrupt the Home page. Opening Profile later
-            // will retry through BuildMinecraftCharacterPreview().
+            ProfilePreviewDiagnostics.Write("preload-start-failed", ex.ToString());
+        }
+    }
+
+    private async Task LogStartupPreviewPreparationAsync(
+        Task<PreparedMinecraftSkin> skinTask, Task<ProfilePreviewAssets> assetsTask, Stopwatch stopwatch)
+    {
+        try
+        {
+            await Task.WhenAll(skinTask, assetsTask);
+            stopwatch.Stop();
+            var prepared = await skinTask;
+            ProfilePreviewDiagnostics.Write("preload-completed",
+                $"elapsedMs={stopwatch.ElapsedMilliseconds}; model={prepared.ModelType}; geometryParts={prepared.Parts.Count}; assets=ready");
+        }
+        catch (OperationCanceledException)
+        {
+            stopwatch.Stop();
+            ProfilePreviewDiagnostics.Write("preload-cancelled", $"elapsedMs={stopwatch.ElapsedMilliseconds}");
+        }
+        catch (Exception ex)
+        {
+            stopwatch.Stop();
+            ProfilePreviewDiagnostics.Write("preload-failed", $"elapsedMs={stopwatch.ElapsedMilliseconds}; {ex}");
         }
     }
 
@@ -321,17 +435,18 @@ public partial class MainWindow : Window
 
     private void DisposeProfileSkinPreviewCache()
     {
-        if (profileSkinPreviewHost?.Parent is Panel parentPanel)
-            parentPanel.Children.Remove(profileSkinPreviewHost);
+        profilePreviewGeneration++;
         if (profileSkinPreviewHost is not null)
             profileSkinPreviewHost.Child = null;
-
-        profileSkinPreviewHost = null;
         profileSkinViewer = null;
+        profileSkinPreviewHost = null;
         profileSkinBitmap = null;
-        profileSkinAppliedBitmap = null;
+        profileSkinAppliedKey = null;
+        preparedProfileSkins.Clear();
+        profilePreviewAssetsTask = null;
+        profilePreviewLifetime.Cancel();
+        profilePreviewLifetime.Dispose();
     }
-
     private static System.Windows.Media.Imaging.BitmapSource LoadSkinBitmap(string base64)
     {
         var bytes = Convert.FromBase64String(base64);
