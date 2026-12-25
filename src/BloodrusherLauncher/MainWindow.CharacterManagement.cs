@@ -489,6 +489,9 @@ public partial class MainWindow
                     : "Действия персонажа";
                 actionButton.Background = openCharacterMenuId == character.Id ? card : Brushes.Transparent;
                 actionButton.BorderBrush = openCharacterMenuId == character.Id ? line : Brushes.Transparent;
+                actionButton.Opacity = openCharacterMenuId == character.Id ? 1 : 0;
+                row.MouseEnter += (_, _) => { if (openCharacterMenuId != character.Id) actionButton.Opacity = 1; };
+                row.MouseLeave += (_, _) => { if (openCharacterMenuId != character.Id) actionButton.Opacity = 0; };
                 actionHost.Children.Add(actionButton);
 
                 list.Children.Add(row);
