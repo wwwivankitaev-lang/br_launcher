@@ -19,10 +19,9 @@ public partial class MainWindow : Window
         var columns = TwoColumns(1.08, .92);
         columns.Tag = "FillRemainingSpace";
 
+        EnsureLocalCharactersLoaded();
         var character = new StackPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
         character.Children.Add(T("ИГРОВОЙ ПЕРСОНАЖ", 9, false, "#FFB8ADB5"));
-        character.Children.Add(T("BloodRusher   ✎", 20, true));
-
         character.Children.Add(BuildMinecraftCharacterPreview());
 
         var characterHint = T("Зажмите левую кнопку мыши и перемещайте курсор, чтобы вращать персонажа", 9, false, "#FFB8ADB5");
@@ -30,19 +29,7 @@ public partial class MainWindow : Window
         characterHint.HorizontalAlignment = HorizontalAlignment.Center;
         characterHint.Margin = new Thickness(8, 8, 8, 2);
         character.Children.Add(characterHint);
-
-        var characterActions = ResponsiveGrid(2, 2, 1);
-        characterActions.Margin = new Thickness(0, 7, 0, 0);
-        characterActions.Children.Add(B("BloodRusher  ▾", (s, e) => ToastMsg("Список персонажей пока демонстрационный")));
-        characterActions.Children.Add(B("+ Создать персонажа"));
-        character.Children.Add(characterActions);
-
-        var upload = B("⇧   Загрузить скин", (s, e) => profileSkinViewer?.OpenSkinDialog());
-        upload.HorizontalAlignment = HorizontalAlignment.Stretch;
-        upload.VerticalAlignment = VerticalAlignment.Top;
-        upload.Height = 38;
-        upload.MinHeight = 38;
-        character.Children.Add(upload);
+        character.Children.Add(BuildProfileCharacterControls());
         columns.Children.Add(C(character, new Thickness(12)));
 
         var right = S(T("Статистика персонажа", 15, true));
