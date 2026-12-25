@@ -113,7 +113,7 @@ public partial class MainWindow : Window
     }
 
     private static Grid CreateProfilePreviewSurface(
-        MinecraftSkinViewer viewer, Image personArtwork, Image foregroundArtwork)
+        MinecraftSkinViewer? viewer, Image personArtwork, Image foregroundArtwork, bool showEmptyLabel = false)
     {
         var previewSurface = new Grid
         {
@@ -127,8 +127,24 @@ public partial class MainWindow : Window
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Far));
         previewSurface.Children.Add(foregroundArtwork);
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Middle));
-        previewSurface.Children.Add(viewer);
+        if (viewer is not null)
+            previewSurface.Children.Add(viewer);
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Near));
+
+        if (showEmptyLabel)
+        {
+            previewSurface.Children.Add(new TextBlock
+            {
+                Text = "Пусто",
+                Foreground = new SolidColorBrush(Color.FromRgb(235, 235, 235)),
+                FontSize = 24,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextAlignment = TextAlignment.Center,
+                IsHitTestVisible = false
+            });
+        }
 
         var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
         void UpdatePreviewClip()
@@ -159,16 +175,13 @@ public partial class MainWindow : Window
         {
             profileSkinViewer = null;
             profileSkinBitmap = null;
-            profileSkinPreviewHost.Child = new TextBlock
-            {
-                Text = "Пусто",
-                Foreground = new SolidColorBrush(Color.FromRgb(235, 235, 235)),
-                FontSize = 24,
-                FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Center
-            };
+
+            // Preserve the artwork and particle scene; omit only the 3D model.
+            var emptyArtworkScale = new ScaleTransform(1, 1);
+            var emptyPersonArtwork = CreateProfileArtwork("person.webp", emptyArtworkScale);
+            var emptyForegroundArtwork = CreateProfileArtwork("person1-converted.webp", emptyArtworkScale);
+            profileSkinPreviewHost.Child = CreateProfilePreviewSurface(
+                null, emptyPersonArtwork, emptyForegroundArtwork, showEmptyLabel: true);
             return;
         }
 

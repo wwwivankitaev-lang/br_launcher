@@ -88,8 +88,10 @@ public partial class MainWindow
                 }
             }
 
-            if (!localCharacters.Any(c => c.Id == activeLocalCharacterId))
-                activeLocalCharacterId = localCharacters.FirstOrDefault()?.Id;
+            // Preserve an intentionally empty selection; clear only stale IDs.
+            if (activeLocalCharacterId is not null &&
+                !localCharacters.Any(c => c.Id == activeLocalCharacterId))
+                activeLocalCharacterId = null;
         }
         catch (Exception ex)
         {
@@ -191,6 +193,19 @@ public partial class MainWindow
         CreateCharacterDropdown();
         RefreshCharacterControls();
         return actions;
+    }
+
+    private void ReleaseProfileCharacterControls()
+    {
+        // Detach stale references when the profile visual tree is rebuilt.
+        // Keep logical dropdown/form state so it can be restored on return.
+        characterDropdownPanel = null;
+        characterControlsRoot = null;
+        characterDropdownButton = null;
+        characterDropdownOverlay = null;
+        characterDropdownContentHost = null;
+        skinUploadButton = null;
+        newCharacterNameInput = null;
     }
 
     private UIElement BuildCharacterSelectorContent()

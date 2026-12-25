@@ -772,7 +772,10 @@ private void Navigate(string page)
         // Detach and release it before clearing the page tree, preventing stale
         // viewers from being retained and ensuring the next visit creates one instance.
         if (activePage == "Профиль" && page != "Профиль")
+        {
             ReleaseProfileSkinViewer();
+            ReleaseProfileCharacterControls();
+        }
 
         activePage = page;
         // Keep a deliberate gutter between the sidebar and every page,

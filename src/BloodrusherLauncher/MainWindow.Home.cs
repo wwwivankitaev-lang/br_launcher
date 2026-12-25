@@ -40,11 +40,9 @@ private void Home()
 
         var status = TwoColumns(.9, 2.1);
         status.Margin = new Thickness(0);
-        var play = B("▶   Играть", (s,e) => ToastMsg("Запуск Minecraft пока не подключён"));
-        play.IsEnabled = ActiveLocalCharacter is not null;
-        play.ToolTip = ActiveLocalCharacter is null
-            ? "Сначала создайте или выберите игрового персонажа в профиле"
-            : "Запуск Minecraft";
+        var play = B("▶   Играть", (_, _) => HandlePlayClick());
+        play.IsEnabled = true;
+        play.ToolTip = "Проверить готовность к запуску Minecraft";
         play.Style = (Style)FindResource("PrimaryButtonStyle");
         play.MinHeight = 68; play.FontSize = 17; play.FontWeight = FontWeights.Bold;
         play.Margin = new Thickness(0, 0, 9, 0);
@@ -124,6 +122,25 @@ private void Home()
 
         PageContent.Children.Add(homeDashboard);
         UpdateResponsiveLayout();
+    }
+
+    private void HandlePlayClick()
+    {
+        EnsureLocalCharactersLoaded();
+
+        if (localCharacters.Count == 0)
+        {
+            ToastMsg("Для начала игры необходимо создать персонажа.");
+            return;
+        }
+
+        if (ActiveLocalCharacter is null)
+        {
+            ToastMsg("Для начала игры необходимо выбрать персонажа.");
+            return;
+        }
+
+        ToastMsg("Запуск Minecraft пока не подключён.");
     }
 
 private UIElement BuildHomeCarousel()
