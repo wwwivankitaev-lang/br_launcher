@@ -578,38 +578,21 @@ public partial class MainWindow
 
     private Border BuildEmptyCharacterSlot(int slotNumber)
     {
-        var content = new Grid { Background = Brushes.Transparent };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-        content.ColumnDefinitions.Add(new ColumnDefinition());
-
-        var plus = T("+", 17, true);
-        plus.Foreground = accent;
-        plus.HorizontalAlignment = HorizontalAlignment.Center;
-        plus.VerticalAlignment = VerticalAlignment.Center;
-        content.Children.Add(plus);
-
         var label = T("Пусто", 9, true);
         label.Foreground = muted;
+        label.HorizontalAlignment = HorizontalAlignment.Center;
         label.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(label, 1);
-        content.Children.Add(label);
 
-        var overlayText = T("Создать", 9, true);
-        overlayText.Foreground = accent;
-        overlayText.HorizontalAlignment = HorizontalAlignment.Center;
-        overlayText.VerticalAlignment = VerticalAlignment.Center;
-        var overlay = new Border
-        {
-            Background = card,
-            Opacity = .96,
-            Visibility = Visibility.Collapsed,
-            Child = overlayText,
-            IsHitTestVisible = false
-        };
+        var createLabel = T("Создать", 9, true);
+        createLabel.Foreground = accent;
+        createLabel.HorizontalAlignment = HorizontalAlignment.Center;
+        createLabel.VerticalAlignment = VerticalAlignment.Center;
 
         var slotContent = new Grid();
-        slotContent.Children.Add(content);
-        slotContent.Children.Add(overlay);
+        slotContent.Children.Add(label);
+        slotContent.Children.Add(createLabel);
+        createLabel.Opacity = 0;
+        createLabel.Visibility = Visibility.Collapsed;
 
         var slot = new Border
         {
@@ -627,14 +610,26 @@ public partial class MainWindow
 
         slot.MouseEnter += (_, _) =>
         {
-            content.Effect = new BlurEffect { Radius = 4 };
-            overlay.Visibility = Visibility.Visible;
+            createLabel.Visibility = Visibility.Visible;
+            label.BeginAnimation(UIElement.OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(1, 0,
+                    TimeSpan.FromMilliseconds(150))
+                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
+            createLabel.BeginAnimation(UIElement.OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 1,
+                    TimeSpan.FromMilliseconds(190))
+                { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut } });
             slot.BorderBrush = accent;
         };
         slot.MouseLeave += (_, _) =>
         {
-            content.Effect = null;
-            overlay.Visibility = Visibility.Collapsed;
+            label.BeginAnimation(UIElement.OpacityProperty,
+                new System.Windows.Media.Animation.DoubleAnimation(0, 1,
+                    TimeSpan.FromMilliseconds(170)));
+            var fadeOut = new System.Windows.Media.Animation.DoubleAnimation(1, 0,
+                TimeSpan.FromMilliseconds(130));
+            fadeOut.Completed += (_, _) => createLabel.Visibility = Visibility.Collapsed;
+            createLabel.BeginAnimation(UIElement.OpacityProperty, fadeOut);
             slot.BorderBrush = line;
         };
         slot.MouseLeftButtonUp += (_, e) =>
