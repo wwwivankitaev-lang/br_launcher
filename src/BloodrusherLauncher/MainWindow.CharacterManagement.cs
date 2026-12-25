@@ -131,6 +131,15 @@ public partial class MainWindow
 
     private static BitmapSource LoadLocalSkin(string path)
     {
+        using (var file = File.OpenRead(path))
+        {
+            var signature = new byte[8];
+            var read = file.Read(signature, 0, signature.Length);
+            var expected = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
+            if (read != expected.Length || !signature.SequenceEqual(expected))
+                throw new InvalidDataException("Файл должен быть изображением PNG.");
+        }
+
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -232,7 +241,7 @@ public partial class MainWindow
             StaysOpen = false,
             AllowsTransparency = true,
             PopupAnimation = PopupAnimation.Fade,
-            HorizontalOffset = 0,
+            HorizontalOffset = -45,
             VerticalOffset = 5
         };
         RebuildCharacterDropdown();
@@ -595,12 +604,24 @@ public partial class MainWindow
         if (!localCharacters.Any(c => c.Id == id))
             return;
 
+        var previousActiveId = activeLocalCharacterId;
         activeLocalCharacterId = id;
+        ApplyActiveCharacterSkin();
+        try
+        {
+            SaveLocalCharacters();
+        }
+        catch (Exception ex)
+        {
+            activeLocalCharacterId = previousActiveId;
+            ApplyActiveCharacterSkin();
+            ToastMsg("Не удалось сохранить выбранного персонажа: " + ex.Message);
+            return;
+        }
+
         openCharacterMenuId = null;
         confirmingDeleteCharacterId = null;
         showCreateCharacterPanel = false;
-        ApplyActiveCharacterSkin();
-        SaveLocalCharacters();
         RefreshCharacterControls();
         if (characterDropdownPopup is not null)
             characterDropdownPopup.IsOpen = false;
@@ -622,6 +643,7 @@ public partial class MainWindow
             return;
         }
 
+        var previousActiveId = activeLocalCharacterId;
         var character = new LocalCharacter { Name = name };
         localCharacters.Add(character);
         activeLocalCharacterId = character.Id;
@@ -640,7 +662,8 @@ public partial class MainWindow
         catch (Exception ex)
         {
             localCharacters.Remove(character);
-            activeLocalCharacterId = localCharacters.FirstOrDefault()?.Id;
+            activeLocalCharacterId = previousActiveId;
+            ApplyActiveCharacterSkin();
             characterFormError = "Не удалось сохранить персонажа: " + ex.Message;
             RebuildCharacterDropdown();
         }
