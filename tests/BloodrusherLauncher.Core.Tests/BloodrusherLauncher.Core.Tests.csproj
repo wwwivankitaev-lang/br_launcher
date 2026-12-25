@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="..\..\src\BloodrusherLauncher\ResponsiveMetrics.cs" Link="ResponsiveMetrics.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\MinecraftSkinViewerState.cs" Link="MinecraftSkinViewerState.cs" />
+    <Compile Include="..\..\src\BloodrusherLauncher\PreparedMinecraftSkin.cs" Link="PreparedMinecraftSkin.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\MinecraftSkinViewer.cs" Link="MinecraftSkinViewer.cs" />
   </ItemGroup>
 </Project>
