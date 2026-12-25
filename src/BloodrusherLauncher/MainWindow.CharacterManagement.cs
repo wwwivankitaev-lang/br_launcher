@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Input;
 using Microsoft.Win32;
 
 namespace BloodrusherLauncher;
@@ -46,6 +47,7 @@ public partial class MainWindow
     private Button? characterDropdownButton;
     private Button? skinUploadButton;
     private TextBox? newCharacterNameInput;
+    private bool profileCharacterOutsideClickHooked;
 
     private static string CharacterDataDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -170,6 +172,11 @@ public partial class MainWindow
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
         characterControlsRoot = actions;
+        if (!profileCharacterOutsideClickHooked)
+        {
+            PreviewMouseDown += ProfileCharacterOutsideClick;
+            profileCharacterOutsideClickHooked = true;
+        }
 
         skinUploadButton = B("↑   Загрузить скин", (_, _) => UploadSkinForActiveCharacter());
         skinUploadButton.Height = 44;
@@ -255,6 +262,7 @@ public partial class MainWindow
     {
         if (characterDropdownPanel is null || characterDropdownButton is null)
             return;
+
         characterDropdownButton.Content = BuildCharacterSelectorContent();
         characterDropdownPanel.Visibility = isCharacterDropdownOpen ? Visibility.Visible : Visibility.Collapsed;
         if (!isCharacterDropdownOpen)
@@ -263,7 +271,7 @@ public partial class MainWindow
             return;
         }
 
-        var root = new Grid();
+        var root = new Grid { Background = Brushes.Transparent };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -297,7 +305,9 @@ public partial class MainWindow
         }
         else
         {
-            var count = T(localCharacters.Count.ToString() + (localCharacters.Count == 1 ? " персонаж" : " персонажей"), 9, false, "#FFB8ADB5");
+            var count = T(
+                localCharacters.Count.ToString() + (localCharacters.Count == 1 ? " персонаж" : " персонажей"),
+                9, false, "#FFB8ADB5");
             count.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(count, 1);
             header.Children.Add(count);
@@ -306,35 +316,17 @@ public partial class MainWindow
             var list = new StackPanel();
             if (localCharacters.Count == 0)
             {
-                var empty = new Border
-                {
-                    Background = card,
-                    BorderBrush = line,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(12),
-                    Margin = new Thickness(0, 3, 0, 6)
-                };
-                var emptyContent = new StackPanel();
-                emptyContent.Children.Add(T("Пока нет персонажей", 11, true));
-                var emptyHint = T("Создайте персонажа, чтобы сохранить для него отдельный скин.", 9, false, "#FFB8ADB5");
+                // Keep the empty state typographic: no card nested inside the dropdown card.
+                var empty = new StackPanel { Margin = new Thickness(2, 12, 2, 12) };
+                empty.Children.Add(T("Пока нет персонажей", 11, true));
+                var emptyHint = T(
+                    "Создайте персонажа, чтобы сохранить для него отдельный скин.",
+                    9, false, "#FFB8ADB5");
                 emptyHint.Margin = new Thickness(0, 4, 0, 0);
-                emptyContent.Children.Add(emptyHint);
-                empty.Child = emptyContent;
+                emptyHint.TextWrapping = TextWrapping.Wrap;
+                empty.Children.Add(emptyHint);
                 list.Children.Add(empty);
             }
-
-            UIElement? activeCharacterAction = null;
-            root.MouseDown += (_, _) =>
-            {
-                if (openCharacterMenuId is null || activeCharacterAction?.IsMouseOver == true)
-                    return;
-
-                openCharacterMenuId = null;
-                confirmingDeleteCharacterId = null;
-                deleteCharacterConfirmed = false;
-                RebuildCharacterDropdown();
-            };
 
             var orderedCharacters = localCharacters
                 .OrderBy(c => c.Id == activeLocalCharacterId ? 0 : 1)
@@ -343,180 +335,174 @@ public partial class MainWindow
 
             foreach (var character in orderedCharacters)
             {
-                var row = new Grid { Margin = new Thickness(0, 2, 0, 2), MinHeight = 52 };
-                row.ColumnDefinitions.Add(new ColumnDefinition());
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(34) });
+                var isContextOpen = openCharacterMenuId == character.Id;
+                var isConfirming = confirmingDeleteCharacterId == character.Id;
 
-                UIElement rowContent;
-                if (confirmingDeleteCharacterId == character.Id)
+                // One visible surface per character. No nested Button or secondary Border.
+                var rowGrid = new Grid { MinHeight = 48, Background = Brushes.Transparent };
+                if (isConfirming)
                 {
-                    var confirmationContent = new Grid { Margin = new Thickness(8, 0, 4, 0) };
-                    confirmationContent.ColumnDefinitions.Add(new ColumnDefinition());
-                    confirmationContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    var promptStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                    promptStack.Children.Add(T("Подтвердите действие", 10, true));
-                    var prompt = T("Вы точно хотите удалить персонажа?", 8, false, "#FFB8ADB5");
-                    prompt.Margin = new Thickness(0, 2, 0, 0);
-                    promptStack.Children.Add(prompt);
-                    confirmationContent.Children.Add(promptStack);
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
 
-                    var confirm = B(deleteCharacterConfirmed ? "✓" : "□", (_, _) =>
+                    var prompt = new StackPanel
                     {
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(8, 3, 5, 3)
+                    };
+                    prompt.Children.Add(T("Подтвердите действие", 10, true));
+                    var promptHint = T("Вы точно хотите удалить персонажа?", 8, false, "#FFB8ADB5");
+                    promptHint.Margin = new Thickness(0, 2, 0, 0);
+                    prompt.Children.Add(promptHint);
+                    rowGrid.Children.Add(prompt);
+
+                    var check = T(deleteCharacterConfirmed ? "✓" : "□", 19, true,
+                        deleteCharacterConfirmed ? "#FFFF435D" : "#FFB8ADB5");
+                    check.Width = 34;
+                    check.Height = 40;
+                    check.TextAlignment = TextAlignment.Center;
+                    check.VerticalAlignment = VerticalAlignment.Center;
+                    check.HorizontalAlignment = HorizontalAlignment.Center;
+                    check.Cursor = Cursors.Hand;
+                    check.ToolTip = "Подтвердить удаление";
+                    check.MouseEnter += (_, _) =>
+                    {
+                        check.FontSize = 21;
+                        check.Foreground = accent;
+                    };
+                    check.MouseLeave += (_, _) =>
+                    {
+                        check.FontSize = 19;
+                        check.Foreground = deleteCharacterConfirmed ? Brush("#FFFF435D") : muted;
+                    };
+                    check.MouseLeftButtonUp += (_, e) =>
+                    {
+                        e.Handled = true;
                         deleteCharacterConfirmed = !deleteCharacterConfirmed;
                         RebuildCharacterDropdown();
-                    }, true);
-                    confirm.Width = 30;
-                    confirm.MinWidth = 30;
-                    confirm.Height = 30;
-                    confirm.MinHeight = 30;
-                    confirm.Margin = new Thickness(6, 0, 0, 0);
-                    confirm.Padding = new Thickness(0);
-                    confirm.FontSize = 16;
-                    confirm.Background = deleteCharacterConfirmed ? accent : card;
-                    confirm.BorderBrush = deleteCharacterConfirmed ? accent : line;
-                    Grid.SetColumn(confirm, 1);
-                    confirmationContent.Children.Add(confirm);
-                    rowContent = confirmationContent;
+                    };
+                    Grid.SetColumn(check, 1);
+                    rowGrid.Children.Add(check);
+
+                    var trashTarget = CreateCharacterTrashTarget(
+                        () => DeleteLocalCharacter(character.Id),
+                        "Сначала подтвердите удаление галочкой",
+                        deleteCharacterConfirmed);
+                    Grid.SetColumn(trashTarget, 2);
+                    rowGrid.Children.Add(trashTarget);
                 }
                 else
                 {
-                    var mainContent = new Grid();
-                    mainContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-                    mainContent.ColumnDefinitions.Add(new ColumnDefinition());
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
 
                     var avatar = new Border
                     {
                         Width = 34,
                         Height = 34,
-                        CornerRadius = new CornerRadius(6),
+                        CornerRadius = new CornerRadius(5),
                         Background = card,
-                        BorderBrush = line,
-                        BorderThickness = new Thickness(1),
                         ClipToBounds = true,
                         VerticalAlignment = VerticalAlignment.Center,
                         Child = CreateCharacterHeadImage(GetCharacterHead(character))
                     };
-                    mainContent.Children.Add(avatar);
+                    rowGrid.Children.Add(avatar);
 
-                    var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 4, 0) };
+                    var labels = new StackPanel
+                    {
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Margin = new Thickness(8, 0, 4, 0)
+                    };
                     labels.Children.Add(T(character.Name, 11, true));
-                    labels.Children.Add(T(character.Id == activeLocalCharacterId ? "СЕЙЧАС ВЫБРАН" : "Локальный персонаж", 8, false,
+                    labels.Children.Add(T(
+                        character.Id == activeLocalCharacterId ? "СЕЙЧАС ВЫБРАН" : "Локальный персонаж",
+                        8, false,
                         character.Id == activeLocalCharacterId ? "#FFE05A64" : "#FFB8ADB5"));
                     Grid.SetColumn(labels, 1);
-                    mainContent.Children.Add(labels);
-                    rowContent = mainContent;
+                    rowGrid.Children.Add(labels);
+
+                    if (isContextOpen)
+                    {
+                        var trashTarget = CreateCharacterTrashTarget(
+                            () =>
+                            {
+                                confirmingDeleteCharacterId = character.Id;
+                                deleteCharacterConfirmed = false;
+                                RebuildCharacterDropdown();
+                            },
+                            "Удалить персонажа",
+                            true);
+                        Grid.SetColumn(trashTarget, 2);
+                        rowGrid.Children.Add(trashTarget);
+                    }
+                    else
+                    {
+                        // This is a TextBlock, not a Button: only the glyph grows on hover.
+                        var dots = T("⋯", 18, true, "#FFB8ADB5");
+                        dots.Width = 34;
+                        dots.TextAlignment = TextAlignment.Center;
+                        dots.VerticalAlignment = VerticalAlignment.Center;
+                        dots.HorizontalAlignment = HorizontalAlignment.Center;
+                        dots.Cursor = Cursors.Hand;
+                        dots.ToolTip = "Действия персонажа";
+                        dots.MouseEnter += (_, _) =>
+                        {
+                            dots.FontSize = 21;
+                            dots.Foreground = accent;
+                            dots.Opacity = 1;
+                        };
+                        dots.MouseLeave += (_, _) =>
+                        {
+                            dots.FontSize = 18;
+                            dots.Foreground = muted;
+                            dots.Opacity = .72;
+                        };
+                        dots.Opacity = .72;
+                        dots.MouseLeftButtonUp += (_, e) =>
+                        {
+                            e.Handled = true;
+                            openCharacterMenuId = character.Id;
+                            confirmingDeleteCharacterId = null;
+                            deleteCharacterConfirmed = false;
+                            RebuildCharacterDropdown();
+                        };
+                        Grid.SetColumn(dots, 2);
+                        rowGrid.Children.Add(dots);
+                    }
                 }
 
-                if (confirmingDeleteCharacterId == character.Id)
+                var rowCard = new Border
                 {
-                    var confirmationHost = new Border
-                    {
-                        Child = rowContent,
-                        Background = card,
-                        BorderBrush = accent,
-                        BorderThickness = new Thickness(1),
-                        CornerRadius = new CornerRadius(7),
-                        Padding = new Thickness(7, 5, 7, 5),
-                        MinHeight = 50
-                    };
-                    row.Children.Add(confirmationHost);
-                }
-                else
+                    Background = card,
+                    BorderBrush = isConfirming || character.Id == activeLocalCharacterId ? accent : line,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(7, 5, 7, 5),
+                    Margin = new Thickness(0, 3, 0, 3),
+                    MinHeight = 58,
+                    Child = rowGrid,
+                    Cursor = Cursors.Hand
+                };
+                rowCard.MouseLeftButtonUp += (_, e) =>
                 {
-                    var select = new Button
+                    if (isConfirming || isContextOpen)
                     {
-                        Content = rowContent,
-                        Style = (Style)FindResource("SecondaryButtonStyle"),
-                        HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                        VerticalContentAlignment = VerticalAlignment.Center,
-                        Background = character.Id == activeLocalCharacterId ? card : Brushes.Transparent,
-                        BorderBrush = character.Id == activeLocalCharacterId ? accent : Brushes.Transparent,
-                        BorderThickness = new Thickness(1),
-                        Padding = new Thickness(8, 6, 6, 6),
-                        Margin = new Thickness(0),
-                        Cursor = System.Windows.Input.Cursors.Hand,
-                        MinHeight = 50
-                    };
-                    select.Click += (_, _) =>
-                    {
+                        // Clicking another part of this same card cancels the inline action.
                         openCharacterMenuId = null;
                         confirmingDeleteCharacterId = null;
                         deleteCharacterConfirmed = false;
-                        SelectLocalCharacter(character.Id);
-                    };
-                    row.Children.Add(select);
-                }
-
-                var actionHost = new Grid
-                {
-                    Width = 34,
-                    MinHeight = 38,
-                    Margin = new Thickness(0),
-                    VerticalAlignment = VerticalAlignment.Center
-                };
-                Grid.SetColumn(actionHost, 1);
-                row.Children.Add(actionHost);
-
-                if (openCharacterMenuId == character.Id)
-                    activeCharacterAction = row;
-
-                var actionButton = B("", (_, _) =>
-                {
-                    if (openCharacterMenuId != character.Id)
-                    {
-                        openCharacterMenuId = character.Id;
-                        confirmingDeleteCharacterId = null;
-                        deleteCharacterConfirmed = false;
                         RebuildCharacterDropdown();
+                        e.Handled = true;
                         return;
                     }
 
-                    if (confirmingDeleteCharacterId == character.Id)
-                    {
-                        if (deleteCharacterConfirmed)
-                        {
-                            DeleteLocalCharacter(character.Id);
-                            return;
-                        }
-                        return;
-                    }
+                    e.Handled = true;
+                    SelectLocalCharacter(character.Id);
+                };
 
-                    confirmingDeleteCharacterId = character.Id;
-                    deleteCharacterConfirmed = false;
-                    RebuildCharacterDropdown();
-                }, true);
-                actionButton.Content = openCharacterMenuId == character.Id
-                    ? CreateTrashIcon()
-                    : T("⋯", 18, true, "#FFB8ADB5");
-                actionButton.Width = 30;
-                actionButton.MinWidth = 30;
-                actionButton.Height = 34;
-                actionButton.MinHeight = 34;
-                actionButton.Margin = new Thickness(0);
-                actionButton.Padding = new Thickness(0);
-                actionButton.FontSize = openCharacterMenuId == character.Id ? 15 : 18;
-                actionButton.ToolTip = openCharacterMenuId == character.Id
-                    ? (confirmingDeleteCharacterId == character.Id
-                        ? (deleteCharacterConfirmed ? "Нажмите ещё раз, чтобы удалить" : "Сначала подтвердите галочкой")
-                        : "Удалить персонажа")
-                    : "Действия персонажа";
-                actionButton.Background = openCharacterMenuId == character.Id ? card : Brushes.Transparent;
-                actionButton.BorderBrush = openCharacterMenuId == character.Id ? line : Brushes.Transparent;
-                actionButton.Opacity = openCharacterMenuId == character.Id ? 1 : 0;
-                row.MouseEnter += (_, _) => { if (openCharacterMenuId != character.Id) actionButton.Opacity = 1; };
-                row.MouseLeave += (_, _) => { if (openCharacterMenuId != character.Id) actionButton.Opacity = 0; };
-                actionHost.Children.Add(actionButton);
-
-                list.Children.Add(new Border
-                {
-                    Background = card,
-                    BorderBrush = confirmingDeleteCharacterId == character.Id ? accent : line,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(3),
-                    Margin = new Thickness(0, 2, 0, 2),
-                    Child = row
-                });
+                list.Children.Add(rowCard);
             }
 
             var scroll = new ScrollViewer
@@ -533,6 +519,7 @@ public partial class MainWindow
             footer.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1) });
             footer.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             footer.Children.Add(new Border { Background = line, Opacity = .8 });
+
             var create = B("+  Создать персонажа", (_, _) =>
             {
                 showCreateCharacterPanel = true;
@@ -552,12 +539,19 @@ public partial class MainWindow
             root.Children.Add(footer);
         }
 
+        // Height follows content for small lists; long lists scroll instead of
+        // forcing a large empty slab into the profile layout.
+        var dropdownHeight = showCreateCharacterPanel
+            ? 224
+            : localCharacters.Count == 0
+                ? 158
+                : Math.Min(340, 78 + Math.Min(localCharacters.Count, 4) * 58 + 58);
+
         characterDropdownPanel.Child = new Border
         {
-            MinWidth = 0,
-            Height = 340,
-            Padding = new Thickness(14),
-            CornerRadius = new CornerRadius(11),
+            Height = dropdownHeight,
+            Padding = new Thickness(12),
+            CornerRadius = new CornerRadius(10),
             Background = card,
             BorderBrush = line,
             BorderThickness = new Thickness(1),
@@ -565,11 +559,68 @@ public partial class MainWindow
             Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
                 Color = Colors.Black,
-                BlurRadius = 22,
-                ShadowDepth = 5,
-                Opacity = .42
+                BlurRadius = 18,
+                ShadowDepth = 3,
+                Opacity = .28
             }
         };
+
+        // A click in unused space inside the expanded list dismisses the inline action.
+        root.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!e.Handled && openCharacterMenuId is not null)
+            {
+                openCharacterMenuId = null;
+                confirmingDeleteCharacterId = null;
+                deleteCharacterConfirmed = false;
+                RebuildCharacterDropdown();
+            }
+        };
+    }
+
+    private Grid CreateCharacterTrashTarget(Action action, string tooltip, bool enabled)
+    {
+        var icon = (System.Windows.Shapes.Path)CreateTrashIcon();
+        icon.Opacity = enabled ? 1 : .35;
+        var target = new Grid
+        {
+            Width = 34,
+            Height = 42,
+            Background = Brushes.Transparent,
+            Cursor = enabled ? Cursors.Hand : Cursors.Arrow,
+            ToolTip = enabled ? "Удалить персонажа" : tooltip,
+            IsEnabled = enabled,
+            Opacity = enabled ? 1 : .55
+        };
+        target.Children.Add(icon);
+        target.MouseEnter += (_, _) =>
+        {
+            if (enabled)
+                icon.StrokeThickness = 2.3;
+        };
+        target.MouseLeave += (_, _) => icon.StrokeThickness = 1.7;
+        target.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            if (enabled)
+                action();
+        };
+        return target;
+    }
+
+    private void ProfileCharacterOutsideClick(object sender, MouseButtonEventArgs e)
+    {
+        if (!isCharacterDropdownOpen || openCharacterMenuId is null)
+            return;
+
+        // Clicks inside the expanded selector are handled by its rows and root.
+        if (characterDropdownPanel?.IsMouseOver == true)
+            return;
+
+        openCharacterMenuId = null;
+        confirmingDeleteCharacterId = null;
+        deleteCharacterConfirmed = false;
+        RebuildCharacterDropdown();
     }
 
     private UIElement CreateTrashIcon()
@@ -586,7 +637,8 @@ public partial class MainWindow
             Width = 15,
             Height = 16,
             HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor = Cursors.Hand
         };
         return icon;
     }
