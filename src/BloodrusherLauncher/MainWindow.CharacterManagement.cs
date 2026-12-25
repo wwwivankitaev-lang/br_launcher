@@ -44,7 +44,8 @@ public partial class MainWindow
     private bool isCharacterDropdownOpen;
     private Border? characterDropdownPanel;
     private Grid? characterControlsRoot;
-    private Button? characterDropdownButton;
+    private Border? characterDropdownButton;
+    private StackPanel? characterDropdownContentHost;
     private Button? skinUploadButton;
     private TextBox? newCharacterNameInput;
     private bool profileCharacterOutsideClickHooked;
@@ -168,7 +169,6 @@ public partial class MainWindow
     {
         var actions = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
         characterControlsRoot = actions;
@@ -183,24 +183,10 @@ public partial class MainWindow
         skinUploadButton.MinHeight = 44;
         skinUploadButton.Margin = new Thickness(0, 0, 6, 0);
         skinUploadButton.FontSize = 11;
+        skinUploadButton.VerticalAlignment = VerticalAlignment.Top;
         actions.Children.Add(skinUploadButton);
 
-        characterDropdownButton = B("", (_, _) =>
-        {
-            if (characterDropdownPanel is null)
-                CreateCharacterDropdown();
-
-            isCharacterDropdownOpen = !isCharacterDropdownOpen;
-            RebuildCharacterDropdown();
-        });
-        characterDropdownButton.Height = 44;
-        characterDropdownButton.MinHeight = 44;
-        characterDropdownButton.Margin = new Thickness(6, 0, 0, 0);
-        characterDropdownButton.Padding = new Thickness(10, 5, 10, 5);
-        characterDropdownButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        characterDropdownButton.Content = BuildCharacterSelectorContent();
-        Grid.SetColumn(characterDropdownButton, 1);
-        actions.Children.Add(characterDropdownButton);
+        CreateCharacterDropdown();
 
         CreateCharacterDropdown();
         RefreshCharacterControls();
@@ -247,33 +233,69 @@ public partial class MainWindow
         if (characterControlsRoot is null || characterDropdownPanel is not null)
             return;
 
+        // The selector is one continuous surface: the header and expanded list
+        // live inside the same Border. There is no Popup or second dropdown card.
         characterDropdownPanel = new Border
         {
-            Visibility = Visibility.Collapsed,
-            Margin = new Thickness(0, 8, 0, 0),
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            Background = card,
+            BorderBrush = line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Margin = new Thickness(6, 0, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            ClipToBounds = true
         };
-        Grid.SetRow(characterDropdownPanel, 1);
-        Grid.SetColumnSpan(characterDropdownPanel, 2);
+
+        var content = new StackPanel();
+        characterDropdownButton = new Border
+        {
+            Height = 44,
+            Padding = new Thickness(10, 5, 10, 5),
+            Background = Brushes.Transparent,
+            Cursor = Cursors.Hand,
+            Child = BuildCharacterSelectorContent()
+        };
+        characterDropdownButton.MouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            isCharacterDropdownOpen = !isCharacterDropdownOpen;
+            RebuildCharacterDropdown();
+        };
+        content.Children.Add(characterDropdownButton);
+
+        characterDropdownContentHost = new StackPanel
+        {
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(12, 0, 12, 12)
+        };
+        content.Children.Add(characterDropdownContentHost);
+        characterDropdownPanel.Child = content;
+
+        Grid.SetColumn(characterDropdownPanel, 1);
         characterControlsRoot.Children.Add(characterDropdownPanel);
     }
 
     private void RebuildCharacterDropdown()
     {
-        if (characterDropdownPanel is null || characterDropdownButton is null)
+        if (characterDropdownPanel is null ||
+            characterDropdownButton is null ||
+            characterDropdownContentHost is null)
             return;
 
-        characterDropdownButton.Content = BuildCharacterSelectorContent();
-        characterDropdownPanel.Visibility = isCharacterDropdownOpen ? Visibility.Visible : Visibility.Collapsed;
+        characterDropdownButton.Child = BuildCharacterSelectorContent();
+        characterDropdownContentHost.Visibility =
+            isCharacterDropdownOpen ? Visibility.Visible : Visibility.Collapsed;
         if (!isCharacterDropdownOpen)
         {
-            characterDropdownPanel.Child = null;
+            characterDropdownContentHost.Children.Clear();
+            characterDropdownContentHost.ToolTip = null;
             return;
         }
 
         var root = new Grid { Background = Brushes.Transparent };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var header = new Grid { Margin = new Thickness(2, 0, 2, 8) };
@@ -539,31 +561,10 @@ public partial class MainWindow
             root.Children.Add(footer);
         }
 
-        // Height follows content for small lists; long lists scroll instead of
-        // forcing a large empty slab into the profile layout.
-        var dropdownHeight = showCreateCharacterPanel
-            ? 224
-            : localCharacters.Count == 0
-                ? 158
-                : Math.Min(340, 78 + Math.Min(localCharacters.Count, 4) * 58 + 58);
-
-        characterDropdownPanel.Child = new Border
-        {
-            Height = dropdownHeight,
-            Padding = new Thickness(12),
-            CornerRadius = new CornerRadius(10),
-            Background = card,
-            BorderBrush = line,
-            BorderThickness = new Thickness(1),
-            Child = root,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 18,
-                ShadowDepth = 3,
-                Opacity = .28
-            }
-        };
+        // The list grows naturally inside the same selector surface. The
+        // ScrollViewer caps long lists without creating a detached popup panel.
+        characterDropdownContentHost.Children.Clear();
+        characterDropdownContentHost.Children.Add(root);
 
         // A click in unused space inside the expanded list dismisses the inline action.
         root.MouseLeftButtonUp += (_, e) =>
@@ -750,7 +751,7 @@ public partial class MainWindow
     private void RefreshCharacterControls()
     {
         if (characterDropdownButton is not null)
-            characterDropdownButton.Content = BuildCharacterSelectorContent();
+            characterDropdownButton.Child = BuildCharacterSelectorContent();
         if (skinUploadButton is not null)
         {
             skinUploadButton.IsEnabled = ActiveLocalCharacter is not null;
