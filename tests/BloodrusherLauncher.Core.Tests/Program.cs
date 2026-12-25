@@ -86,7 +86,13 @@ internal static class Program
             Equal(6, viewer.RenderedPartCount, $"stable part count after swap {i}");
         }
 
+        var lastValidSkin = viewer.SkinSource;
+        var lastValidModelType = viewer.ModelType;
         Throws<ArgumentException>(() => viewer.LoadSkin(CreateSkin(32, 64)), "reject invalid dimensions");
+        Equal(lastValidSkin, viewer.SkinSource, "failed skin load preserves current texture");
+        Equal(lastValidModelType, viewer.ModelType, "failed skin load preserves current model type");
+        Equal(6, viewer.RenderedPartCount, "failed skin load preserves current geometry");
+
         Console.WriteLine("All responsive, viewer-state, skin validation and WPF 3D model smoke checks passed.");
     }
 }
