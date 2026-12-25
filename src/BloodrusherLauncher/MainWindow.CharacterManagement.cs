@@ -41,7 +41,8 @@ public partial class MainWindow
     private string? characterFormError;
     private string newCharacterNameDraft = "";
     private bool isCharacterDropdownOpen;
-    private Popup? characterDropdownPopup;
+    private Border? characterDropdownPanel;
+    private Grid? characterControlsRoot;
     private Button? characterDropdownButton;
     private Button? skinUploadButton;
     private TextBox? newCharacterNameInput;
@@ -164,8 +165,11 @@ public partial class MainWindow
     private FrameworkElement BuildProfileCharacterControls()
     {
         var actions = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+        actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
+        characterControlsRoot = actions;
 
         skinUploadButton = B("↑   Загрузить скин", (_, _) => UploadSkinForActiveCharacter());
         skinUploadButton.Height = 44;
@@ -176,16 +180,11 @@ public partial class MainWindow
 
         characterDropdownButton = B("", (_, _) =>
         {
-            if (characterDropdownPopup is null)
+            if (characterDropdownPanel is null)
                 CreateCharacterDropdown();
 
-            if (characterDropdownPopup is not null)
-            {
-                isCharacterDropdownOpen = !characterDropdownPopup.IsOpen;
-                if (isCharacterDropdownOpen)
-                    RebuildCharacterDropdown();
-                characterDropdownPopup.IsOpen = isCharacterDropdownOpen;
-            }
+            isCharacterDropdownOpen = !isCharacterDropdownOpen;
+            RebuildCharacterDropdown();
         });
         characterDropdownButton.Height = 44;
         characterDropdownButton.MinHeight = 44;
@@ -238,39 +237,29 @@ public partial class MainWindow
 
     private void CreateCharacterDropdown()
     {
-        if (characterDropdownButton is null)
+        if (characterControlsRoot is null || characterDropdownPanel is not null)
             return;
 
-        characterDropdownPopup = new Popup
+        characterDropdownPanel = new Border
         {
-            PlacementTarget = characterDropdownButton,
-            Placement = PlacementMode.Bottom,
-            StaysOpen = false,
-            AllowsTransparency = true,
-            PopupAnimation = PopupAnimation.Fade,
-            HorizontalOffset = 0,
-            VerticalOffset = 6
+            Visibility = Visibility.Collapsed,
+            Margin = new Thickness(0, 8, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        characterDropdownPopup.Closed += (_, _) =>
-        {
-            isCharacterDropdownOpen = false;
-            openCharacterMenuId = null;
-            confirmingDeleteCharacterId = null;
-            deleteCharacterConfirmed = false;
-            if (characterDropdownButton is not null)
-                characterDropdownButton.Content = BuildCharacterSelectorContent();
-        };
-        RebuildCharacterDropdown();
+        Grid.SetRow(characterDropdownPanel, 1);
+        Grid.SetColumnSpan(characterDropdownPanel, 2);
+        characterControlsRoot.Children.Add(characterDropdownPanel);
     }
 
     private void RebuildCharacterDropdown()
     {
-        if (characterDropdownPopup is null || characterDropdownButton is null)
+        if (characterDropdownPanel is null || characterDropdownButton is null)
             return;
         characterDropdownButton.Content = BuildCharacterSelectorContent();
+        characterDropdownPanel.Visibility = isCharacterDropdownOpen ? Visibility.Visible : Visibility.Collapsed;
         if (!isCharacterDropdownOpen)
         {
-            characterDropdownPopup.IsOpen = false;
+            characterDropdownPanel.Child = null;
             return;
         }
 
@@ -518,7 +507,16 @@ public partial class MainWindow
                 row.MouseLeave += (_, _) => { if (openCharacterMenuId != character.Id) actionButton.Opacity = 0; };
                 actionHost.Children.Add(actionButton);
 
-                list.Children.Add(row);
+                list.Children.Add(new Border
+                {
+                    Background = card,
+                    BorderBrush = confirmingDeleteCharacterId == character.Id ? accent : line,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Padding = new Thickness(3),
+                    Margin = new Thickness(0, 2, 0, 2),
+                    Child = row
+                });
             }
 
             var scroll = new ScrollViewer
@@ -554,9 +552,9 @@ public partial class MainWindow
             root.Children.Add(footer);
         }
 
-        characterDropdownPopup.Child = new Border
+        characterDropdownPanel.Child = new Border
         {
-            Width = Math.Max(320, characterDropdownButton.ActualWidth),
+            MinWidth = 0,
             Height = 340,
             Padding = new Thickness(14),
             CornerRadius = new CornerRadius(11),
@@ -572,8 +570,6 @@ public partial class MainWindow
                 Opacity = .42
             }
         };
-        if (isCharacterDropdownOpen && !characterDropdownPopup.IsOpen)
-            characterDropdownPopup.IsOpen = true;
     }
 
     private UIElement CreateTrashIcon()
