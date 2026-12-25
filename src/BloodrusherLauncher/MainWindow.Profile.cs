@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private MinecraftSkinViewer? profileSkinViewer;
     private Border? profileSkinPreviewHost;
     private System.Windows.Media.Imaging.BitmapSource? profileSkinBitmap;
+    private bool profileSkinPreviewIsEmpty;
     private const string DefaultSteveSkinBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADY0lEQVR4Xu2ZP2/UQBTEU4ciRSISRRFKCDUFBXU+AE26FCDRIVHzQVLyzeiQUkEQVSQaEDIZS3N6+d3a672zT/iyoxut7fd2/Wb8b33e2cng6f5+c3x42LiNy2rfXL5trt59bKllrnO8KeD9kcxbCRL67Pi4Faw2Lqv1zhgftYgedO2na3sxdJSfn54uBHpZrWIWn+IoBWTQt4++2GBYbMoAtTrNfeTJTVwCfSL7YoORM8Db//78/oC+FDje7JC7BESKNxXjeLODhbuNy2p/f/2yJNxUjOPNDrnH4KYM4P4ZXxk5gVPHWU8X2J/xlaEB+07xqeOsJ4Wu/sxbCRos3ti8g3iXHxpXLPWU6OvPeiLcP4qO+3Kc/YqQK7AkvrUG7O4+adn8umua+5ub1ylwSgO07vG97PjDXoXIFSheXl41Z2cvFgZoWdsocCoD4jYb0BUvRnx7U3HxdFOrO+63H3fN9fXn5s/9Y03Usrb5zhz7iB6Pb4ekY+8/fGrJ2laFx/N++tYfGKBli1ar53juOS/GPhwvt66Cvd4WtCY4dtxGxn4LnJ+fN6KTIm5ubtKdAnJHnEc9Ho1YdBc4Fg8K84tRDRjRABfFoqsB/5MBFkx6R110nguJdNxFeTzmxfwUc7EclUe9S6Bw8+TkpDk4OEhSsSEGuNh1DOCZYnKMFJVHvUug8DEM0I4Vc7FeZl7MTzEXy1F51LsECh/LgMgpDODZEs+ajRrAAkQW21d0n8i+GMepBlQDttQA1mUeHR0lyTzqXQI7iAaF04BXL18vCZqdAWGitwTN/FKMoKBHZ0C85uK1lyLzhuRTUJcB0lJiwIVw30xiQOos8NFOsS+fc/1SUrhx0f5aVlRUVKShGxG3VVRUDIInJxU71YyKdcApcpwqp6bQJMfbeuReggbBLzrcPgcUGxDf7Ai9+TGfb4OMj429vb1mHXK82YGCSsnxKqaG786+FksvmfgniTj0D47/BtWAasAjM8CFkvx3lnQe/yCN4rsYc1nPxsGPJvxy1EV/eaJ4kdNZshqwTQbw9BYpmKwGVAOqAQuyb64/c6mnGBRfagA/cnZ95Y3kR9HRcXt724jcngLFi+7PwmdhAGdufeBX49TX4z4ol8JLDeDrbympvxgUXw0oNIBz/VKynlL8A2pCifZGHIBsAAAAAElFTkSuQmCC";
 
     private void Profile()
@@ -113,7 +114,7 @@ public partial class MainWindow : Window
     }
 
     private static Grid CreateProfilePreviewSurface(
-        MinecraftSkinViewer? viewer, Image personArtwork, Image foregroundArtwork, FrameworkElement? emptyState = null)
+        MinecraftSkinViewer viewer, Image personArtwork, Image foregroundArtwork)
     {
         var previewSurface = new Grid
         {
@@ -127,18 +128,8 @@ public partial class MainWindow : Window
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Far));
         previewSurface.Children.Add(foregroundArtwork);
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Middle));
-        if (viewer is not null)
-            previewSurface.Children.Add(viewer);
+        previewSurface.Children.Add(viewer);
         previewSurface.Children.Add(new LeafParticleLayer(LeafParticleDepth.Near));
-
-        if (emptyState is not null)
-        {
-            emptyState.HorizontalAlignment = HorizontalAlignment.Center;
-            emptyState.VerticalAlignment = VerticalAlignment.Center;
-            emptyState.Width = 230;
-            emptyState.Height = 430;
-            previewSurface.Children.Add(emptyState);
-        }
 
         var roundedClip = new RectangleGeometry { RadiusX = 9, RadiusY = 9 };
         void UpdatePreviewClip()
@@ -152,11 +143,38 @@ public partial class MainWindow : Window
         return previewSurface;
     }
 
+    private static BitmapSource CreateEmptyCharacterSkinBitmap()
+    {
+        const int size = 64;
+        const byte gray = 132;
+        const byte alpha = 255;
+        const int bytesPerPixel = 4;
+        var stride = size * bytesPerPixel;
+        var pixels = new byte[stride * size];
+
+        for (var y = 0; y < size; y++)
+        for (var x = 0; x < size; x++)
+        {
+            var offset = y * stride + x * bytesPerPixel;
+            pixels[offset] = gray;     // Blue
+            pixels[offset + 1] = gray; // Green
+            pixels[offset + 2] = gray; // Red
+            pixels[offset + 3] = alpha;
+        }
+
+        var bitmap = new WriteableBitmap(size, size, 96, 96, PixelFormats.Bgra32, null);
+        bitmap.WritePixels(new Int32Rect(0, 0, size, size), pixels, stride, 0);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     private void ReleaseProfileSkinViewer()
     {
         if (profileSkinPreviewHost is not null)
             profileSkinPreviewHost.Child = null;
         profileSkinViewer = null;
+        profileSkinBitmap = null;
+        profileSkinPreviewIsEmpty = false;
         profileSkinPreviewHost = null;
     }
 
@@ -165,38 +183,64 @@ public partial class MainWindow : Window
         if (profileSkinPreviewHost is null)
             return;
 
-        if (CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter)
+        var isEmptyState = CurrentCharacterPreviewState != CharacterPreviewState.ActiveCharacter;
+        if (isEmptyState && profileSkinViewer is not null && profileSkinPreviewIsEmpty && !recreateViewer)
         {
-            profileSkinViewer = null;
-            profileSkinBitmap = null;
-
-            // Preserve the artwork and particle scene; omit only the 3D model.
-            var emptyArtworkScale = new ScaleTransform(1, 1);
-            var emptyPersonArtwork = CreateProfileArtwork("person.webp", emptyArtworkScale);
-            var emptyForegroundArtwork = CreateProfileArtwork("person1-converted.webp", emptyArtworkScale);
-            profileSkinPreviewHost.Child = CreateProfilePreviewSurface(
-                null, emptyPersonArtwork, emptyForegroundArtwork, new EmptyMinecraftCharacterSilhouette());
+            profileSkinViewer.Opacity = 0.5;
             return;
         }
 
+        if (isEmptyState)
+        {
+            var preservedZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
+            profileSkinBitmap = CreateEmptyCharacterSkinBitmap();
+            var emptyViewer = new MinecraftSkinViewer(profileSkinBitmap)
+            {
+                Height = 560,
+                MinHeight = 500,
+                Opacity = 0.5
+            };
+            emptyViewer.SetZoomFactor(preservedZoomFactor);
+
+            var emptyArtworkScale = new ScaleTransform(preservedZoomFactor, preservedZoomFactor);
+            var emptyPersonArtwork = CreateProfileArtwork("person.webp", emptyArtworkScale);
+            var emptyForegroundArtwork = CreateProfileArtwork("person1-converted.webp", emptyArtworkScale);
+            emptyViewer.ZoomChanged += zoom =>
+            {
+                emptyArtworkScale.ScaleX = zoom;
+                emptyArtworkScale.ScaleY = zoom;
+            };
+            emptyArtworkScale.ScaleX = emptyViewer.ZoomFactor;
+            emptyArtworkScale.ScaleY = emptyViewer.ZoomFactor;
+
+            profileSkinViewer = emptyViewer;
+            profileSkinPreviewIsEmpty = true;
+            profileSkinPreviewHost.Child = CreateProfilePreviewSurface(
+                emptyViewer, emptyPersonArtwork, emptyForegroundArtwork);
+            return;
+        }
+
+        profileSkinPreviewIsEmpty = false;
         if (profileSkinBitmap is null)
             profileSkinBitmap = LoadSkinBitmap(DefaultSteveSkinBase64);
 
         if (profileSkinViewer is not null && !recreateViewer)
         {
+            profileSkinViewer.Opacity = 1.0;
             profileSkinViewer.LoadSkin(profileSkinBitmap);
             return;
         }
 
-        var preservedZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
+        var preservedActiveZoomFactor = profileSkinViewer?.ZoomFactor ?? 1.0;
         profileSkinViewer = null;
         var viewer = new MinecraftSkinViewer(profileSkinBitmap)
         {
             Height = 560,
-            MinHeight = 500
+            MinHeight = 500,
+            Opacity = 1.0
         };
-        viewer.SetZoomFactor(preservedZoomFactor);
-        var artworkScale = new ScaleTransform(preservedZoomFactor, preservedZoomFactor);
+        viewer.SetZoomFactor(preservedActiveZoomFactor);
+        var artworkScale = new ScaleTransform(preservedActiveZoomFactor, preservedActiveZoomFactor);
         var personArtwork = CreateProfileArtwork("person.webp", artworkScale);
         var foregroundArtwork = CreateProfileArtwork("person1-converted.webp", artworkScale);
         viewer.ZoomChanged += zoom =>
