@@ -862,26 +862,35 @@ public partial class MainWindow
 
     private static BitmapSource CreateEmptyCharacterHeadBitmap()
     {
-        string[] pixels =
+        const int size = 96;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
         {
-            "00111100", "01100110", "00000110", "00001100",
-            "00011000", "00011000", "00000000", "00011000"
-        };
-        const int scale = 8;
-        var bitmap = new WriteableBitmap(8 * scale, 8 * scale, 96, 96, PixelFormats.Bgra32, null);
-        var stride = 8 * scale * 4;
-        var data = new byte[stride * 8 * scale];
-        for (var y = 0; y < 8 * scale; y++)
-        for (var x = 0; x < 8 * scale; x++)
-        {
-            var red = pixels[y / scale][x / scale] == '1';
-            var offset = y * stride + x * 4;
-            data[offset] = red ? (byte)48 : (byte)255;
-            data[offset + 1] = red ? (byte)48 : (byte)255;
-            data[offset + 2] = red ? (byte)224 : (byte)255;
-            data[offset + 3] = 255;
+            var glow = new RadialGradientBrush
+            {
+                GradientOrigin = new Point(.5, .5),
+                Center = new Point(.5, .5),
+                RadiusX = .5,
+                RadiusY = .5
+            };
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(105, 255, 24, 58), .18));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(42, 255, 24, 58), .52));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 24, 58), 1));
+            dc.DrawEllipse(glow, null, new Point(size / 2.0, size / 2.0), 47, 47);
+
+            var head = new RectangleGeometry(new Rect(23, 18, 50, 55), 7, 7);
+            var silhouette = new LinearGradientBrush(
+                Color.FromRgb(32, 25, 32), Color.FromRgb(5, 6, 10), 90);
+            dc.DrawGeometry(silhouette, new Pen(new SolidColorBrush(Color.FromArgb(235, 255, 47, 76)), 2.2), head);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 255, 42, 68)),
+                null, new Rect(30, 36, 12, 4), 2, 2);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 255, 42, 68)),
+                null, new Rect(54, 36, 12, 4), 2, 2);
+            dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(110, 255, 70, 90)), 1.2),
+                new Point(48, 21), new Point(48, 69));
         }
-        bitmap.WritePixels(new Int32Rect(0, 0, 8 * scale, 8 * scale), data, stride, 0);
+        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
         bitmap.Freeze();
         return bitmap;
     }
