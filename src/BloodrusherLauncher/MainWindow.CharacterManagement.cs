@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Win32;
@@ -40,7 +41,7 @@ public partial class MainWindow
     private string? characterFormError;
     private string newCharacterNameDraft = "";
     private bool isCharacterDropdownOpen;
-    private Border? characterDropdownPanel;
+    private Popup? characterDropdownPopup;
     private Button? characterDropdownButton;
     private Button? skinUploadButton;
     private TextBox? newCharacterNameInput;
@@ -173,41 +174,27 @@ public partial class MainWindow
         skinUploadButton.FontSize = 11;
         actions.Children.Add(skinUploadButton);
 
-        var selectorStack = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
         characterDropdownButton = B("", (_, _) =>
         {
-            isCharacterDropdownOpen = !isCharacterDropdownOpen;
-            RebuildCharacterDropdown();
+            if (characterDropdownPopup is null)
+                CreateCharacterDropdown();
+
+            if (characterDropdownPopup is not null)
+            {
+                isCharacterDropdownOpen = !characterDropdownPopup.IsOpen;
+                if (isCharacterDropdownOpen)
+                    RebuildCharacterDropdown();
+                characterDropdownPopup.IsOpen = isCharacterDropdownOpen;
+            }
         });
         characterDropdownButton.Height = 44;
         characterDropdownButton.MinHeight = 44;
-        characterDropdownButton.Margin = new Thickness(0);
+        characterDropdownButton.Margin = new Thickness(6, 0, 0, 0);
         characterDropdownButton.Padding = new Thickness(10, 5, 10, 5);
         characterDropdownButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         characterDropdownButton.Content = BuildCharacterSelectorContent();
-        selectorStack.Children.Add(characterDropdownButton);
-
-        characterDropdownPanel = new Border
-        {
-            Visibility = Visibility.Collapsed,
-            Margin = new Thickness(0, 5, 0, 0),
-            Padding = new Thickness(12),
-            CornerRadius = new CornerRadius(10),
-            Background = card,
-            BorderBrush = line,
-            BorderThickness = new Thickness(1),
-            MaxHeight = 340,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = 18,
-                ShadowDepth = 4,
-                Opacity = .34
-            }
-        };
-        selectorStack.Children.Add(characterDropdownPanel);
-        Grid.SetColumn(selectorStack, 1);
-        actions.Children.Add(selectorStack);
+        Grid.SetColumn(characterDropdownButton, 1);
+        actions.Children.Add(characterDropdownButton);
 
         CreateCharacterDropdown();
         RefreshCharacterControls();
@@ -251,20 +238,41 @@ public partial class MainWindow
 
     private void CreateCharacterDropdown()
     {
-        if (characterDropdownPanel is null)
+        if (characterDropdownButton is null)
             return;
+
+        characterDropdownPopup = new Popup
+        {
+            PlacementTarget = characterDropdownButton,
+            Placement = PlacementMode.Bottom,
+            StaysOpen = false,
+            AllowsTransparency = true,
+            PopupAnimation = PopupAnimation.Fade,
+            HorizontalOffset = 0,
+            VerticalOffset = 6
+        };
+        characterDropdownPopup.Closed += (_, _) =>
+        {
+            isCharacterDropdownOpen = false;
+            openCharacterMenuId = null;
+            confirmingDeleteCharacterId = null;
+            deleteCharacterConfirmed = false;
+            if (characterDropdownButton is not null)
+                characterDropdownButton.Content = BuildCharacterSelectorContent();
+        };
         RebuildCharacterDropdown();
     }
 
     private void RebuildCharacterDropdown()
     {
-        if (characterDropdownPanel is null || characterDropdownButton is null)
+        if (characterDropdownPopup is null || characterDropdownButton is null)
             return;
-
-        characterDropdownPanel.Visibility = isCharacterDropdownOpen ? Visibility.Visible : Visibility.Collapsed;
         characterDropdownButton.Content = BuildCharacterSelectorContent();
         if (!isCharacterDropdownOpen)
+        {
+            characterDropdownPopup.IsOpen = false;
             return;
+        }
 
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -546,7 +554,26 @@ public partial class MainWindow
             root.Children.Add(footer);
         }
 
-        characterDropdownPanel.Child = root;
+        characterDropdownPopup.Child = new Border
+        {
+            Width = Math.Max(320, characterDropdownButton.ActualWidth),
+            Height = 340,
+            Padding = new Thickness(14),
+            CornerRadius = new CornerRadius(11),
+            Background = card,
+            BorderBrush = line,
+            BorderThickness = new Thickness(1),
+            Child = root,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 22,
+                ShadowDepth = 5,
+                Opacity = .42
+            }
+        };
+        if (isCharacterDropdownOpen && !characterDropdownPopup.IsOpen)
+            characterDropdownPopup.IsOpen = true;
     }
 
     private UIElement CreateTrashIcon()
