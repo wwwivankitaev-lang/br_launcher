@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -61,25 +63,38 @@ internal static class Program
         Equal(-180.0, normalized.YawAngle, "wrapped yaw");
         Equal(75.0, normalized.PitchAngle, "clamped pitch");
 
-        var viewer = new MinecraftSkinViewer(CreateSkin());
+        // Prepare the expensive pixel meshes on a worker and ensure every
+        // Freezable resource can cross to the UI dispatcher safely.
+        var classicSkin = CreateSkin();
+        var preparedClassic = Task.Run(() => PreparedMinecraftSkin.Prepare(classicSkin)).GetAwaiter().GetResult();
+        Equal("classic", preparedClassic.ModelType, "prepared classic skin detection");
+        Equal(6, preparedClassic.Parts.Count, "six prepared model parts");
+        Equal(true, preparedClassic.Parts.SelectMany(part => part.Faces).All(face => face.Geometry.IsFrozen),
+            "all prepared geometry is frozen");
+        Equal(true, preparedClassic.Parts.SelectMany(part => part.Faces).All(face => face.Material.IsFrozen),
+            "all prepared materials are frozen");
+
+        var viewer = new MinecraftSkinViewer(preparedClassic);
         Equal("classic", viewer.ModelType, "classic skin detection");
         Equal(6, viewer.RenderedPartCount, "six player model parts");
         Equal(64, viewer.SkinSource!.PixelWidth, "initial texture width");
         Equal(64, viewer.SkinSource.PixelHeight, "initial texture height");
 
-        // The startup preview cache keeps the complete host tree detached from
-        // the page while preserving the same viewer instance for the next visit.
-        var cachedViewer = viewer;
-        var cachedPreviewHost = new Border { Child = viewer };
-        var firstProfilePage = new StackPanel();
-        firstProfilePage.Children.Add(cachedPreviewHost);
-        firstProfilePage.Children.Remove(cachedPreviewHost);
-        Equal<DependencyObject?>(null, cachedPreviewHost.Parent, "detached preview host has no old page parent");
-        var secondProfilePage = new StackPanel();
-        secondProfilePage.Children.Add(cachedPreviewHost);
-        Equal(true, ReferenceEquals(cachedPreviewHost, secondProfilePage.Children[0]), "cached preview host reattached");
-        Equal(true, ReferenceEquals(cachedViewer, cachedPreviewHost.Child), "same 3D viewer instance reused");
-        Equal(6, cachedViewer.RenderedPartCount, "cached viewer geometry retained");
+        // Page navigation releases the live WPF viewer. Returning to the
+        // profile creates a different viewer from the same immutable preparation.
+        var firstViewer = viewer;
+        var firstHost = new Border { Child = firstViewer };
+        var firstPage = new StackPanel();
+        firstPage.Children.Add(firstHost);
+        firstPage.Children.Remove(firstHost);
+        firstHost.Child = null;
+        var secondViewer = new MinecraftSkinViewer(preparedClassic);
+        var secondHost = new Border { Child = secondViewer };
+        var secondPage = new StackPanel();
+        secondPage.Children.Add(secondHost);
+        Equal(false, ReferenceEquals(firstViewer, secondViewer), "new viewer instance after page navigation");
+        Equal(true, ReferenceEquals(preparedClassic.Skin, secondViewer.SkinSource), "prepared bitmap reused");
+        Equal(6, secondViewer.RenderedPartCount, "new viewer receives all prepared body parts");
 
         var snapshot = new MinecraftSkinViewerState(1.12, 151, -42).Normalize();
         viewer.RestoreViewState(snapshot);
@@ -91,14 +106,16 @@ internal static class Program
         viewer.SetZoomFactor(double.NaN);
         Equal(1.0, viewer.ZoomFactor, "invalid zoom fallback");
 
-        viewer.LoadSkin(CreateSkin(slim: true));
+        var slimSkin = Task.Run(() => PreparedMinecraftSkin.Prepare(CreateSkin(slim: true))).GetAwaiter().GetResult();
+        viewer.LoadPreparedSkin(slimSkin);
         Equal("slim", viewer.ModelType, "slim skin detection");
         Equal(6, viewer.RenderedPartCount, "six parts after skin swap");
 
         for (var i = 0; i < 10; i++)
         {
-            viewer.LoadSkin(CreateSkin(slim: i % 2 == 0));
-            Equal(6, viewer.RenderedPartCount, $"stable part count after swap {i}");
+            var nextPrepared = Task.Run(() => PreparedMinecraftSkin.Prepare(CreateSkin(slim: i % 2 == 0))).GetAwaiter().GetResult();
+            viewer.LoadPreparedSkin(nextPrepared);
+            Equal(6, viewer.RenderedPartCount, $"stable part count after prepared swap {i}");
         }
 
         var lastValidSkin = viewer.SkinSource;
