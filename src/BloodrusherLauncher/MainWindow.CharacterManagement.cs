@@ -187,8 +187,6 @@ public partial class MainWindow
         actions.Children.Add(skinUploadButton);
 
         CreateCharacterDropdown();
-
-        CreateCharacterDropdown();
         RefreshCharacterControls();
         return actions;
     }
