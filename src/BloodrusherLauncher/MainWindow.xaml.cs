@@ -94,6 +94,7 @@ public partial class MainWindow : Window
                 ResumeAmbientEffects();
                 ScheduleResponsiveRefresh();
                 QueueScrollBarThemeRefresh();
+                QueueProfileSkinViewerRefresh();
             }
         };
         Closed += (_, _) =>
@@ -144,7 +145,13 @@ public partial class MainWindow : Window
             activePage != "Профиль" || profileSkinPreviewHost is null || !profileSkinPreviewHost.IsLoaded)
             return;
 
-        SynchronizeCharacterPreview(recreateViewer: CurrentCharacterPreviewState == CharacterPreviewState.ActiveCharacter);
+        // WPF may keep a stale Viewport3D composition surface after minimizing
+        // and restoring the window. Rebuild the viewer's viewport/scene resources
+        // while retaining its skin, camera state and model instance.
+        if (profileSkinViewer is { IsLoaded: true, IsVisible: true })
+            profileSkinViewer.RefreshAfterWindowActivation();
+        else
+            SynchronizeCharacterPreview(recreateViewer: true);
     }
 
     private void RefreshScrollBarTheme()
