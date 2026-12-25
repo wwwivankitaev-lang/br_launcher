@@ -106,14 +106,16 @@ internal static class Program
         viewer.SetZoomFactor(double.NaN);
         Equal(1.0, viewer.ZoomFactor, "invalid zoom fallback");
 
-        var slimSkin = Task.Run(() => PreparedMinecraftSkin.Prepare(CreateSkin(slim: true))).GetAwaiter().GetResult();
+        var slimBitmap = CreateSkin(slim: true);
+        var slimSkin = Task.Run(() => PreparedMinecraftSkin.Prepare(slimBitmap)).GetAwaiter().GetResult();
         viewer.LoadPreparedSkin(slimSkin);
         Equal("slim", viewer.ModelType, "slim skin detection");
         Equal(6, viewer.RenderedPartCount, "six parts after skin swap");
 
         for (var i = 0; i < 10; i++)
         {
-            var nextPrepared = Task.Run(() => PreparedMinecraftSkin.Prepare(CreateSkin(slim: i % 2 == 0))).GetAwaiter().GetResult();
+            var nextBitmap = CreateSkin(slim: i % 2 == 0);
+            var nextPrepared = Task.Run(() => PreparedMinecraftSkin.Prepare(nextBitmap)).GetAwaiter().GetResult();
             viewer.LoadPreparedSkin(nextPrepared);
             Equal(6, viewer.RenderedPartCount, $"stable part count after prepared swap {i}");
         }
