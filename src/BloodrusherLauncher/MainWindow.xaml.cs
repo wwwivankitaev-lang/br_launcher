@@ -798,6 +798,9 @@ private void Navigate_Click(object s, RoutedEventArgs e)
 
 private void Navigate(string page)
     {
+        var profileNavigationTimer = page == "Профиль"
+            ? System.Diagnostics.Stopwatch.StartNew()
+            : null;
         carouselTimer.Stop();
 
         // A page owns only its live WPF viewer. Keep immutable prepared skin
@@ -836,6 +839,13 @@ private void Navigate(string page)
         }
         ApplyPageTheme();
         ScheduleResponsiveRefresh();
+        if (profileNavigationTimer is not null)
+        {
+            profileNavigationTimer.Stop();
+            ProfilePreviewDiagnostics.Write(
+                "profile-page-built",
+                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; viewerAttached={profileSkinViewer is not null}; preparationPending={(profilePreviewAssetsTask?.IsCompleted == false)}");
+        }
     }
 
     private static bool IsThemeAccent(string value) => value.Equals("#FFE32636",StringComparison.OrdinalIgnoreCase) || value.Equals("#FFE33D48",StringComparison.OrdinalIgnoreCase) || value.Equals("#FFE05A64",StringComparison.OrdinalIgnoreCase) || value.Equals("#FFFF7580",StringComparison.OrdinalIgnoreCase);
