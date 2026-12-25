@@ -210,7 +210,7 @@ public partial class MainWindow
 
     private static BitmapSource CreateEmptyCharacterHeadBitmap()
     {
-        const string imageBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABQBAMAAABbkW52AAABBmlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGCSYAACFgMGhty8kqIgdyeFiMgoBQYkkJhcXMCAGzAyMHy7BiIZGC7r4lGHC3CmpBYnA+kPQFxSBLQcaGQKkC2SDmFXgNhJEYHYPiF0UEuQMZC8AsjXSkdhJSOzykoISIPsESH1yQRGIfQfItsnNKU1GuJuBJzUvNBhIRwCxDEMxQxCDO4MTGX7ACxDhmb+IgcHiKwMD8wSEWNJMBobtrQwMErcQYipAP/C3MDBsO1+QWJQIFmIBYqa0NAaGT8sZGHgjGRiELzAwcEVj2oGICxx+VQD71Z0hHwjTGXIYUoEingx5DMkMekCWEYMBgyGDGQCSpUCz8yM2qAAAABhQTFRFnZ2dgICAfoB9gn+Af39/f399fH9+WFhYTCGpbwAABQFJREFUeNqdlcGOHEkRhr/ILGk9yKOKXBtrERLbyx4Ayc1k0yNOSC6Y1fICXJFYkPYVeAYfkPYFVrzIStvSckCIcWczPiFh9eIb8qiiZEseo84JDtkzHvuwCOqSh4qqiP+PLyIl8c1P4H8PiN8ckJm3I7dIeauGWP9Livp/Fpm5PiLkVmaOGQgZMsQlkUiEObHUzJJlaX8oxBKplUotDEAlFmqsUCIEYmVeYiGTIZ40obEAlfq2zBPK+VuKwxsemebmEZCbYkmQSy4QL3+y3Ef+pRDnJZf9HyKRmK+kAnRDzCUSc8wEqE0Pv/jgKuADOGVeMhQ6yGVeYsnyIQ/b+/RpYkVpXwYoFCrFrzPM9irKGyri7DpgCy8GkBsqWOr5Tx9CAhjpTvKjv5JLXLBrKvJG9GbPC2uWxLyGAPMCbn96s7+VWvIp9W4HhVo6z9A9OAb41x8BKJwyj8+ueEh+bcjfrtAYKGsCGThzA7h8XUaBuIIFYQ/yjRr/CbBkmcmUq16IwycKnz968vffAiiPiMRcAqWeAdYECP58b9wJQ1kQAxzP4YEA8ZL7+8Yxzb/AjtVzIO6g2Ptw73efQqsW1sDheoRALXfmUbfv7udSDlsLWKrNN2hYEomLlYx77MT2Q5GISrIuHd+2zdGit1PSmHRKs0ZFcg6/+vkowZ16X91EZWS06wVghs2/RMNKKI9B3bzpbxNc1kkowtgNVI5M7aqX33kI935DVifiEMy6vc8KsNoHOiLkAULS8cSYVJKJilx3xM2lWyXidw8OTOBC3rngguWPPmO5+4TP3zu4ZenlD/lzYER7AENblieXsFBzRjXLAR0xwEG4ztBPmFQTCP1rEIxnALPvgamrkxzCCkGURELl3qvPul9+/PHlEzE1jVaEkK2feqS5pFBn4GO/m8Rg4YQNgpnD2LBpFFtZuxxu19A5I8ltAlyAH9u3nk7JyOJxdmSEVKTYCgfEgK0y3R775TWGR9kHzwoi7sCMzkkmoKICnUl5IL0pEyjv/B4ueeGoN28IRYFJsL6X5qTj4GBbRDVgP8MdExht22hQlMnIhk3yUXrW6QgITu2UJpjNA5Pb3ZdD/PBlKKoXkG4dXHxf0JdGutBXP+DWq4PpvYug1EFFETD92jABV1NEYA3dyNnCkWTmgiyAf5jBKGqcCxpU8zpRxhsbSJLqYXHvzzIWsCqjDOD0UyNH15OshhW19kpA7g74rjhCL213zNhB5nk3TQR6940yAGLTq4d/sF8banFEAa3BmM6hM6QhWYlevFCgDj7eDdV6Bdcb965K7eak8zNLugtFxLJd0dqlQ7ABV9mVvHasA9evasy49XYHoIq/yLZbcdphsaOfXHL3/ha/YYXWbne8e2qIfIR4ubptYgb+/VSsN+rj7PUOAXpFEZWkrdIO602JR5TCpoMaRaS3NMrrIRIRHfusZPmViScDBzU1EAfpzx8P5mpoANdR3QFLCDiSeqKPvUyqFlaC4e2ecgMFd6iZSRUlDIgifA2K4ZiSzCwqvbltCRsHdiAbEyUhJjtE9stMVe5mcelB3MRRYdRJ8bZYlSLfzi791BtAvWOkPVvJDXGt4cg3OnnrVrQ98w0serXnQfS+ObgoYY/Efg8adYUGt8hlG7pLEGshArLFMgQUf9eTqCR80pRERdTVmEmnWCevt5u2U9SQCQU8jUFF9x7S9qwxuu0c8HFl/AeU0E5dLCC27AAAAABJRU5ErkJggg==";
+        const string imageBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABAAgMAAADXB5lNAAABBmlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGCSYAACFgMGhty8kqIgdyeFiFiMgoBQYkkJhcXMCAGzAyM2qAAAAAxQTFRFfn59hYWFgIB9PT09kna3LQAAAohJREFUeNp1k0GIzFEcxz/vN29n/7GY8m+xB/1XqbESLmpr8RSlHJSMg4PmIMnJmeK1os3RATlo2sSapD0oh5V9NiUOWkWtlCYpw07505Zh3sxzmJ3RHLzb+73f+35/v+/v91UFeo/w30DaGwjkegOq94vrwfBgHKlPYdahSX1Os9dh8KkBCbm3S96ziJtfQim0woD6I2YZQwNQDsDgmAY0NVhjgGbte+xQQrxMm6GvOYbRENMIx4DGBpPu62kuJgHBs/LwMYD9L5gO05qUxdldAHG2Eea9JmYxxWsgqH3+gJicAlaXy0Cs+xCXtvJdjQZCRbRv1gGlSjQyziFeL1VwGECq5w/NiB6IDYqTANlPxuvmjreOr6wD9OHaKyQ82+mAswpafRMjyLbMN4BzGvypX9eAoYMAjBWOpgyXkGKjDkAGdLH6CJnDAFy6zoyeHAZk3AD0vytcTCFClqe06t+k2hL9KBS8RUC4sPzimaDfIrbN8VkePq+jLiNJNwFoZZC7E1EHrs/89sjxUrsw3hhOqzGkuNCRK9uwgCSItTDygCFoOWSPa9FmqlAHKLaXLYR5iACSW7bDYhMi5FOuU0neRiQwaaSbQhTDpqwYIARQhtPIlU23qwBNsbGRmtV2wdUgM7j19Xwuyi+9lLqq1AC39ufc9kpwj/WfrhkqYWCxrrS5d8bApTSXM1+qu7/P6VaYHT1BRjF44f4Tds7JkavqIzD6oMpF/aG/pbm58XobZDzJ3tgMIwkWCMExPm6TSEwRAZQy+amnEtUplqRjpS0lgMTSaW4KIsROdVwi7y11KEUCrG8rBIqyAeisagJiu4MisTEkPc7PA4z8u1uAfL4NsKI8VJI7/AWETOEF8bEjWQAAAABJRU5ErkJggg==";
         var bytes = Convert.FromBase64String(imageBase64);
         using var stream = new System.IO.MemoryStream(bytes);
         var image = new BitmapImage();
@@ -867,6 +867,41 @@ public partial class MainWindow
                 : "Загрузить PNG-скин для " + ActiveLocalCharacter.Name;
         }
         RebuildCharacterDropdown();
+    }
+
+    private static BitmapSource CreateEmptyCharacterHeadBitmap()
+    {
+        const int size = 96;
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            var glow = new RadialGradientBrush
+            {
+                GradientOrigin = new Point(.5, .5),
+                Center = new Point(.5, .5),
+                RadiusX = .5,
+                RadiusY = .5
+            };
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(105, 255, 24, 58), .18));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(42, 255, 24, 58), .52));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 24, 58), 1));
+            dc.DrawEllipse(glow, null, new Point(size / 2.0, size / 2.0), 47, 47);
+
+            var head = new RectangleGeometry(new Rect(23, 18, 50, 55), 7, 7);
+            var silhouette = new LinearGradientBrush(
+                Color.FromRgb(32, 25, 32), Color.FromRgb(5, 6, 10), 90);
+            dc.DrawGeometry(silhouette, new Pen(new SolidColorBrush(Color.FromArgb(235, 255, 47, 76)), 2.2), head);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 255, 42, 68)),
+                null, new Rect(30, 36, 12, 4), 2, 2);
+            dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(230, 255, 42, 68)),
+                null, new Rect(54, 36, 12, 4), 2, 2);
+            dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(110, 255, 70, 90)), 1.2),
+                new Point(48, 21), new Point(48, 69));
+        }
+        var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        bitmap.Freeze();
+        return bitmap;
     }
 
     private BitmapSource GetDefaultCharacterHead() =>
