@@ -279,7 +279,7 @@ public partial class MainWindow
         characterDropdownContentHost = new StackPanel
         {
             Visibility = Visibility.Collapsed,
-            Margin = new Thickness(12, 0, 12, 12)
+            Margin = new Thickness(10, 0, 10, 8)
         };
         content.Children.Add(characterDropdownContentHost);
         characterDropdownPanel.Child = content;
@@ -334,7 +334,7 @@ public partial class MainWindow
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var header = new Grid { Margin = new Thickness(2, 0, 2, 8) };
+        var header = new Grid { Margin = new Thickness(2, 0, 2, 4) };
         header.ColumnDefinitions.Add(new ColumnDefinition());
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var heading = T(showCreateCharacterPanel ? "НОВЫЙ ПЕРСОНАЖ" : "МОИ ПЕРСОНАЖИ", 9, true);
@@ -376,18 +376,18 @@ public partial class MainWindow
             {
                 var isContextOpen = openCharacterMenuId == character.Id;
                 var isConfirming = confirmingDeleteCharacterId == character.Id;
-                var rowGrid = new Grid { MinHeight = 48, Background = Brushes.Transparent };
+                var rowGrid = new Grid { MinHeight = 36, Background = Brushes.Transparent };
 
                 if (isConfirming)
                 {
                     rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
-                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
-                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
 
                     var prompt = new StackPanel
                     {
                         VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(8, 3, 5, 3)
+                        Margin = new Thickness(6, 2, 4, 2)
                     };
                     prompt.Children.Add(T("Подтвердите действие", 10, true));
                     var promptHint = T("Вы точно хотите удалить персонажа?", 8, false);
@@ -396,10 +396,10 @@ public partial class MainWindow
                     prompt.Children.Add(promptHint);
                     rowGrid.Children.Add(prompt);
 
-                    var check = T(deleteCharacterConfirmed ? "✓" : "□", 19, true);
+                    var check = T(deleteCharacterConfirmed ? "✓" : "□", 17, true);
                     check.Foreground = deleteCharacterConfirmed ? accent : muted;
-                    check.Width = 34;
-                    check.Height = 40;
+                    check.Width = 30;
+                    check.Height = 34;
                     check.TextAlignment = TextAlignment.Center;
                     check.VerticalAlignment = VerticalAlignment.Center;
                     check.HorizontalAlignment = HorizontalAlignment.Center;
@@ -407,12 +407,12 @@ public partial class MainWindow
                     check.ToolTip = "Подтвердить удаление";
                     check.MouseEnter += (_, _) =>
                     {
-                        check.FontSize = 21;
+                        check.FontSize = 19;
                         check.Foreground = accent;
                     };
                     check.MouseLeave += (_, _) =>
                     {
-                        check.FontSize = 19;
+                        check.FontSize = 17;
                         check.Foreground = deleteCharacterConfirmed ? accent : muted;
                     };
                     check.MouseLeftButtonUp += (_, e) =>
@@ -433,14 +433,14 @@ public partial class MainWindow
                 }
                 else
                 {
-                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
                     rowGrid.ColumnDefinitions.Add(new ColumnDefinition());
                     rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
 
                     var avatar = new Border
                     {
-                        Width = 34,
-                        Height = 34,
+                        Width = 28,
+                        Height = 28,
                         CornerRadius = new CornerRadius(5),
                         Background = card,
                         ClipToBounds = true,
@@ -452,9 +452,9 @@ public partial class MainWindow
                     var labels = new StackPanel
                     {
                         VerticalAlignment = VerticalAlignment.Center,
-                        Margin = new Thickness(8, 0, 4, 0)
+                        Margin = new Thickness(6, 0, 3, 0)
                     };
-                    labels.Children.Add(T(character.Name, 11, true));
+                    labels.Children.Add(T(character.Name, 10, true));
                     var state = T(
                         character.Id == activeLocalCharacterId ? "СЕЙЧАС ВЫБРАН" : "Локальный персонаж",
                         8, false);
@@ -479,9 +479,9 @@ public partial class MainWindow
                     }
                     else
                     {
-                        var dots = T("⋯", 18, true);
+                        var dots = T("⋯", 16, true);
                         dots.Foreground = muted;
-                        dots.Width = 34;
+                        dots.Width = 30;
                         dots.TextAlignment = TextAlignment.Center;
                         dots.VerticalAlignment = VerticalAlignment.Center;
                         dots.HorizontalAlignment = HorizontalAlignment.Center;
@@ -489,13 +489,13 @@ public partial class MainWindow
                         dots.ToolTip = "Действия персонажа";
                         dots.MouseEnter += (_, _) =>
                         {
-                            dots.FontSize = 21;
+                            dots.FontSize = 19;
                             dots.Foreground = accent;
                             dots.Opacity = 1;
                         };
                         dots.MouseLeave += (_, _) =>
                         {
-                            dots.FontSize = 18;
+                            dots.FontSize = 16;
                             dots.Foreground = muted;
                             dots.Opacity = .72;
                         };
@@ -519,9 +519,9 @@ public partial class MainWindow
                     BorderBrush = isConfirming || character.Id == activeLocalCharacterId ? accent : line,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(7, 5, 7, 5),
-                    Margin = new Thickness(0, 3, 0, 3),
-                    MinHeight = 58,
+                    Padding = new Thickness(5, 2, 5, 2),
+                    Margin = new Thickness(0, 2, 0, 2),
+                    MinHeight = 44,
                     Child = rowGrid,
                     Cursor = Cursors.Hand
                 };
@@ -569,22 +569,22 @@ public partial class MainWindow
     private Border BuildEmptyCharacterSlot(int slotNumber)
     {
         var content = new Grid { Background = Brushes.Transparent };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36) });
         content.ColumnDefinitions.Add(new ColumnDefinition());
 
-        var plus = T("+", 20, true);
+        var plus = T("+", 17, true);
         plus.Foreground = accent;
         plus.HorizontalAlignment = HorizontalAlignment.Center;
         plus.VerticalAlignment = VerticalAlignment.Center;
         content.Children.Add(plus);
 
-        var label = T("Пусто", 10, true);
+        var label = T("Пусто", 9, true);
         label.Foreground = muted;
         label.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(label, 1);
         content.Children.Add(label);
 
-        var overlayText = T("Создать", 10, true);
+        var overlayText = T("Создать", 9, true);
         overlayText.Foreground = accent;
         overlayText.HorizontalAlignment = HorizontalAlignment.Center;
         overlayText.VerticalAlignment = VerticalAlignment.Center;
@@ -607,9 +607,9 @@ public partial class MainWindow
             BorderBrush = line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(7, 5, 7, 5),
-            Margin = new Thickness(0, 3, 0, 3),
-            MinHeight = 58,
+            Padding = new Thickness(5, 2, 5, 2),
+            Margin = new Thickness(0, 2, 0, 2),
+            MinHeight = 44,
             Child = slotContent,
             Cursor = Cursors.Hand,
             ToolTip = $"Слот {slotNumber}: создать персонажа"
