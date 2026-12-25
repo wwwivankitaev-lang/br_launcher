@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\BloodrusherLauncher\ResponsiveMetrics.cs" Link="ResponsiveMetrics.cs" />
+    <Compile Include="..\..\src\BloodrusherLauncher\MinecraftSkinViewerState.cs" Link="MinecraftSkinViewerState.cs" />
+    <Compile Include="..\..\src\BloodrusherLauncher\MinecraftSkinViewer.cs" Link="MinecraftSkinViewer.cs" />
   </ItemGroup>
 </Project>
