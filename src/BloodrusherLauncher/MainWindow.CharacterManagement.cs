@@ -892,11 +892,18 @@ public partial class MainWindow
 
     private BitmapSource GetCharacterHead(LocalCharacter character)
     {
-        BitmapSource source = LoadSkinBitmap(DefaultSteveSkinBase64);
-        if (!string.IsNullOrWhiteSpace(character.SkinFile))
+        // The active skin was decoded during startup preview preparation (or
+        // when the character was selected). Reuse it instead of reading and
+        // decoding the same PNG again while constructing the Profile controls.
+        BitmapSource source = ReferenceEquals(character, ActiveLocalCharacter) && profileSkinBitmap is not null
+            ? profileSkinBitmap
+            : LoadSkinBitmap(DefaultSteveSkinBase64);
+
+        if (!ReferenceEquals(character, ActiveLocalCharacter) &&
+            !string.IsNullOrWhiteSpace(character.SkinFile))
         {
-            var path = Path.Combine(CharacterDataDirectory, character.SkinFile);
-            if (File.Exists(path))
+            var path = ResolveCharacterSkinPath(character.SkinFile);
+            if (path is not null && File.Exists(path))
             {
                 try { source = LoadLocalSkin(path); }
                 catch { /* Keep the default Steve head if the cached skin is damaged. */ }
