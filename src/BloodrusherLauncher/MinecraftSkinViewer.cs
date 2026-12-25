@@ -84,6 +84,7 @@ public sealed class MinecraftSkinViewer : UserControl
     /// Number of independently transformed Minecraft body-part groups.
     /// </summary>
     public int RenderedPartCount => character.Children.Count;
+    internal bool IsViewerRunning => viewerRunning;
 
     public void SetZoomFactor(double zoomFactor)
     {
