@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BloodrusherLauncher;
@@ -65,6 +66,20 @@ internal static class Program
         Equal(6, viewer.RenderedPartCount, "six player model parts");
         Equal(64, viewer.SkinSource!.PixelWidth, "initial texture width");
         Equal(64, viewer.SkinSource.PixelHeight, "initial texture height");
+
+        // The startup preview cache keeps the complete host tree detached from
+        // the page while preserving the same viewer instance for the next visit.
+        var cachedViewer = viewer;
+        var cachedPreviewHost = new Border { Child = viewer };
+        var firstProfilePage = new StackPanel();
+        firstProfilePage.Children.Add(cachedPreviewHost);
+        firstProfilePage.Children.Remove(cachedPreviewHost);
+        Equal<DependencyObject?>(null, cachedPreviewHost.Parent, "detached preview host has no old page parent");
+        var secondProfilePage = new StackPanel();
+        secondProfilePage.Children.Add(cachedPreviewHost);
+        Equal(true, ReferenceEquals(cachedPreviewHost, secondProfilePage.Children[0]), "cached preview host reattached");
+        Equal(true, ReferenceEquals(cachedViewer, cachedPreviewHost.Child), "same 3D viewer instance reused");
+        Equal(6, cachedViewer.RenderedPartCount, "cached viewer geometry retained");
 
         var snapshot = new MinecraftSkinViewerState(1.12, 151, -42).Normalize();
         viewer.RestoreViewState(snapshot);
