@@ -208,6 +208,20 @@ public partial class MainWindow
         newCharacterNameInput = null;
     }
 
+    private static BitmapSource CreateEmptyCharacterHeadBitmap()
+    {
+        const string imageBase64 = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABQBAMAAABbkW52AAABBmlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGCSYAACFgMGhty8kqIgdyeFiMgoBQYkkJhcXMCAGzAyMHy7BiIZGC7r4lGHC3CmpBYnA+kPQFxSBLQcaGQKkC2SDmFXgNhJEYHYPiF0UEuQMZC8AsjXSkdhJSOzykoISIPsESH1yQRGIfQfItsnNKU1GuJuBJzUvNBhIRwCxDEMxQxCDO4MTGX7ACxDhmb+IgcHiKwMD8wSEWNJMBobtrQwMErcQYipAP/C3MDBsO1+QWJQIFmIBYqa0NAaGT8sZGHgjGRiELzAwcEVj2oGICxx+VQD71Z0hHwjTGXIYUoEingx5DMkMekCWEYMBgyGDGQCSpUCz8yM2qAAAABhQTFRFnZ2dgICAfoB9gn+Af39/f399fH9+WFhYTCGpbwAABQFJREFUeNqdlcGOHEkRhr/ILGk9yKOKXBtrERLbyx4Ayc1k0yNOSC6Y1fICXJFYkPYVeAYfkPYFVrzIStvSckCIcWczPiFh9eIb8qiiZEseo84JDtkzHvuwCOqSh4qqiP+PLyIl8c1P4H8PiN8ckJm3I7dIeauGWP9Livp/Fpm5PiLkVmaOGQgZMsQlkUiEObHUzJJlaX8oxBKplUotDEAlFmqsUCIEYmVeYiGTIZ40obEAlfq2zBPK+VuKwxsemebmEZCbYkmQSy4QL3+y3Ef+pRDnJZf9HyKRmK+kAnRDzCUSc8wEqE0Pv/jgKuADOGVeMhQ6yGVeYsnyIQ/b+/RpYkVpXwYoFCrFrzPM9irKGyri7DpgCy8GkBsqWOr5Tx9CAhjpTvKjv5JLXLBrKvJG9GbPC2uWxLyGAPMCbn96s7+VWvIp9W4HhVo6z9A9OAb41x8BKJwyj8+ueEh+bcjfrtAYKGsCGThzA7h8XUaBuIIFYQ/yjRr/CbBkmcmUq16IwycKnz968vffAiiPiMRcAqWeAdYECP58b9wJQ1kQAxzP4YEA8ZL7+8Yxzb/AjtVzIO6g2Ptw73efQqsW1sDheoRALXfmUbfv7udSDlsLWKrNN2hYEomLlYx77MT2Q5GISrIuHd+2zdGit1PSmHRKs0ZFcg6/+vkowZ16X91EZWS06wVghs2/RMNKKI9B3bzpbxNc1kkowtgNVI5M7aqX33kI935DVifiEMy6vc8KsNoHOiLkAULS8cSYVJKJilx3xM2lWyXidw8OTOBC3rngguWPPmO5+4TP3zu4ZenlD/lzYER7AENblieXsFBzRjXLAR0xwEG4ztBPmFQTCP1rEIxnALPvgamrkxzCCkGURELl3qvPul9+/PHlEzE1jVaEkK2feqS5pFBn4GO/m8Rg4YQNgpnD2LBpFFtZuxxu19A5I8ltAlyAH9u3nk7JyOJxdmSEVKTYCgfEgK0y3R775TWGR9kHzwoi7sCMzkkmoKICnUl5IL0pEyjv/B4ueeGoN28IRYFJsL6X5qTj4GBbRDVgP8MdExht22hQlMnIhk3yUXrW6QgITu2UJpjNA5Pb3ZdD/PBlKKoXkG4dXHxf0JdGutBXP+DWq4PpvYug1EFFETD92jABV1NEYA3dyNnCkWTmgiyAf5jBKGqcCxpU8zpRxhsbSJLqYXHvzzIWsCqjDOD0UyNH15OshhW19kpA7g74rjhCL213zNhB5nk3TQR6940yAGLTq4d/sF8banFEAa3BmM6hM6QhWYlevFCgDj7eDdV6Bdcb965K7eak8zNLugtFxLJd0dqlQ7ABV9mVvHasA9evasy49XYHoIq/yLZbcdphsaOfXHL3/ha/YYXWbne8e2qIfIR4ubptYgb+/VSsN+rj7PUOAXpFEZWkrdIO602JR5TCpoMaRaS3NMrrIRIRHfusZPmViScDBzU1EAfpzx8P5mpoANdR3QFLCDiSeqKPvUyqFlaC4e2ecgMFd6iZSRUlDIgifA2K4ZiSzCwqvbltCRsHdiAbEyUhJjtE9stMVe5mcelB3MRRYdRJ8bZYlSLfzi791BtAvWOkPVvJDXGt4cg3OnnrVrQ98w0serXnQfS+ObgoYY/Efg8adYUGt8hlG7pLEGshArLFMgQUf9eTqCR80pRERdTVmEmnWCevt5u2U9SQCQU8jUFF9x7S9qwxuu0c8HFl/AeU0E5dLCC27AAAAABJRU5ErkJggg==";
+        var bytes = Convert.FromBase64String(imageBase64);
+        using var stream = new System.IO.MemoryStream(bytes);
+        var image = new BitmapImage();
+        image.BeginInit();
+        image.CacheOption = BitmapCacheOption.OnLoad;
+        image.StreamSource = stream;
+        image.EndInit();
+        image.Freeze();
+        return image;
+    }
+
     private UIElement BuildCharacterSelectorContent()
     {
         var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
@@ -229,7 +243,7 @@ public partial class MainWindow
         };
         grid.Children.Add(avatar);
 
-        var name = T(ActiveLocalCharacter?.Name ?? "Пусто", 10, true);
+        var name = T(ActiveLocalCharacter?.Name ?? "Персонаж отсутствует", 10, true);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(7, 0, 3, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
