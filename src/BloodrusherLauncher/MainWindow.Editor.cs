@@ -383,7 +383,7 @@ public partial class MainWindow
     private void BuildEditorControls(EditablePanel panel)
     {
         var body = editorPanelBody!;
-        var settings = settings ?? throw new InvalidOperationException("Настройки редактора не инициализированы.");
+        var settings = workingSettings ?? throw new InvalidOperationException("Настройки редактора не инициализированы.");
         body.Children.Clear();
         body.Children.Add(EditorHeading(panel.IsButtonHost ? "РЕДАКТОР КНОПКИ «ИГРАТЬ»" : "РЕДАКТОР ПАНЕЛИ"));
 
