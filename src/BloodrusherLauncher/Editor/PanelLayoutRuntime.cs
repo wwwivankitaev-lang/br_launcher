@@ -138,6 +138,8 @@ internal static class PanelLayoutRuntime
             settings.Buttons = buttons.Select(x => new EditorButtonSettings { Text = x.Content?.ToString() ?? "" }).ToList();
         }
 
+        var isNewsCategoryCard = card.Uid.StartsWith("news-card:", StringComparison.Ordinal);
+
         if (card.Tag as string == "CharacterDropdownHost")
         {
             var header = FindChildren<Border>(card).FirstOrDefault(x => x.Tag as string == "CharacterDropdownHeader");
@@ -146,6 +148,13 @@ internal static class PanelLayoutRuntime
                 header.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
                 header.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
             }
+        }
+        else if (isNewsCategoryCard)
+        {
+            // News-category cards are cells in one shared 2x2 layout.
+            // Per-card saved dimensions must not override the shared geometry.
+            card.Width = double.NaN;
+            card.Height = double.NaN;
         }
         else
         {
@@ -168,11 +177,14 @@ internal static class PanelLayoutRuntime
             }
             if (transform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform offset)
             {
-                offset.X = settings.PanelX;
-                offset.Y = settings.PanelY;
+                offset.X = isNewsCategoryCard ? 0 : settings.PanelX;
+                offset.Y = isNewsCategoryCard ? 0 : settings.PanelY;
             }
             card.RenderTransformOrigin = new Point(.5, .5);
-            InteractionEffects.SetCardHoverScales(card, settings.CardRestScale, settings.CardHoverScale);
+            InteractionEffects.SetCardHoverScales(
+                card,
+                isNewsCategoryCard ? .98 : settings.CardRestScale,
+                isNewsCategoryCard ? 1.0 : settings.CardHoverScale);
             InteractionEffects.SetCardParallaxStrength(card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
             InteractionEffects.SetCardArtworkScales(card, settings.ImageScale, settings.ImageHoverScale);
         }
