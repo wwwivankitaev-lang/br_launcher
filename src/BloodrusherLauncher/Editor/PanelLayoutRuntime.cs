@@ -183,10 +183,6 @@ internal static class PanelLayoutRuntime
 
         if (!string.IsNullOrWhiteSpace(settings.ImagePath) && images.FirstOrDefault() is Image savedImage)
         {
-#if PLAYER_BUILD
-            try { EditorConfigurationStore.LoadPackagedImage(savedImage, settings.ImagePath); }
-            catch (Exception ex) when (ex is IOException or UriFormatException or InvalidOperationException) { }
-#else
             var imagePath = Store.ResolveImagePath(settings.ImagePath);
             if (File.Exists(imagePath))
             {
@@ -197,6 +193,12 @@ internal static class PanelLayoutRuntime
                 bitmap.EndInit();
                 bitmap.Freeze();
                 savedImage.Source = bitmap;
+            }
+#if PLAYER_BUILD
+            else
+            {
+                try { EditorConfigurationStore.LoadPackagedImage(savedImage, settings.ImagePath); }
+                catch (Exception ex) when (ex is IOException or UriFormatException or InvalidOperationException) { }
             }
 #endif
         }
