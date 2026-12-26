@@ -13,6 +13,7 @@ public sealed class LauncherPageContext
 {
     public required Func<string, double, bool, string, bool, double, TextBlock> Text { get; init; }
     public required Func<UIElement[], StackPanel> Stack { get; init; }
+    public StackPanel CreateStack(params UIElement[] children) => Stack(children);
     public required Func<UIElement, Thickness?, bool, Brush?, Brush?, bool, Border> Card { get; init; }
     public required Func<string, RoutedEventHandler?, bool, Button> Button { get; init; }
     public required Func<string, double, Border> Placeholder { get; init; }

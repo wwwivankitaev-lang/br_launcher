@@ -21,7 +21,7 @@ public sealed class NewsPageView : UserControl
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        pageRoot = context.Stack();
+        pageRoot = context.CreateStack();
         Content = pageRoot;
         Build();
     }
@@ -45,7 +45,7 @@ public sealed class NewsPageView : UserControl
             IsHitTestVisible = false
         });
 
-        var heroCopy = context.Stack(
+        var heroCopy = context.CreateStack(
             context.Text("СЕЗОННОЕ СОБЫТИЕ", 11, true, "#FFFF7580", false, 1.4),
             context.Text("Сезон I: Багровый Рассвет", 26, true, "#FFF3EEF0", false, 1.4),
             context.Text("Новый сезон, новые испытания и уникальные награды.", 13, false, "#FFF1E9ED", false, 1.4),
