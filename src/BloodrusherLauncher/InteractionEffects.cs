@@ -92,7 +92,8 @@ internal static class InteractionEffects
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
             foreach (var artworkScale in artworkScales)
             {
-                var target = ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkHoverScale;
+                var target = ResponsiveMetrics.ArtworkOverscanScale *
+                    ResponsiveMetrics.ArtworkInitialScale * ResponsiveMetrics.ArtworkHoverScale;
                 AnimateScale(artworkScale, target, EnterDuration);
             }
             ShowGlow();
@@ -103,7 +104,9 @@ internal static class InteractionEffects
             border.BorderBrush = idleBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
             foreach (var artworkScale in artworkScales)
-                AnimateScale(artworkScale, ResponsiveMetrics.ArtworkOverscanScale, LeaveDuration);
+                AnimateScale(artworkScale,
+                    ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkInitialScale,
+                    LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
         };
