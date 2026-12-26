@@ -73,6 +73,13 @@ internal static class InteractionEffects
                 new DoubleAnimation(0, LeaveDuration));
         }
 
+        // Find the image scale transforms inside this card's parallax layers.
+        // The image zoom is independent from the outer card's 98% -> 100% scale.
+        var artworkScales = parallaxTargets
+            .SelectMany(FindArtworkScaleTransforms)
+            .Distinct()
+            .ToArray();
+
         // One controller owns one continuous motion loop for this card.
         // MouseMove only changes its target; it never creates/restarts an animation.
         var parallax = parallaxTargets.Count == 0
@@ -83,6 +90,11 @@ internal static class InteractionEffects
         {
             border.BorderBrush = hoverBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+            foreach (var artworkScale in artworkScales)
+            {
+                var target = ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkHoverScale;
+                AnimateScale(artworkScale, target, EnterDuration);
+            }
             ShowGlow();
         };
 
@@ -90,6 +102,8 @@ internal static class InteractionEffects
         {
             border.BorderBrush = idleBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+            foreach (var artworkScale in artworkScales)
+                AnimateScale(artworkScale, ResponsiveMetrics.ArtworkOverscanScale, LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
         };
@@ -117,6 +131,23 @@ internal static class InteractionEffects
             var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight);
             parallax.SetTarget(targetX, targetY);
         };
+    }
+
+    private static IEnumerable<ScaleTransform> FindArtworkScaleTransforms(DependencyObject root)
+    {
+        if (root is FrameworkElement element &&
+            string.Equals(element.Tag as string, "ResponsiveArtwork", StringComparison.Ordinal) &&
+            element.RenderTransform is ScaleTransform scale)
+        {
+            yield return scale;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            foreach (var child in FindArtworkScaleTransforms(VisualTreeHelper.GetChild(root, i)))
+                yield return child;
+        }
     }
 
     internal static void AttachScaleHover(FrameworkElement element)
