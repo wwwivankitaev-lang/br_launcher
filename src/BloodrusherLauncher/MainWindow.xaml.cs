@@ -808,24 +808,20 @@ private void Navigate(string page)
             : null;
         carouselTimer.Stop();
 
-        // A page owns only its live WPF viewer. Keep immutable prepared skin
-        // data in the shared cache, but always release the Viewport3D on navigation.
-        if (activePage == "Профиль" && page != "Профиль")
+        // Home and Profile own page-scoped selector visuals. Release them before
+        // every rebuild or navigation, not only Home <-> Profile transitions.
+        // Home -> Shop/News -> Home otherwise leaves a stale non-null panel reference,
+        // so CreateCharacterDropdown skips creating the selector in the new page.
+        if (activePage == "Профиль")
         {
             if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
                 profileSkinViewerRefreshOperation.Abort();
             profileSkinViewerRefreshOperation = null;
             ReleaseProfileSkinViewer();
-            ReleaseProfileCharacterControls();
         }
 
-        // Home and Profile each build their own character-selector visual tree.
-        // Clear the previous page's visual references on BOTH navigation directions;
-        // otherwise Home -> Profile reuses a selector still attached to the old page.
-        if (activePage == "Главная" && page == "Профиль")
-        {
+        if (activePage is "Главная" or "Профиль")
             ReleaseProfileCharacterControls();
-        }
 
         activePage = page;
         // Keep a deliberate gutter between the sidebar and every page,

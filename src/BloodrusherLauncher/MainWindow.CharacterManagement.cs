@@ -224,8 +224,15 @@ public partial class MainWindow
 
     private void ReleaseProfileCharacterControls()
     {
-        // Detach stale references when the profile visual tree is rebuilt.
-        // Keep logical dropdown/form state so it can be restored on return.
+        // The selector is owned by one page visual tree. Reset transient state
+        // and clear every visual reference before that tree is rebuilt.
+        isCharacterDropdownOpen = false;
+        showCreateCharacterPanel = false;
+        openCharacterMenuId = null;
+        confirmingDeleteCharacterId = null;
+        deleteCharacterConfirmed = false;
+        characterFormError = null;
+        newCharacterNameDraft = "";
         characterDropdownPanel = null;
         characterControlsRoot = null;
         characterDropdownButton = null;
@@ -335,7 +342,6 @@ public partial class MainWindow
         };
         content.Children.Add(characterDropdownContentHost);
         characterDropdownPanel.Child = content;
-        characterDropdownPanel.MouseLeave += CharacterDropdownPanel_MouseLeave;
 
         // Keep the layout slot fixed at the selector's closed height. Canvas does
         // not measure its child, so the expanded surface overlays the profile column
@@ -694,25 +700,6 @@ public partial class MainWindow
         return slot;
     }
 
-    private void CharacterDropdownPanel_MouseLeave(object sender, MouseEventArgs e)
-    {
-        if (!isCharacterDropdownOpen)
-            return;
-
-        if (showCreateCharacterPanel && !string.IsNullOrWhiteSpace(newCharacterNameDraft))
-            return;
-
-        isCharacterDropdownOpen = false;
-        showCreateCharacterPanel = false;
-        newCharacterNameDraft = "";
-        newCharacterNameInput = null;
-        characterFormError = null;
-        openCharacterMenuId = null;
-        confirmingDeleteCharacterId = null;
-        deleteCharacterConfirmed = false;
-        RebuildCharacterDropdown();
-    }
-
     private Grid CreateCharacterTrashTarget(Action action, string tooltip, bool enabled)
     {
         var icon = (System.Windows.Shapes.Path)CreateTrashIcon();
@@ -750,12 +737,17 @@ public partial class MainWindow
         if (!isCharacterDropdownOpen)
             return;
 
-        // A click outside the selector dismisses any pending row action.
-        // The dropdown itself stays open; only the transient delete state resets.
-        // Clicks inside the expanded selector are handled by its rows and root.
+        // Close on an explicit outside click. Do not use MouseLeave for this:
+        // WPF can raise it during layout/reparenting while the user is interacting
+        // with an expanded selector.
         if (characterDropdownPanel?.IsMouseOver == true)
             return;
 
+        isCharacterDropdownOpen = false;
+        showCreateCharacterPanel = false;
+        newCharacterNameDraft = "";
+        newCharacterNameInput = null;
+        characterFormError = null;
         openCharacterMenuId = null;
         confirmingDeleteCharacterId = null;
         deleteCharacterConfirmed = false;
@@ -1127,7 +1119,7 @@ public partial class MainWindow
     private void UploadSkinForActiveCharacter()
     {
         var character = ActiveLocalCharacter;
-        if (character is null || profileSkinViewer is null)
+        if (character is null)
             return;
 
         var dialog = new OpenFileDialog
