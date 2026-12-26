@@ -7,12 +7,64 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
+using Bloodrusher.Application.Features;
 
 namespace BloodrusherLauncher;
 
-public partial class MainWindow : Window
+public sealed class ShopPageView : UserControl
 {
-private void Shop()
+    private readonly LauncherPageContext context;
+    private readonly ShopPageViewModel viewModel;
+    private Grid? shopLayoutGrid;
+    private ScrollViewer? shopProductsScroll;
+    private StackPanel? shopContent;
+
+    public ShopPageView(LauncherPageContext context, ShopPageViewModel viewModel)
+    {
+        this.context = context ?? throw new ArgumentNullException(nameof(context));
+        this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        Build();
+    }
+
+    public void UpdateViewport(double availableHeight)
+    {
+        if (shopLayoutGrid is null || availableHeight <= 0 || double.IsInfinity(availableHeight))
+            return;
+        if (double.IsNaN(shopLayoutGrid.Height) || double.IsInfinity(shopLayoutGrid.Height) ||
+            Math.Abs(shopLayoutGrid.Height - availableHeight) > 1)
+            shopLayoutGrid.Height = availableHeight;
+    }
+
+    private Brush card => context.CardBrush();
+    private Brush muted => context.MutedBrush();
+    private Brush accent => context.AccentBrush();
+    private Brush line => context.LineBrush();
+    private Color interactionColor => context.InteractionColor();
+
+    private TextBlock T(string text, double size = 13, bool bold = false, string color = "#FFF3EEF0", bool shadow = false, double lineHeightMultiplier = 1.4)
+        => context.Text(text, size, bold, color, shadow, lineHeightMultiplier);
+    private StackPanel S(params UIElement[] children) => context.CreateStack(children);
+    private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true)
+        => context.Card(content, padding, hover, idleBorder, hoverBorder, scaleOnHover);
+    private Button B(string text, RoutedEventHandler? action = null, bool compact = false)
+        => context.Button(text, action, compact);
+    private Brush Brush(string value) => context.Brush(value);
+    private Grid TwoColumns(double left = 1, double right = 1) => context.TwoColumns(left, right);
+    private UniformGrid ResponsiveGrid(int wide, int compact = 2, int narrow = 1) => context.ResponsiveGrid(wide, compact, narrow);
+    private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, Func<string, string>? displayLabel = null)
+        => context.Tabs(labels, onSelected, displayLabel);
+    private Grid CreateArtworkViewport(string art, UIElement overlay, out Border imageShade)
+    {
+        var result = context.ArtworkViewport(art, overlay);
+        imageShade = result.Shade;
+        return result.Viewport;
+    }
+    private void ApplySixteenByNine(FrameworkElement element) => context.ApplySixteenByNine(element);
+    private void RegisterEditablePanel(FrameworkElement element) => context.RegisterEditablePanel(element);
+    private void ToastMsg(string message) => context.Notify(message);
+    private void OpenDetails(string title, string body, string? key = null) => context.OpenDetails(title, body, key);
+
+    private void Build()
     {
         // Compact season pass strip on the left; account tools remain grouped on the right.
         var shopLayout = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
@@ -41,7 +93,7 @@ private void Shop()
             BorderThickness = new Thickness(1),
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        promo.Text = shopPageViewModel.PromoCode;
+        promo.Text = viewModel.PromoCode;
         promo.TextChanged += (_, _) => shopPageViewModel.PromoCode = promo.Text;
         var promoAction = B("Активировать", (s,e) =>
             ToastMsg(string.IsNullOrWhiteSpace(shopPageViewModel.PromoCode) ? "Введите промокод" : "Промокод не найден (демо)"));
@@ -73,7 +125,7 @@ private void Shop()
         catalogue.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var tabs = CreateStandardTabGrid(
             new[] { "Главная", "Привилегии", "Боевой пропуск", "Коины", "Другое" },
-            tab => { shopCategory = tab; RenderShopCategory(); },
+            tab => { viewModel.SelectCategory(tab); RenderShopCategory(); },
             tab => " " + tab + " ");
         catalogue.Children.Add(tabs);
 
@@ -117,11 +169,11 @@ private void Shop()
 
         shopLayoutGrid = shopLayout;
         shopProductsScroll = productsScroll;
-        shopLayout.Height = MainScrollViewer.ViewportHeight > 0
-            ? MainScrollViewer.ViewportHeight
-            : MainScrollViewer.ActualHeight;
-        shopLayout.Loaded += (_, _) => ScheduleResponsiveRefresh();
-        PageContent.Children.Add(shopLayout);
+        shopLayout.Height = context.MainViewportHeight() > 0
+            ? context.MainViewportHeight()
+            : context.MainContentHeight();
+        shopLayout.Loaded += (_, _) => context.ScheduleResponsiveRefresh();
+        Content = shopLayout;
 
         RenderShopCategory();
     }
@@ -495,7 +547,7 @@ private Border CreateShopProductCard(string name, string description, string pri
         cardBorder.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(0.14, TimeSpan.FromMilliseconds(160)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
 #if DEVELOPER_BUILD
-        RegisterEditablePanel(cardBorder);
+        context.RegisterEditablePanel(cardBorder);
 #endif
         return cardBorder;
     }
@@ -505,8 +557,8 @@ private void RenderShopCategory()
         if (shopContent == null) return;
         shopProductsScroll?.ScrollToVerticalOffset(0);
         shopContent.Children.Clear();
-        shopContent.Children.Add(T(shopCategory == "Главная" ? "Популярные товары" : shopCategory, 15, true));
-        var products = shopCategory switch {
+        shopContent.Children.Add(T(viewModel.SelectedCategory == "Главная" ? "Популярные товары" : viewModel.SelectedCategory, 15, true));
+        var products = viewModel.SelectedCategory switch {
             "Привилегии" => new[] {
                 ("LEGEND", "Привилегия", "1 499 ₽"), ("PREMIUM", "Привилегия", "899 ₽"),
                 ("VIP", "Привилегия", "499 ₽"), ("ELITE", "Привилегия", "699 ₽"),
@@ -546,8 +598,8 @@ private void RenderShopCategory()
         }
         shopContent.Children.Add(grid);
 #if DEVELOPER_BUILD
-        RegisterPagePanels();
+        context.RefreshPageLayout();
 #else
-        PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex);
+        context.RefreshPageLayout();
 #endif
     }}

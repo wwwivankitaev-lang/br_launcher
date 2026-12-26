@@ -217,7 +217,7 @@ public partial class MainWindow : Window
             ArtworkBrush = kind => ArtworkBrush(kind),
             ArtworkCard = (art, category, title, description, action) =>
                 CreateArtworkCard(art, category, title, description, action),
-            Tabs = (labels, onSelected) => CreateStandardTabGrid(labels, onSelected),
+            Tabs = (labels, onSelected, displayLabel) => CreateStandardTabGrid(labels, onSelected, displayLabel),
             Brush = value => Brush(value),
             CardBrush = () => card,
             MutedBrush = () => muted,
@@ -233,6 +233,18 @@ public partial class MainWindow : Window
             MainContentHeight = () => MainScrollViewer.ActualHeight,
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
+            CardBrush = () => card,
+            MutedBrush = () => muted,
+            AccentBrush = () => accent,
+            LineBrush = () => line,
+            InteractionColor = () => interactionColor,
+            ArtworkViewport = (art, overlay) => { var viewport = CreateArtworkViewport(art, overlay, out var shade); return (viewport, shade); },
+            ResponsiveGrid = (wide, compact, narrow) => ResponsiveGrid(wide, compact, narrow),
+            ApplySixteenByNine = element => ApplySixteenByNine(element),
+            RegisterEditablePanel = element => RegisterEditablePanel(element),
+            ScheduleResponsiveRefresh = () => ScheduleResponsiveRefresh(),
+            MainViewportHeight = () => MainScrollViewer.ViewportHeight,
+            MainContentHeight = () => MainScrollViewer.ActualHeight,
 #if DEVELOPER_BUILD
             RefreshPageLayout = RegisterPagePanels
 #else

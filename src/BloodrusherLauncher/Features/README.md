@@ -39,3 +39,6 @@ Feature state belongs in its view model, not in `MainWindow` fields or WPF contr
 - About: lifecycle contract, ready for future state.
 
 The shell still builds the WPF visual trees in the feature partial files. When extracting a page into a standalone view, keep the same view model and lifecycle contract; move only presentation construction and control-specific behavior behind the view boundary.
+
+
+- `Features/Shop/ShopPageView` owns the shop visual tree, battle-pass presentation, catalogue, nested product scrolling and viewport sizing. It consumes `ShopPageViewModel` for category and promo-code state. The shell asks the active shop view to update its viewport size rather than retaining references to its inner controls.
