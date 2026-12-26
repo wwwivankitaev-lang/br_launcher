@@ -67,6 +67,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+#if DEVELOPER_BUILD
+        InitializeVisualEditor();
+#endif
         carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
         Loaded += (_, _) =>
         {
@@ -712,10 +715,16 @@ private static ImageBrush PhotoBrush(string fileName)
         const double radius = 12;
 
         var copy = S();
+        TextBlock? categoryText = null;
         if (!string.IsNullOrWhiteSpace(category))
-            copy.Children.Add(T(category, 9, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.15));
-        copy.Children.Add(T(title, 15, true, shadow: true, lineHeightMultiplier: 1.18));
-        copy.Children.Add(T(description, 10, false, "#FFF1E9ED", shadow: true, lineHeightMultiplier: 1.2));
+        {
+            categoryText = T(category, 9, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.15);
+            copy.Children.Add(categoryText);
+        }
+        var titleText = T(title, 15, true, shadow: true, lineHeightMultiplier: 1.18);
+        var descriptionText = T(description, 10, false, "#FFF1E9ED", shadow: true, lineHeightMultiplier: 1.2);
+        copy.Children.Add(titleText);
+        copy.Children.Add(descriptionText);
         copy.Children.Add(B("Подробнее  →", (s,e) => action(), compact: true));
         copy.Margin = new Thickness(20, 16, 16, 14);
         copy.VerticalAlignment = VerticalAlignment.Top;
@@ -743,6 +752,9 @@ private static ImageBrush PhotoBrush(string fileName)
         border.BorderBrush = line;
         border.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
         border.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
+#if DEVELOPER_BUILD
+        RegisterArtworkCard(border, categoryText, titleText, descriptionText, FindEditorImage(artworkViewport));
+#endif
         return border;
     }
 
@@ -803,6 +815,10 @@ private void Navigate_Click(object s, RoutedEventArgs e)
 
 private void Navigate(string page)
     {
+#if DEVELOPER_BUILD
+        CloseEditorPanel(false);
+        editorCards.Clear();
+#endif
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
