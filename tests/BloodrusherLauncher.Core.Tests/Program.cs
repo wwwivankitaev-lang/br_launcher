@@ -51,12 +51,15 @@ internal static class Program
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
         Equal(.07, ResponsiveMetrics.ParallaxTravelFraction, "parallax travel fraction");
+        Equal(.51, ResponsiveMetrics.ParallaxStrength, "parallax strength");
         Equal(1.24, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
+        Equal(1.03, ResponsiveMetrics.ArtworkInitialScale, "initial artwork scale");
+        Equal(1.02, ResponsiveMetrics.ArtworkHoverScale, "hover artwork scale");
         if ((ResponsiveMetrics.ArtworkOverscanScale - 1.0) / 2.0 - ResponsiveMetrics.ParallaxTravelFraction / 2.0 < .08)
             throw new InvalidOperationException("Artwork overscan must retain at least 8% per edge after maximum parallax travel");
-        Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
+        Near(1.785, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
-        Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
+        Near(1.785, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(double.NaN, 100.0), "invalid pointer fallback");
         foreach (var extent in new[] { 80.0, 100.0, 160.0, 320.0, 640.0, 1280.0, 1920.0 })
         {
