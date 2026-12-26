@@ -609,7 +609,7 @@ public partial class MainWindow
             {
                 var selector = activePage == "Главная"
                     ? homeCharacterSelector
-                    : profileCharacterSelector;
+                    : profileWorkspace.Selector;
                 selector.SetHeaderSize(settings.PanelWidth, settings.PanelHeight);
             }
             else if (!panel.IsButtonHost && !panel.IsSelectorHost)

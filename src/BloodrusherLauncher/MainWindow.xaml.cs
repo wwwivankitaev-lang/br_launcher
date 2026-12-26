@@ -65,7 +65,7 @@ public partial class MainWindow : Window
     private readonly PageLifecycleCoordinator pageLifecycleCoordinator = new();
     private readonly IReadOnlyDictionary<string, FeaturePageRegistration> featurePages;
     private readonly CharacterSelectorView homeCharacterSelector;
-    private readonly CharacterSelectorView profileCharacterSelector;
+    private readonly ProfileCharacterWorkspace profileWorkspace;
 
     public MainWindow(
         ICharacterService characterService,
@@ -91,18 +91,17 @@ public partial class MainWindow : Window
             this.characterService,
             homePageViewModel.CharacterSelector,
             DefaultSteveSkinBase64);
-        profileCharacterSelector = new CharacterSelectorView(
-            this.characterService,
-            profilePageViewModel.CharacterSelector,
-            DefaultSteveSkinBase64);
         InitializeComponent();
+        profileWorkspace = new ProfileCharacterWorkspace(
+            this,
+            this.characterService,
+            profilePageViewModel,
+            DefaultSteveSkinBase64,
+            (Style)FindResource("SecondaryButtonStyle"),
+            ToastMsg);
         pageContext = CreatePageContext();
         featurePages = CreateFeatureRegistry();
-        profileCharacterPreview.ErrorOccurred += message => ToastMsg(message);
         homeCharacterSelector.NotificationRequested += ToastMsg;
-        profileCharacterSelector.NotificationRequested += ToastMsg;
-        profileCharacterSelector.SkinUploadRequested += (_, _) => UploadSkinForActiveCharacter();
-        this.characterService.StateChanged += OnCharacterServiceStateChanged;
         this.settingsService.Changed += OnLauncherSettingsChanged;
         this.settingsViewModel.ThemePreviewRequested += OnSettingsThemePreviewRequested;
         this.settingsViewModel.NotificationRequested += ToastMsg;
@@ -167,14 +166,12 @@ public partial class MainWindow : Window
             responsiveRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation = null;
-            characterService.StateChanged -= OnCharacterServiceStateChanged;
             settingsService.Changed -= OnLauncherSettingsChanged;
             settingsViewModel.ThemePreviewRequested -= OnSettingsThemePreviewRequested;
             settingsViewModel.NotificationRequested -= ToastMsg;
             _ = pageLifecycleCoordinator.DisposeAsync();
-            profileCharacterPreview.Dispose();
+            profileWorkspace.Dispose();
             homeCharacterSelector.Dispose();
-            profileCharacterSelector.Dispose();
             SuspendAmbientEffects();
         };
         Navigate("Главная");
@@ -222,7 +219,7 @@ public partial class MainWindow : Window
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
             ShowModal = (title, message) => ShowModal(title, message),
-            BuildHomeCharacterControls = () => BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68),
+            BuildHomeCharacterControls = () => BuildHomeCharacterControls(),
             EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
             HandlePlayClick = () => HandlePlayClick(),
             LauncherVersionLabel = GetLauncherVersionLabel,
@@ -256,7 +253,7 @@ public partial class MainWindow : Window
                 break;
             case "Профиль":
                 if (IsLoaded)
-                    QueueProfilePreviewPreparation();
+                    profileWorkspace.Warmup();
                 break;
         }
     }
@@ -273,7 +270,7 @@ public partial class MainWindow : Window
                 if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
                     profileSkinViewerRefreshOperation.Abort();
                 profileSkinViewerRefreshOperation = null;
-                profileCharacterPreview.Deactivate();
+                profileWorkspace.Deactivate();
                 break;
             case "Новости":
                 break;
@@ -344,13 +341,12 @@ public partial class MainWindow : Window
     private void RefreshProfileSkinViewer()
     {
         if (!IsLoaded || isClosing || WindowState == WindowState.Minimized ||
-            !profilePageViewModel.IsPreviewActive || !profileCharacterPreview.IsLoaded ||
-            !profileCharacterPreview.IsVisible)
+            !profilePageViewModel.IsPreviewActive || !profileWorkspace.CanRefresh)
             return;
 
         try
         {
-            profileCharacterPreview.Refresh();
+            profileWorkspace.Refresh();
             ProfilePreviewDiagnostics.Write("window-restore-completed", "viewer recreated from immutable prepared skin data");
         }
         catch (Exception ex)
@@ -536,7 +532,7 @@ public partial class MainWindow : Window
         }
         interactionColor=color(hover); card=brush(cardBg); muted=brush(secondary); accent=brush(accentColor); line=brush(border);
         homeCharacterSelector.ApplyTheme(card, muted, accent, line);
-        profileCharacterSelector.ApplyTheme(card, muted, accent, line);
+        profileWorkspace.ApplyTheme(card, muted, accent, line);
         Resources["ThemeScrollTrack"]=brush(scrollTrack);
         Resources["ThemeScrollThumb"]=brush(scrollThumb);
         Resources["ThemeScrollThumbHover"]=brush(scrollThumbHover);
@@ -1053,7 +1049,7 @@ private async void Navigate(string page)
             profileNavigationTimer.Stop();
             ProfilePreviewDiagnostics.Write(
                 "profile-page-built",
-                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; previewControlLoaded={profileCharacterPreview.IsLoaded}; viewerAttached={profileCharacterPreview.HasViewer}");
+                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; previewControlLoaded={profileWorkspace.IsPreviewLoaded}; viewerAttached={profileWorkspace.HasViewer}");
         }
     }
 
