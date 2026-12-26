@@ -30,7 +30,7 @@ public sealed class LauncherPageContext
     public required Func<Brush> LineBrush { get; init; }
     public required Func<Color> InteractionColor { get; init; }
     public required Action<FrameworkElement> ApplySixteenByNine { get; init; }
-    public required Action<FrameworkElement> RegisterEditablePanel { get; init; }
+    public required Action<Border> RegisterEditablePanel { get; init; }
     public required Action ScheduleResponsiveRefresh { get; init; }
     public required Func<double> MainViewportHeight { get; init; }
     public required Func<double> MainContentHeight { get; init; }

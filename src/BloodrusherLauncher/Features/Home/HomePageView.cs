@@ -115,7 +115,7 @@ public sealed class HomePageView : UserControl
         => context.ArtworkCard(art, category, title, description, action);
     private UniformGrid ResponsiveGrid(int wide, int compact = 2, int narrow = 1)
         => context.ResponsiveGrid(wide, compact, narrow);
-    private void RegisterEditablePanel(FrameworkElement element) => context.RegisterEditablePanel(element);
+    private void RegisterEditablePanel(Border element) => context.RegisterEditablePanel(element);
     private void OpenDetails(string title, string body, string? key = null) => context.OpenDetails(title, body, key);
 
     private void Build()

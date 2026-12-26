@@ -328,7 +328,7 @@ public partial class MainWindow
         if (panel.IsCarousel)
         {
             carouselEditingLocked = true;
-            carouselTimer.Stop();
+            ActiveHomePageView()?.StopAutoplay();
         }
         CreateEditorWindow();
         editorWindow!.Title = $"Bloodrusher — Редактор: {activePage}";
@@ -816,8 +816,8 @@ public partial class MainWindow
             carouselEditingLocked = false;
             if (!isClosing && activePage == "Главная")
             {
-                carouselTimer.Stop();
-                carouselTimer.Start();
+                ActiveHomePageView()?.StopAutoplay();
+                ActiveHomePageView()?.StartAutoplay();
             }
         }
 
