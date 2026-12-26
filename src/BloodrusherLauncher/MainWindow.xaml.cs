@@ -189,6 +189,7 @@ public partial class MainWindow : Window
             Card = (content, padding, hover, idleBorder, hoverBorder, scaleOnHover) =>
                 C(content, padding, hover, idleBorder, hoverBorder, scaleOnHover),
             Button = (text, action, compact) => B(text, action, compact),
+            PrimaryButtonStyle = () => (Style)FindResource("PrimaryButtonStyle"),
             Placeholder = (label, height) => Placeholder(label, height),
             TwoColumns = (left, right) => TwoColumns(left, right),
             ArtworkBrush = kind => ArtworkBrush(kind),
