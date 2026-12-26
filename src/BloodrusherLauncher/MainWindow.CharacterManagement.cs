@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -12,31 +10,17 @@ using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
 using Microsoft.Win32;
+using Bloodrusher.Application.Characters;
+using Bloodrusher.Core.Characters;
 
 namespace BloodrusherLauncher;
 
 public partial class MainWindow
 {
-    private sealed class LocalCharacter
-    {
-        public string Id { get; set; } = Guid.NewGuid().ToString("N");
-        public string Name { get; set; } = "";
-        public string? SkinFile { get; set; }
-        public string ModelType { get; set; } = "classic";
-        public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
-    }
-
-    private sealed class LocalCharacterStore
-    {
-        public int Version { get; set; } = 1;
-        public string? ActiveCharacterId { get; set; }
-        public List<LocalCharacter> Characters { get; set; } = new();
-    }
-
-    private readonly List<LocalCharacter> localCharacters = new();
     private readonly Dictionary<string, BitmapSource> characterHeadBitmapCache = new(StringComparer.Ordinal);
-    private string? activeLocalCharacterId;
-    private bool localCharactersLoaded;
+    private IReadOnlyList<CharacterProfile> localCharacters => characterService.Characters;
+    private string? activeLocalCharacterId => characterService.ActiveCharacterId;
+    private bool characterLoadErrorShown;
     private bool showCreateCharacterPanel;
     private string? openCharacterMenuId;
     private string? confirmingDeleteCharacterId;
@@ -59,83 +43,22 @@ public partial class MainWindow
     private CharacterPreviewState CurrentCharacterPreviewState =>
         ActiveLocalCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;
 
-    private static string CharacterDataDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Bloodrusher", "Launcher", "Characters");
-
-    private static string CharacterStorePath => Path.Combine(CharacterDataDirectory, "characters.json");
-
-    private static string? ResolveCharacterSkinPath(string fileName)
-    {
-        if (string.IsNullOrWhiteSpace(fileName) ||
-            !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal) ||
-            !string.Equals(Path.GetExtension(fileName), ".png", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        var root = Path.GetFullPath(CharacterDataDirectory);
-        var candidate = Path.GetFullPath(Path.Combine(root, fileName));
-        var rootPrefix = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-        return candidate.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase) ? candidate : null;
-    }
+    private string? ResolveCharacterSkinPath(string? fileName)
+        => characterService.ResolveSkinPath(fileName);
 
     private void EnsureLocalCharactersLoaded()
     {
-        if (localCharactersLoaded)
-            return;
-
-        localCharactersLoaded = true;
-        try
+        var result = characterService.Load();
+        if (!result.Succeeded && !characterLoadErrorShown)
         {
-            Directory.CreateDirectory(CharacterDataDirectory);
-            if (File.Exists(CharacterStorePath))
-            {
-                var store = JsonSerializer.Deserialize<LocalCharacterStore>(File.ReadAllText(CharacterStorePath));
-                if (store is not null)
-                {
-                    var validCharacters = store.Characters.Where(c =>
-                        !string.IsNullOrWhiteSpace(c.Id) &&
-                        !string.IsNullOrWhiteSpace(c.Name) &&
-                        Regex.IsMatch(c.Name, "^[A-Za-z0-9_]{3,16}$"));
-                    activeLocalCharacterId = store.ActiveCharacterId;
-                    localCharacters.AddRange(validCharacters
-                        .OrderBy(c => c.Id == activeLocalCharacterId ? 0 : 1)
-                        .ThenBy(c => c.CreatedUtc)
-                        .Take(MaxLocalCharacters));
-                }
-            }
-
-            // Preserve an intentionally empty selection; clear only stale IDs.
-            if (activeLocalCharacterId is not null &&
-                !localCharacters.Any(c => c.Id == activeLocalCharacterId))
-                activeLocalCharacterId = null;
-        }
-        catch (Exception ex)
-        {
-            localCharacters.Clear();
-            activeLocalCharacterId = null;
-            ToastMsg("Не удалось прочитать локальные персонажи: " + ex.Message);
+            characterLoadErrorShown = true;
+            ToastMsg(result.Message ?? "Не удалось загрузить локальных персонажей.");
         }
 
         ApplyActiveCharacterSkin();
     }
 
-    private void SaveLocalCharacters()
-    {
-        Directory.CreateDirectory(CharacterDataDirectory);
-        var store = new LocalCharacterStore
-        {
-            ActiveCharacterId = activeLocalCharacterId,
-            Characters = localCharacters
-        };
-        var json = JsonSerializer.Serialize(store, new JsonSerializerOptions { WriteIndented = true });
-        var temporaryPath = CharacterStorePath + ".tmp";
-        File.WriteAllText(temporaryPath, json);
-        File.Move(temporaryPath, CharacterStorePath, true);
-    }
-
-    private LocalCharacter? ActiveLocalCharacter =>
-        localCharacters.FirstOrDefault(c => c.Id == activeLocalCharacterId);
+    private CharacterProfile? ActiveLocalCharacter => characterService.ActiveCharacter;
 
     private void ApplyActiveCharacterSkin()
     {
@@ -845,7 +768,7 @@ public partial class MainWindow
         return panel;
     }
 
-    private FrameworkElement BuildDeleteCharacterConfirmation(LocalCharacter character)
+    private FrameworkElement BuildDeleteCharacterConfirmation(CharacterProfile character)
     {
         var panel = new StackPanel();
         panel.Children.Add(T("Удалить " + character.Name + "?", 11, true));
@@ -906,9 +829,9 @@ public partial class MainWindow
     private BitmapSource GetDefaultCharacterHead() =>
         CreateCrispCharacterHead(LoadSkinBitmap(DefaultSteveSkinBase64));
 
-    private BitmapSource GetCharacterHead(LocalCharacter character)
+    private BitmapSource GetCharacterHead(CharacterProfile character)
     {
-        var active = ReferenceEquals(character, ActiveLocalCharacter);
+        var active = character.Id == activeLocalCharacterId;
         string cacheKey;
         string? skinPath = null;
         if (active && profileSkinBitmap is not null)
@@ -1001,24 +924,14 @@ public partial class MainWindow
 
     private void SelectLocalCharacter(string id)
     {
-        if (!localCharacters.Any(c => c.Id == id))
+        var result = characterService.Select(id);
+        if (!result.Succeeded)
+        {
+            ToastMsg(result.Message ?? "Не удалось выбрать персонажа.");
             return;
+        }
 
-        var previousActiveId = activeLocalCharacterId;
-        activeLocalCharacterId = id;
         ApplyActiveCharacterSkin();
-        try
-        {
-            SaveLocalCharacters();
-        }
-        catch (Exception ex)
-        {
-            activeLocalCharacterId = previousActiveId;
-            ApplyActiveCharacterSkin();
-            ToastMsg("Не удалось сохранить выбранного персонажа: " + ex.Message);
-            return;
-        }
-
         openCharacterMenuId = null;
         confirmingDeleteCharacterId = null;
         showCreateCharacterPanel = false;
@@ -1029,51 +942,22 @@ public partial class MainWindow
 
     private void CreateLocalCharacter(string name)
     {
-        name = name.Trim();
-        if (localCharacters.Count >= MaxLocalCharacters)
+        var result = characterService.Create(name);
+        if (!result.Succeeded)
         {
-            characterFormError = "Достигнут лимит: можно создать не более трёх персонажей.";
+            characterFormError = result.Message ?? "Не удалось создать персонажа.";
             RebuildCharacterDropdown();
             return;
         }
 
-        if (!Regex.IsMatch(name, "^[A-Za-z0-9_]{3,16}$"))
-        {
-            characterFormError = "Никнейм должен содержать от 3 до 16 символов: A–Z, a–z, 0–9 или _.";
-            RebuildCharacterDropdown();
-            return;
-        }
-        if (localCharacters.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            characterFormError = "Персонаж с таким никнеймом уже существует в этом лаунчере.";
-            RebuildCharacterDropdown();
-            return;
-        }
-
-        var previousActiveId = activeLocalCharacterId;
-        var character = new LocalCharacter { Name = name };
-        localCharacters.Add(character);
-        activeLocalCharacterId = character.Id;
         showCreateCharacterPanel = false;
         characterFormError = null;
         newCharacterNameDraft = "";
-        try
-        {
-            SaveLocalCharacters();
-            ApplyActiveCharacterSkin();
-            isCharacterDropdownOpen = true;
-            RefreshCharacterControls();
-            RebuildCharacterDropdown();
-            ToastMsg("Персонаж создан и сохранён на этом компьютере.");
-        }
-        catch (Exception ex)
-        {
-            localCharacters.Remove(character);
-            activeLocalCharacterId = previousActiveId;
-            ApplyActiveCharacterSkin();
-            characterFormError = "Не удалось сохранить персонажа: " + ex.Message;
-            RebuildCharacterDropdown();
-        }
+        ApplyActiveCharacterSkin();
+        isCharacterDropdownOpen = true;
+        RefreshCharacterControls();
+        RebuildCharacterDropdown();
+        ToastMsg("Персонаж создан и сохранён на этом компьютере.");
     }
 
     private void DeleteLocalCharacter(string id)
@@ -1081,52 +965,27 @@ public partial class MainWindow
         if (!deleteCharacterConfirmed)
             return;
 
-        var character = localCharacters.FirstOrDefault(c => c.Id == id);
-        if (character is null)
-            return;
-
-        var previousActiveId = activeLocalCharacterId;
-        var wasActive = character.Id == activeLocalCharacterId;
-        localCharacters.Remove(character);
-        if (wasActive)
-            activeLocalCharacterId = localCharacters.FirstOrDefault()?.Id;
-
-        try
+        var wasActive = id == activeLocalCharacterId;
+        var result = characterService.Delete(id);
+        if (!result.Succeeded)
         {
-            // Persist the new list first. A failed write must never delete the
-            // skin file while the character record still exists on disk.
-            SaveLocalCharacters();
-        }
-        catch (Exception ex)
-        {
-            localCharacters.Add(character);
-            activeLocalCharacterId = previousActiveId;
-            characterFormError = "Не удалось удалить персонажа: " + ex.Message;
+            characterFormError = result.Message ?? "Не удалось удалить персонажа.";
             RebuildCharacterDropdown();
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(character.SkinFile))
-        {
-            try
-            {
-                var skinPath = ResolveCharacterSkinPath(character.SkinFile);
-                if (skinPath is not null && File.Exists(skinPath))
-                    File.Delete(skinPath);
-            }
-            catch (Exception ex)
-            {
-                ToastMsg("Персонаж удалён, но файл скина не удалось очистить: " + ex.Message);
-            }
-        }
-
         if (wasActive)
             ApplyActiveCharacterSkin();
+
         openCharacterMenuId = null;
         confirmingDeleteCharacterId = null;
         deleteCharacterConfirmed = false;
         RefreshCharacterControls();
-        ToastMsg("Персонаж удалён из локального профиля.");
+
+        if (!string.IsNullOrWhiteSpace(result.WarningMessage))
+            ToastMsg(result.WarningMessage);
+        else
+            ToastMsg("Персонаж удалён из локального профиля.");
     }
 
     private void UploadSkinForActiveCharacter()
@@ -1149,14 +1008,25 @@ public partial class MainWindow
         {
             var bitmap = LoadLocalSkin(dialog.FileName);
             var safeFileName = character.Id + ".png";
-            var targetPath = Path.Combine(CharacterDataDirectory, safeFileName);
+            var targetPath = characterService.ResolveSkinPath(safeFileName);
+            if (targetPath is null)
+                throw new InvalidDataException("Недопустимый путь для файла скина.");
+
             SaveSkinPng(bitmap, targetPath);
+            var result = characterService.UpdateSkin(
+                character.Id,
+                safeFileName,
+                profileSkinViewer.ModelType);
+
+            if (!result.Succeeded)
+            {
+                ToastMsg(result.Message ?? "Не удалось сохранить данные скина.");
+                return;
+            }
 
             profileSkinBitmap = bitmap;
             SynchronizeCharacterPreview();
-            character.SkinFile = safeFileName;
-            character.ModelType = profileSkinViewer?.ModelType ?? character.ModelType;
-            SaveLocalCharacters();
+            characterHeadBitmapCache.Remove(character.Id);
             RefreshCharacterControls();
             ToastMsg("Скин загружен и сохранён для персонажа " + character.Name + ".");
         }

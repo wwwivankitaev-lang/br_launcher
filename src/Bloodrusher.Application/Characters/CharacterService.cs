@@ -61,12 +61,16 @@ public sealed class CharacterService(ICharacterRepository repository) : ICharact
 
                 foreach (var character in snapshot.Characters)
                 {
-                    if (character is null ||
-                        string.IsNullOrWhiteSpace(character.Id) ||
+                    if (character is null)
+                        continue;
+
+                    var characterName = character.Name;
+                    if (string.IsNullOrWhiteSpace(character.Id) ||
                         character.Id.Length > 64 ||
-                        !ValidName.IsMatch(character.Name ?? string.Empty) ||
+                        string.IsNullOrWhiteSpace(characterName) ||
+                        !ValidName.IsMatch(characterName) ||
                         !ids.Add(character.Id) ||
-                        !names.Add(character.Name))
+                        !names.Add(characterName))
                         continue;
 
                     var safeSkinFile = repository.ResolveSkinPath(character.SkinFile) is null
@@ -103,7 +107,7 @@ public sealed class CharacterService(ICharacterRepository repository) : ICharact
             }
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
-                    or InvalidDataException or ArgumentException)
+                    or ArgumentException)
             {
                 characters = new List<CharacterProfile>();
                 activeCharacterId = null;
@@ -296,7 +300,7 @@ public sealed class CharacterService(ICharacterRepository repository) : ICharact
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
-                or InvalidDataException or ArgumentException)
+                or ArgumentException)
         {
             return CharacterOperationResult.Failure(
                 CharacterOperationError.PersistenceFailure,

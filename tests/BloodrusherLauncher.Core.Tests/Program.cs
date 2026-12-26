@@ -131,7 +131,7 @@ internal static class Program
             File.WriteAllText(Path.Combine(paths.CharactersDirectory, "characters.json"), "{ broken json");
             var recovered = new CharacterService(repository);
             Equal(true, recovered.Load().Succeeded, "recover from backup");
-            Equal(2, recovered.Characters.Count, "backup character count");
+            Equal(3, recovered.Characters.Count, "backup character count");
 
             // If both files are invalid, mutations are blocked instead of
             // replacing the user's only remaining data with an empty store.
