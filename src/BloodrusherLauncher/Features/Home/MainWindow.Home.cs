@@ -16,13 +16,13 @@ public partial class MainWindow
     {
         EnsureLocalCharactersLoaded();
 
-        if (localCharacters.Count == 0)
+        if (characterService.Characters.Count == 0)
         {
             ToastMsg("Для начала игры необходимо создать персонажа.");
             return;
         }
 
-        if (ActiveLocalCharacter is null)
+        if (characterService.ActiveCharacter is null)
         {
             ToastMsg("Для начала игры необходимо выбрать персонажа.");
             return;
