@@ -376,19 +376,21 @@ public partial class MainWindow
         body.Children.Clear();
         body.Children.Add(EditorHeading("РЕДАКТОР ПАНЕЛИ"));
 
-        if (!panel.IsButtonHost && !panel.IsSelectorHost)
+        if (!panel.IsButtonHost)
         {
-            if (!panel.IsDetails)
+            if (!panel.IsDetails && !panel.IsSelectorHost)
             {
                 AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
                     v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
                 AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
                     v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
             }
-            AddSlider(body, panel.IsSelectorHost ? "Ширина закрытого списка" : "Ширина панели (0 — авто)", 0, Math.Max(1600, panel.Card.ActualWidth * 2),
+            var widthLabel = panel.IsSelectorHost ? "Ширина закрытого списка" : "Ширина панели (0 — авто)";
+            var heightLabel = panel.IsSelectorHost ? "Высота закрытого списка" : "Высота панели (0 — авто)";
+            AddSlider(body, widthLabel, 0, Math.Max(1600, panel.Card.ActualWidth * 2),
                 workingSettings!.PanelWidth > 0 ? workingSettings.PanelWidth : panel.Card.ActualWidth,
                 v => { workingSettings.PanelWidth = v; ApplySettings(panel, workingSettings); });
-            AddSlider(body, panel.IsSelectorHost ? "Высота закрытого списка" : "Высота панели (0 — авто)", 0, Math.Max(1000, panel.Card.ActualHeight * 2),
+            AddSlider(body, heightLabel, 0, Math.Max(1000, panel.Card.ActualHeight * 2),
                 workingSettings.PanelHeight > 0 ? workingSettings.PanelHeight : panel.Card.ActualHeight,
                 v => { workingSettings.PanelHeight = v; ApplySettings(panel, workingSettings); });
         }
