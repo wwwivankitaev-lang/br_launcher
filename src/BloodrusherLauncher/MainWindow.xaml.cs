@@ -656,7 +656,9 @@ private static ImageBrush PhotoBrush(string fileName)
             VerticalAlignment = VerticalAlignment.Stretch,
             RenderTransformOrigin = new Point(.5, .5),
             Tag = "ResponsiveArtwork",
-            RenderTransform = new ScaleTransform(ResponsiveMetrics.ArtworkOverscanScale, ResponsiveMetrics.ArtworkOverscanScale)
+            RenderTransform = new ScaleTransform(
+                ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkInitialScale,
+                ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkInitialScale)
         };
 
         var parallaxLayer = new Grid
