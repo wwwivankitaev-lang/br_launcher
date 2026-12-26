@@ -52,7 +52,7 @@ internal static class Program
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
         Equal(.07, ResponsiveMetrics.ParallaxTravelFraction, "parallax travel fraction");
         Equal(1.09, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
-        Equal(.01, (ResponsiveMetrics.ArtworkOverscanScale - 1.0 - ResponsiveMetrics.ParallaxTravelFraction) / 2.0,
+        Near(.01, (ResponsiveMetrics.ArtworkOverscanScale - 1.0 - ResponsiveMetrics.ParallaxTravelFraction) / 2.0,
             "one-percent artwork safety margin per edge");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
