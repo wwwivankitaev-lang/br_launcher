@@ -4,8 +4,9 @@ public static class ResponsiveMetrics
 {
     public const double CardRestScale = 0.98;
     public const double CardHoverScale = 1.0;
-    public const double ArtworkOverscanScale = 1.12;
     public const double ParallaxTravelFraction = 0.07;
+    // Reserve the full parallax travel plus 1% of the viewport beyond each edge.
+    public const double ArtworkOverscanScale = 1.0 + ParallaxTravelFraction + 0.02;
 
     public static double GetParallaxOffset(double normalizedPointer, double extent)
     {
