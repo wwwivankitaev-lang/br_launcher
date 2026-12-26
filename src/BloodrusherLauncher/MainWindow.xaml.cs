@@ -11,6 +11,8 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Features;
+using Bloodrusher.Application.Navigation;
 using Bloodrusher.Application.Settings;
 
 namespace BloodrusherLauncher;
@@ -18,8 +20,8 @@ namespace BloodrusherLauncher;
 public partial class MainWindow : Window
 {
     private string activePage = "Главная";
-    private string shopCategory = "Главная";
-    private string newsCategory = "Новости";
+    private string shopCategory { get => shopPageViewModel.SelectedCategory; set => shopPageViewModel.SelectedCategory = value; }
+    private string newsCategory { get => newsPageViewModel.SelectedCategory; set => newsPageViewModel.SelectedCategory = value; }
     private string selectedTheme = "Кровавая";
     private string selectedLanguage = "Русский";
     private int selectedRam = 6;
@@ -33,7 +35,7 @@ public partial class MainWindow : Window
     private bool detailsOpening;
 #endif
     private bool carouselEditingLocked;
-    private int homeSlideIndex;
+    private int homeSlideIndex { get => homePageViewModel.SlideIndex; set => homePageViewModel.SlideIndex = value; }
     private bool carouselTransitioning;
     private bool disableCardHover;
     private bool isClosing;
@@ -75,7 +77,13 @@ public partial class MainWindow : Window
     private readonly ICharacterService characterService;
     private readonly ILauncherSettingsService settingsService;
     private readonly LauncherSettingsViewModel settingsViewModel;
-    private readonly IReadOnlyDictionary<string, Action> featurePages;
+    private readonly HomePageViewModel homePageViewModel;
+    private readonly ProfilePageViewModel profilePageViewModel;
+    private readonly ShopPageViewModel shopPageViewModel;
+    private readonly NewsPageViewModel newsPageViewModel;
+    private readonly AboutPageViewModel aboutPageViewModel;
+    private readonly PageLifecycleCoordinator pageLifecycleCoordinator = new();
+    private readonly IReadOnlyDictionary<string, FeaturePageRegistration> featurePages;
     private readonly CharacterSelectorView homeCharacterSelector;
     private readonly CharacterSelectorView profileCharacterSelector;
 
@@ -87,6 +95,11 @@ public partial class MainWindow : Window
         this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
         this.settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         this.settingsViewModel = settingsViewModel ?? throw new ArgumentNullException(nameof(settingsViewModel));
+        homePageViewModel = new HomePageViewModel(this.characterService);
+        profilePageViewModel = new ProfilePageViewModel(this.characterService);
+        shopPageViewModel = new ShopPageViewModel();
+        newsPageViewModel = new NewsPageViewModel();
+        aboutPageViewModel = new AboutPageViewModel();
 
         var savedSettings = this.settingsService.Current;
         selectedTheme = savedSettings.Theme;
@@ -96,11 +109,11 @@ public partial class MainWindow : Window
 
         homeCharacterSelector = new CharacterSelectorView(
             this.characterService,
-            new CharacterSelectorViewModel(this.characterService),
+            homePageViewModel.CharacterSelector,
             DefaultSteveSkinBase64);
         profileCharacterSelector = new CharacterSelectorView(
             this.characterService,
-            new CharacterSelectorViewModel(this.characterService),
+            profilePageViewModel.CharacterSelector,
             DefaultSteveSkinBase64);
         InitializeComponent();
         featurePages = CreateFeatureRegistry();
@@ -176,6 +189,7 @@ public partial class MainWindow : Window
             settingsService.Changed -= OnLauncherSettingsChanged;
             settingsViewModel.ThemePreviewRequested -= OnSettingsThemePreviewRequested;
             settingsViewModel.NotificationRequested -= ToastMsg;
+            _ = pageLifecycleCoordinator.DisposeAsync();
             profileCharacterPreview.Dispose();
             homeCharacterSelector.Dispose();
             profileCharacterSelector.Dispose();
@@ -185,6 +199,34 @@ public partial class MainWindow : Window
     }
 
 
+
+    /// <summary>Release page-owned WPF objects; durable state remains in feature view models.</summary>
+    private void ReleasePageResources(string page)
+    {
+        switch (page)
+        {
+            case "Главная":
+                carouselTimer.Stop();
+                homeDashboard = null; homeHeroPanel = null; homeStatusGrid = null;
+                homeNewsGrid = null; homeModesGrid = null;
+                carouselTitle = null; carouselSubtitle = null; carouselDescription = null;
+                carouselCounter = null; carouselPanel = null; carouselContent = null;
+                carouselNextArtwork = null; carouselArtworkImage = null; carouselNextArtworkImage = null;
+                break;
+            case "Профиль":
+                if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
+                    profileSkinViewerRefreshOperation.Abort();
+                profileSkinViewerRefreshOperation = null;
+                profileCharacterPreview.Deactivate();
+                break;
+            case "Магазин":
+                shopLayoutGrid = null; shopProductsScroll = null; shopContent = null;
+                break;
+            case "Новости":
+                newsContent = null; newsHeroPanel = null;
+                break;
+        }
+    }
 
     private void OnLauncherSettingsChanged(object? sender, EventArgs e)
     {
@@ -897,11 +939,23 @@ private void Navigate_Click(object s, RoutedEventArgs e)
         if (s is Button b && b.Tag is string page) Navigate(page);
     }
 
-private void Navigate(string page)
+private async void Navigate(string page)
     {
         // Reject unknown routes before touching the current visual tree.
-        if (!featurePages.TryGetValue(page, out var renderPage))
+        if (!featurePages.TryGetValue(page, out var registration))
             return;
+
+        try
+        {
+            if (!await pageLifecycleCoordinator.NavigateAsync(registration.ViewModel))
+                return;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            ToastMsg("Не удалось переключить страницу: " + ex.Message);
+            return;
+        }
 
 #if DEVELOPER_BUILD
         CloseEditor(false);
@@ -916,21 +970,12 @@ private void Navigate(string page)
         // old visual tree is detached, so the next page cannot reuse stale WPF
         // controls that are no longer connected to its layout.
         ReleaseProfileCharacterControls();
+        ReleasePageResources(activePage);
 
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
         carouselTimer.Stop();
-
-        // A page owns only its live WPF viewer. Keep immutable prepared skin
-        // data in the shared cache, but always release the Viewport3D on navigation.
-        if (activePage == "Профиль" && page != "Профиль")
-        {
-            if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
-                profileSkinViewerRefreshOperation.Abort();
-            profileSkinViewerRefreshOperation = null;
-            profileCharacterPreview.Deactivate();
-        }
 
         activePage = page;
         // Keep a deliberate gutter between the sidebar and every page,
@@ -946,7 +991,7 @@ private void Navigate(string page)
         UpdateNavigationState();
         PageContent.Children.Clear();
         CloseDetails();
-        renderPage();
+        registration.Render();
 #if DEVELOPER_BUILD
         RegisterPagePanels();
 #else

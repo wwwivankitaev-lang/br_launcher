@@ -1,4 +1,5 @@
 using Bloodrusher.Application.Common;
+using Bloodrusher.Application.Navigation;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -8,7 +9,7 @@ namespace Bloodrusher.Application.Settings;
 /// Editable settings-page state. Preview changes are reported to the shell;
 /// persistence occurs only after an explicit Save command.
 /// </summary>
-public sealed partial class LauncherSettingsViewModel : ViewModelBase
+public sealed partial class LauncherSettingsViewModel : ViewModelBase, IPageLifecycle
 {
     private readonly ILauncherSettingsService settingsService;
 
@@ -27,6 +28,21 @@ public sealed partial class LauncherSettingsViewModel : ViewModelBase
     {
         this.settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         Apply(settingsService.Current);
+    }
+
+    public bool IsPageActive { get; private set; }
+
+    public Task OnNavigatedToAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        IsPageActive = true;
+        return Task.CompletedTask;
+    }
+
+    public Task OnNavigatedFromAsync(CancellationToken cancellationToken)
+    {
+        IsPageActive = false;
+        return Task.CompletedTask;
     }
 
     public IReadOnlyList<string> Themes { get; } = ["Тёмная", "Кровавая", "Мифическая"];
