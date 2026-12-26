@@ -829,6 +829,12 @@ private void Navigate(string page)
         editablePanels.Clear();
         nextPanelIndex = 0;
 #endif
+        // Every navigation rebuilds PageContent, even when the destination is
+        // not Home or Profile. Release selector control references before the
+        // old visual tree is detached, so the next page cannot reuse stale WPF
+        // controls that are no longer connected to its layout.
+        ReleaseProfileCharacterControls();
+
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
@@ -842,15 +848,6 @@ private void Navigate(string page)
                 profileSkinViewerRefreshOperation.Abort();
             profileSkinViewerRefreshOperation = null;
             ReleaseProfileSkinViewer();
-            ReleaseProfileCharacterControls();
-        }
-
-        // Home and Profile each build their own character-selector visual tree.
-        // Clear the previous page's visual references on BOTH navigation directions;
-        // otherwise Home -> Profile reuses a selector still attached to the old page.
-        if (activePage == "Главная" && page == "Профиль")
-        {
-            ReleaseProfileCharacterControls();
         }
 
         activePage = page;
