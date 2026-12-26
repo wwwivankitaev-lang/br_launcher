@@ -201,11 +201,12 @@ public sealed class ProfileCharacterWorkspace : IDisposable
             return;
 
         string? createdSkinPath = null;
+        var cancellationToken = lifetime.Token;
         try
         {
             var bitmap = LoadLocalSkin(dialog.FileName);
-            var modelType = await Preview.GetModelTypeAsync(bitmap, lifetime.Token);
-            lifetime.Token.ThrowIfCancellationRequested();
+            var modelType = await Preview.GetModelTypeAsync(bitmap, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             // Do not write a skin against a character that the user switched
             // while background model detection was running.

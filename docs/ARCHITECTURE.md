@@ -138,10 +138,10 @@ The existing partial `MainWindow` type is intentionally retained as a compatibil
 
 ## Standalone feature views
 
-All six launcher pages now render through dedicated WPF `UserControl` components:
+All six launcher pages render through dedicated WPF `UserControl` components:
 
 - Home: `HomePageView` owns the dashboard, carousel, autoplay timer and responsive sizing.
-- Profile: `ProfilePageView` owns the profile visual tree. The specialized Minecraft preview and character selector are injected by the shell because their existing persistence, upload and restore flows still use launcher-level services.
+- Profile: `ProfilePageView` owns the profile visual tree. Its WPF-specific character and skin workflow is composed by `ProfileCharacterWorkspace`.
 - Shop: `ShopPageView` owns the battle-pass presentation, catalogue, product cards, nested scrolling and viewport sizing.
 - News: `NewsPageView` owns the hero, category tabs, article grid and card geometry.
 - Settings: `SettingsView` is the existing XAML-backed settings component.
@@ -149,4 +149,10 @@ All six launcher pages now render through dedicated WPF `UserControl` components
 
 Feature views receive `LauncherPageContext`, an explicit presentation boundary for shared theme-aware control factories, artwork, notifications, details navigation, editor hooks and layout refresh. Feature views do not access `MainWindow` or another feature's named controls directly. The shell creates the view, inserts it into `PageContent`, and owns window-wide concerns such as themes, navigation, responsive canvas scaling and ambient effects.
 
-The remaining extraction work is narrower: move Profile's character-management/upload and 3D-preview orchestration behind a dedicated profile presentation service, and gradually replace shared shell callbacks in `LauncherPageContext` with smaller feature-specific contracts. Do this without changing the existing visual design or user-facing behavior.
+### Profile workspace ownership
+
+`ProfileCharacterWorkspace` is the Profile feature's WPF composition/lifecycle service. It owns the `MinecraftCharacterPreview`, the Profile `CharacterSelectorView`, character-state subscription, local skin decoding and import, arm-model detection, skin persistence, and synchronization of the selected character's skin into the preview. It also exposes explicit `EnsureCharactersLoaded`, `Warmup`, `Deactivate`, `Refresh`, `ResetForNavigation` and `Dispose` operations.
+
+The shell only composes the workspace's preview and selector into `ProfilePageView`, forwards theme/window lifecycle signals, and retains the separate Home selector. The workspace writes each imported skin to a unique immutable filename before updating character metadata, so a failed metadata update does not overwrite the previously active skin.
+
+The remaining extraction work is narrower: replace the broad shared `LauncherPageContext` with smaller feature-specific presentation contracts and move the WPF-specific preview/selector implementation into separate files only if that reduces coupling without obscuring ownership. Do this without changing the existing visual design or user-facing behavior.

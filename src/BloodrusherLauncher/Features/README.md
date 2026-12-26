@@ -3,7 +3,8 @@
 The WPF presentation layer is organized by user-facing feature:
 
 - `Features/Home/HomePageView` — home dashboard, carousel and page-level responsive sizing.
-- `Features/Profile/ProfilePageView` — profile visual tree; specialized preview and selector controls are injected by the shell.
+- `Features/Profile/ProfilePageView` — profile visual tree.
+- `Features/Profile/ProfileCharacterWorkspace` — owns profile character selection, local skin import/persistence, 3D preview synchronization and page lifecycle.
 - `Features/Shop/ShopPageView` — shop, battle-pass and catalogue.
 - `Features/News/NewsPageView` — news hero, category tabs and article cards.
 - `Features/Settings/Views/SettingsView` — XAML-backed settings page.
@@ -24,7 +25,7 @@ Each feature view is a standalone WPF `UserControl`. Route wrapper methods in `M
 ## Current view ownership
 
 - Home: carousel state comes from `HomePageViewModel`; the view owns the carousel timer and its visual controls.
-- Profile: selection state comes from `ProfilePageViewModel`; the view owns the profile layout. The Minecraft preview and character selector remain injected controls while their specialized services are extracted.
+- Profile: selection state comes from `ProfilePageViewModel`; `ProfileCharacterWorkspace` owns the WPF-specific preview, selector, skin import and synchronization workflow.
 - Shop: `ShopPageViewModel` owns category and promo-code state; the view owns the catalogue and scroll controls.
 - News: `NewsPageViewModel` owns category and selected-article state; the view owns article layout and card geometry.
 - Settings: `LauncherSettingsViewModel` owns persisted settings state.
