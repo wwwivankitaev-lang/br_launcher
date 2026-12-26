@@ -605,10 +605,12 @@ public partial class MainWindow
         applyingEditorValues = true;
         try
         {
-            if (panel.IsSelectorHost && characterDropdownButton != null)
+            if (panel.IsSelectorHost)
             {
-                characterDropdownButton.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
-                characterDropdownButton.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+                var selector = activePage == "Главная"
+                    ? homeCharacterSelector
+                    : profileCharacterSelector;
+                selector.SetHeaderSize(settings.PanelWidth, settings.PanelHeight);
             }
             else if (!panel.IsButtonHost && !panel.IsSelectorHost)
             {

@@ -157,6 +157,19 @@ public partial class CharacterSelectorView : UserControl
     public void SetSelectorHeight(double height)
         => SelectorHeight = height;
 
+    /// <summary>
+    /// Applies persisted editor dimensions to the closed selector header
+    /// without exposing the internal Border to the host window.
+    /// </summary>
+    public void SetHeaderSize(double width, double height)
+    {
+        if (selectorHeader is null)
+            return;
+
+        selectorHeader.Width = width > 0 ? width : double.NaN;
+        selectorHeader.Height = height > 0 ? height : SelectorHeight;
+    }
+
     public void ResetForNavigation()
     {
         viewModel.ResetForNavigation();
