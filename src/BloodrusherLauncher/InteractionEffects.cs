@@ -18,7 +18,7 @@ internal static class InteractionEffects
 
     internal static void AttachCardHover(Border border, Brush idleBorder, Brush hoverBorder, bool enabled,
         IReadOnlyList<FrameworkElement> parallaxTargets, bool scaleOnHover = true, Color? glowColor = null,
-        FrameworkElement? parallaxCoordinateRoot = null)
+        FrameworkElement? parallaxCoordinateRoot = null, CardInteractionSettings? interactionSettings = null)
     {
         if (!enabled) return;
 
@@ -83,14 +83,14 @@ internal static class InteractionEffects
         border.MouseEnter += (_, _) =>
         {
             border.BorderBrush = hoverBorder;
-            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+            if (scale != null) AnimateScale(scale, interactionSettings?.HoverScale ?? ResponsiveMetrics.CardHoverScale, EnterDuration);
             ShowGlow();
         };
 
         border.MouseLeave += (_, _) =>
         {
             border.BorderBrush = idleBorder;
-            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+            if (scale != null) AnimateScale(scale, interactionSettings?.RestScale ?? ResponsiveMetrics.CardRestScale, LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
         };
@@ -110,8 +110,8 @@ internal static class InteractionEffects
             var point = e.GetPosition(viewport);
             var normalizedX = Math.Clamp(point.X / viewportWidth, 0.0, 1.0);
             var normalizedY = Math.Clamp(point.Y / viewportHeight, 0.0, 1.0);
-            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, viewportWidth);
-            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight);
+            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, viewportWidth, interactionSettings?.ParallaxTravelFraction ?? ResponsiveMetrics.ParallaxTravelFraction);
+            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight, interactionSettings?.ParallaxTravelFraction ?? ResponsiveMetrics.ParallaxTravelFraction);
             parallax.SetTarget(targetX, targetY);
         };
     }
