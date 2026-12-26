@@ -220,7 +220,7 @@ public partial class MainWindow : Window
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
             ShowModal = (title, message) => ShowModal(title, message),
-            BuildHomeCharacterControls = () => BuildHomeCharacterControls(),
+            GetHomeCharacterSelector = () => GetHomeCharacterSelector(),
             EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
             HandlePlayClick = () => HandlePlayClick(),
             LauncherVersionLabel = GetLauncherVersionLabel,
