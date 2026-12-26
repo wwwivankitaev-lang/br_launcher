@@ -272,7 +272,7 @@ internal static class InteractionEffects
 
         internal void SetStrength(double value)
         {
-            strength = Math.Clamp(value, 0, 1.5);
+            strength = Math.Clamp(value, 0, 2.0);
         }
 
         internal void ReturnToRest()

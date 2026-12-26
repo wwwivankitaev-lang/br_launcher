@@ -192,7 +192,7 @@ public partial class MainWindow
             : CreateDefaultSettings(panel);
         workingSettings = CloneSettings(originalSettings);
         pendingImagePath = null;
-        originalImageSources = panel.Images.Select(x => x.Source).ToList();
+        originalImageSources = panel.Images.Select(x => (ImageSource?)x.Source).ToList();
         BuildEditorControls(panel);
         ApplySettings(panel, workingSettings);
         editorPanel!.Visibility = Visibility.Visible;

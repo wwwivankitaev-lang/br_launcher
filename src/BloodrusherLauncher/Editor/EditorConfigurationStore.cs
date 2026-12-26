@@ -33,6 +33,7 @@ public sealed class EditorCardSettings
     public double CardHoverScale { get; set; } = 1.0;
     public double ParallaxStrength { get; set; } = .51;
     public double ImageScale { get; set; } = 1.03;
+    public double ImageHoverScale { get; set; } = 1.02;
     public double ImageX { get; set; }
     public double ImageY { get; set; }
     public string? ImagePath { get; set; }
