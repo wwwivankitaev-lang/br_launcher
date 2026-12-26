@@ -44,6 +44,7 @@ public sealed class HomePageView : UserControl
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        DataContext = viewModel;
         carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
         Loaded += (_, _) => StartAutoplay();
         Unloaded += (_, _) => StopAutoplay();

@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using Bloodrusher.Application.Features;
 
 namespace BloodrusherLauncher;
 
@@ -8,10 +9,13 @@ namespace BloodrusherLauncher;
 public sealed class AboutPageView : UserControl
 {
     private readonly LauncherPageContext context;
+    private readonly AboutPageViewModel viewModel;
 
-    public AboutPageView(LauncherPageContext context)
+    public AboutPageView(LauncherPageContext context, AboutPageViewModel viewModel)
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
+        this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        DataContext = viewModel;
         Content = Build();
     }
 

@@ -23,6 +23,7 @@ public sealed class ShopPageView : UserControl
     {
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        DataContext = viewModel;
         Build();
     }
 
