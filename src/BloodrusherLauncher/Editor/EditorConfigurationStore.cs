@@ -59,20 +59,9 @@ public sealed class EditorConfigurationStore
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "BloodrusherLauncher", "editor-layout.json");
 
-    public string? ProjectRoot
-    {
-        get
-        {
-            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-                if (Directory.Exists(Path.Combine(directory.FullName, "src", "BloodrusherLauncher")))
-                    return directory.FullName;
-            return null;
-        }
-    }
-
-    public string AssetDirectory => ProjectRoot == null
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BloodrusherLauncher", "EditorLayout")
-        : Path.Combine(ProjectRoot, "src", "BloodrusherLauncher", "Assets", "EditorLayout");
+    // Keep user-customized layout and artwork beside the launcher executable.
+    // This folder can be copied to the developer or player build without rebuilding.
+    public string AssetDirectory => Path.Combine(AppContext.BaseDirectory, "EditorLayout");
 
     public string ResolveImagePath(string? storedPath)
     {
@@ -85,15 +74,18 @@ public sealed class EditorConfigurationStore
     {
         try
         {
+            var path = Path.Combine(AssetDirectory, "editor-layout.json");
+            if (File.Exists(path))
+                return JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new();
 #if PLAYER_BUILD
             var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/EditorLayout/editor-layout.json", UriKind.Absolute));
             if (resource == null) return new();
             using (resource.Stream)
                 return JsonSerializer.Deserialize<EditorConfiguration>(resource.Stream) ?? new();
 #else
-            var path = ProjectRoot == null ? fallbackPath : Path.Combine(AssetDirectory, "editor-layout.json");
-            if (!File.Exists(path)) return new();
-            return JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new();
+            return File.Exists(fallbackPath)
+                ? JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(fallbackPath)) ?? new()
+                : new();
 #endif
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or UriFormatException or ArgumentException)
@@ -104,7 +96,7 @@ public sealed class EditorConfigurationStore
 
     public void Save(EditorConfiguration configuration)
     {
-        var path = ProjectRoot == null ? fallbackPath : Path.Combine(AssetDirectory, "editor-layout.json");
+        var path = Path.Combine(AssetDirectory, "editor-layout.json");
         var directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
         var temporary = path + ".tmp";
