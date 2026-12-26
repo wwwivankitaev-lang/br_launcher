@@ -113,7 +113,9 @@ private void Home()
         newsSection.Children.Add(newsTitle);
         var news = ResponsiveGrid(3, 2);
         news.Margin = new Thickness(0);
-        news.ClipToBounds = true;
+        // Card shadows must be allowed to render outside the grid cell.
+        // Each artwork viewport clips only its own image to the rounded card shape.
+        news.ClipToBounds = false;
         foreach (var n in new[] {
             ("СЕЗОН", "Новый сезон Battle Royale", "Сезонные боевые режимы"),
             ("ОБНОВЛЕНИЕ", "Генетика растений", "Новая система селекции"),
@@ -140,7 +142,8 @@ private void Home()
         modeSection.Children.Add(modeTitle);
         var modes = ResponsiveGrid(4, 2);
         modes.Margin = new Thickness(0);
-        modes.ClipToBounds = true;
+        // Keep the hover glow visible on all four sides of every mode card.
+        modes.ClipToBounds = false;
         foreach (var m in new[] {
             ("laboratory", "Hub", "Лобби и навигация"),
             ("battle", "Anarchy", "Полная свобода"),
