@@ -29,9 +29,9 @@ private void News()
         heroCopy.HorizontalAlignment = HorizontalAlignment.Left;
         hero.Children.Add(heroCopy);
         PageContent.Children.Add(C(hero, new Thickness(0)));
-        var tabs = ResponsiveGrid(4, 2, 2); tabs.Margin = new Thickness(0, 0, 0, 10);
-        foreach (var tab in new[] { "Новости", "Обновления", "События", "Объявления" })
-            tabs.Children.Add(B(tab, (s,e) => { newsCategory = tab; RenderNewsCategory(); }));
+        var tabs = CreateStandardTabGrid(
+            new[] { "Новости", "Обновления", "События", "Объявления" },
+            tab => { newsCategory = tab; RenderNewsCategory(); });
         PageContent.Children.Add(tabs);
         newsContent = ResponsiveGrid(2, 2, 1);
         newsContent.Tag = "FillRemainingSpace";
