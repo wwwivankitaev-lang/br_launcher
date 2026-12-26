@@ -60,10 +60,16 @@ private void Home()
         var playPanel = new Border
         {
             Child = play,
+            Tag = "PlayButtonHost",
             Background = Brushes.Transparent,
-            CornerRadius = new CornerRadius(8),
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(0),
             MinHeight = 68,
-            Margin = new Thickness(0, 0, 8, 0)
+            Margin = new Thickness(0, 0, 8, 0),
+            ClipToBounds = false,
+            Effect = null
         };
         play.Margin = new Thickness(0);
         status.Children.Add(playPanel);
