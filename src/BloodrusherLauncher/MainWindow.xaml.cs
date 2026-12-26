@@ -15,9 +15,6 @@ namespace BloodrusherLauncher;
 public partial class MainWindow : Window
 {
     private string activePage = "Главная";
-#if !DEVELOPER_BUILD
-    private int visualPanelIndex;
-#endif
     private string shopCategory = "Главная";
     private string newsCategory = "Новости";
     private string selectedTheme = "Кровавая";
@@ -820,9 +817,6 @@ private void Navigate(string page)
         editablePanels.Clear();
         nextPanelIndex = 0;
 #endif
-#if !DEVELOPER_BUILD
-        visualPanelIndex = 0;
-#endif
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
@@ -870,6 +864,11 @@ private void Navigate(string page)
             case "Настройки": disableCardHover = true; try { Settings(); } finally { disableCardHover = false; } break;
             case "О проекте": About(); break;
         }
+#if DEVELOPER_BUILD
+        RegisterPagePanels();
+#else
+        PanelLayoutRuntime.ApplyPage(PageContent);
+#endif
         ApplyPageTheme();
         ScheduleResponsiveRefresh();
         if (profileNavigationTimer is not null)
@@ -930,11 +929,6 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
 
         var parallaxTargets = hoverEnabled ? FindParallaxTargets(content).ToArray() : Array.Empty<FrameworkElement>();
         InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor);
-#if DEVELOPER_BUILD
-        RegisterEditablePanel(border);
-#else
-        PanelLayoutRuntime.Apply(border, visualPanelIndex++);
-#endif
         return border;
     }
 

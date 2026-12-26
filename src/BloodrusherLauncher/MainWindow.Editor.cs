@@ -154,6 +154,13 @@ public partial class MainWindow
                 yield return child;
     }
 
+    private void RegisterPagePanels()
+    {
+        foreach (var border in FindEditorChildren<Border>(PageContent)
+            .Where(PanelLayoutRuntime.IsEditablePanelCandidate).ToList())
+            RegisterEditablePanel(border);
+    }
+
     private void SetEditorMode(bool enabled)
     {
         editorMode = enabled;
@@ -447,8 +454,7 @@ public partial class MainWindow
             {
                 destination = Path.Combine(directory, editing.Id + ".png");
                 using var decoded = SixLabors.ImageSharp.Image.Load(pendingImagePath);
-                using var output = File.Create(destination);
-                decoded.Save(output, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+                decoded.Save(destination, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
             }
             else
             {

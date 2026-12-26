@@ -52,7 +52,16 @@ private void Home()
         play.Margin = new Thickness(0, 0, 8, 0);
         play.HorizontalAlignment = HorizontalAlignment.Stretch;
         play.VerticalAlignment = VerticalAlignment.Stretch;
-        status.Children.Add(play);
+        var playPanel = new Border
+        {
+            Child = play,
+            Background = Brushes.Transparent,
+            CornerRadius = new CornerRadius(8),
+            MinHeight = 68,
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        play.Margin = new Thickness(0);
+        status.Children.Add(playPanel);
 
         var homeCharacterSelector = BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68);
         homeCharacterSelector.Margin = new Thickness(0, 0, 8, 0);

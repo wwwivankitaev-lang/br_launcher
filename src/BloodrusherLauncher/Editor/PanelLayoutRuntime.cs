@@ -15,6 +15,26 @@ internal static class PanelLayoutRuntime
     private static readonly EditorConfigurationStore Store = new();
     private static readonly EditorConfiguration Configuration = Store.Load();
 
+    internal static void ApplyPage(DependencyObject root)
+    {
+        var index = 0;
+        foreach (var border in FindChildren<Border>(root).Where(IsEditablePanelCandidate))
+            Apply(border, index++);
+    }
+
+    internal static bool IsEditablePanelCandidate(Border border)
+    {
+        if (border.Child == null || border.Visibility == Visibility.Collapsed) return false;
+        var hasBorder = border.BorderThickness.Left + border.BorderThickness.Top +
+            border.BorderThickness.Right + border.BorderThickness.Bottom > 0;
+        var rounded = border.CornerRadius.TopLeft >= 4;
+        var padded = border.Padding.Left + border.Padding.Top + border.Padding.Right + border.Padding.Bottom >= 8;
+        var substantial = border.MinHeight >= 60 || border.MinWidth >= 80 ||
+            (!double.IsNaN(border.Height) && border.Height >= 60) ||
+            (!double.IsNaN(border.Width) && border.Width >= 80);
+        return (hasBorder && (rounded || padded || substantial)) || (substantial && rounded);
+    }
+
     internal static void Apply(Border card, int index)
     {
         var texts = FindChildren<TextBlock>(card)
