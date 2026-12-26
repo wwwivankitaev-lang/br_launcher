@@ -142,10 +142,15 @@ public sealed class ProfileCharacterWorkspace : IDisposable
                 {
                     skin = LoadLocalSkin(fullPath);
                 }
-                catch (Exception exception) when (
-                    exception is IOException or UnauthorizedAccessException or InvalidDataException)
+                catch (Exception exception)
                 {
-                    notify("Не удалось загрузить скин персонажа: " + exception.Message);
+                    // A persisted skin is optional user data. WPF image decoding can
+                    // throw FileFormatException/COM exceptions as well as IO errors;
+                    // never let one damaged PNG terminate launcher startup/navigation.
+                    ProfilePreviewDiagnostics.Write(
+                        "character-skin-load-failed",
+                        $"characterId={character.Id}; file={fileName}; error={exception}");
+                    notify("Не удалось загрузить скин персонажа. Используется стандартный скин. " + exception.Message);
                 }
             }
         }
