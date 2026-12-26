@@ -24,10 +24,11 @@ public partial class MainWindow : Window
     private bool detailsOpen;
     private bool detailsClosing;
     private int detailsTransitionVersion;
-    private bool detailsOpening;
     private double detailsColumnExpandedWidth = 312;
     private string detailsItemKey = "";
+#if DEVELOPER_BUILD
     private bool carouselEditingLocked;
+#endif
     private int homeSlideIndex;
     private bool carouselTransitioning;
     private bool disableCardHover;
@@ -1254,7 +1255,6 @@ private void OpenDetails(string title, string body, string? itemKey = null)
         DetailsPane.IsHitTestVisible = true;
         detailsOpen = true;
         detailsClosing = false;
-        detailsOpening = true;
 #if DEVELOPER_BUILD
         RegisterDetailsPanel();
 #else
@@ -1263,7 +1263,6 @@ private void OpenDetails(string title, string body, string? itemKey = null)
             ? DefaultDetailsColumnExpandedWidth
             : DetailsPane.Width + DetailsPane.Margin.Left;
 #endif
-        detailsOpening = false;
 
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
         var expandColumn = new GridLengthAnimation
