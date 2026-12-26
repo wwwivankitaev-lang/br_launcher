@@ -51,9 +51,9 @@ internal static class Program
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
         Equal(.07, ResponsiveMetrics.ParallaxTravelFraction, "parallax travel fraction");
-        Equal(1.12, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
-        if ((ResponsiveMetrics.ArtworkOverscanScale - 1.0 - ResponsiveMetrics.ParallaxTravelFraction) / 2.0 < .01)
-            throw new InvalidOperationException("Artwork overscan must retain at least 1% per edge after maximum parallax travel");
+        Equal(1.24, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
+        if ((ResponsiveMetrics.ArtworkOverscanScale - 1.0) / 2.0 - ResponsiveMetrics.ParallaxTravelFraction / 2.0 < .08)
+            throw new InvalidOperationException("Artwork overscan must retain at least 8% per edge after maximum parallax travel");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
