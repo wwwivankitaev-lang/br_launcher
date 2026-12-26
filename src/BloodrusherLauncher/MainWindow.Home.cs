@@ -46,8 +46,11 @@ private void Home()
         var status = new Grid { Margin = new Thickness(0), ClipToBounds = false };
         // Give the primary action a little less width, keep the character selector
         // comfortable, and reserve the largest share for the four server metrics.
+        // Three balanced content columns with identical fixed gutters between them.
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.82, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14, GridUnitType.Pixel) });
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.92, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14, GridUnitType.Pixel) });
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.26, GridUnitType.Star) });
         var play = B("▶   Играть", (_, _) => HandlePlayClick());
         play.IsEnabled = true;
@@ -67,7 +70,7 @@ private void Home()
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(0),
             MinHeight = 68,
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0),
             ClipToBounds = false,
             Effect = null,
             Focusable = false
@@ -79,17 +82,40 @@ private void Home()
         status.Children.Add(playPanel);
 
         var homeCharacterSelector = BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68);
-        homeCharacterSelector.Margin = new Thickness(0, 0, 8, 0);
+        homeCharacterSelector.Margin = new Thickness(0);
+        homeCharacterSelector.HorizontalAlignment = HorizontalAlignment.Stretch;
         homeCharacterSelector.VerticalAlignment = VerticalAlignment.Stretch;
-        Grid.SetColumn(homeCharacterSelector, 1);
+        Grid.SetColumn(homeCharacterSelector, 2);
         status.Children.Add(homeCharacterSelector);
 
-        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), MinHeight = 68, VerticalAlignment = VerticalAlignment.Stretch };
-        var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
+        var serverInfo = new Border
+        {
+            Background = card,
+            BorderBrush = line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(8, 7, 8, 7),
+            MinHeight = 68,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
+        var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Stretch };
+        // Each metric gets exactly the same width. Separators occupy their own
+        // one-pixel columns, so no item needs asymmetric margins or offsets.
+        for (var i = 0; i < 4; i++)
+        {
+            serverMetrics.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            if (i < 3)
+            {
+                serverMetrics.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Pixel)
+                });
+            }
+        }
+
         var metrics = new[]
         {
             ("●", "СТАТУС СЕРВЕРА", "Онлайн", accent),
@@ -99,33 +125,67 @@ private void Home()
         };
         for (var i = 0; i < metrics.Length; i++)
         {
-            var metric = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(i == 0 ? 0 : 8, 0, 4, 0) };
-            var heading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            heading.Children.Add(T(metrics[i].Item1, 12, true, "#FFE33D48"));
-            var label = T(metrics[i].Item2, 8, true, "#FFB8ADB5");
+            var metric = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 10, 0)
+            };
+            var heading = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            heading.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(14, GridUnitType.Pixel)
+            });
+            heading.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+            var icon = T(metrics[i].Item1, 11, true, "#FFE33D48");
+            icon.Width = 14;
+            icon.TextAlignment = TextAlignment.Center;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            heading.Children.Add(icon);
+
+            var label = T(metrics[i].Item2, 9, true, "#FFB8ADB5");
             label.TextWrapping = TextWrapping.NoWrap;
-            label.Margin = new Thickness(5, 0, 0, 0);
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            label.Margin = new Thickness(6, 0, 0, 0);
             label.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(label, 1);
             heading.Children.Add(label);
             metric.Children.Add(heading);
-            var value = T(metrics[i].Item3, 13, true);
-            value.Margin = new Thickness(17, 2, 0, 0);
+
+            var value = T(metrics[i].Item3, 14, true);
+            value.Margin = new Thickness(20, 3, 0, 0);
             value.Foreground = metrics[i].Item4;
+            value.TextWrapping = TextWrapping.NoWrap;
+            value.TextTrimming = TextTrimming.CharacterEllipsis;
             metric.Children.Add(value);
-            Grid.SetColumn(metric, i);
+
+            Grid.SetColumn(metric, i * 2);
             serverMetrics.Children.Add(metric);
-            if (i > 0)
+
+            if (i < 3)
             {
-                var separator = new Border { Width = 1, Background = line, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-5, 5, 0, 5) };
-                Grid.SetColumn(separator, i);
+                var separator = new Border
+                {
+                    Width = 1,
+                    Background = line,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    Margin = new Thickness(0, 8, 0, 8)
+                };
+                Grid.SetColumn(separator, i * 2 + 1);
                 serverMetrics.Children.Add(separator);
             }
         }
+
         serverInfo.Child = serverMetrics;
-        Grid.SetColumn(serverInfo, 2);
+        Grid.SetColumn(serverInfo, 4);
         status.Children.Add(serverInfo);
         Panel.SetZIndex(status, 100);
         homeStatusGrid = status;
+        status.VerticalAlignment = VerticalAlignment.Stretch;
         homeDashboard.Children.Add(status);
         Grid.SetRow(status, 1);
 
