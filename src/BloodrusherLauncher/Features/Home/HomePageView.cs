@@ -30,6 +30,7 @@ public sealed class HomePageView : UserControl
     private Image? carouselArtworkImage;
     private Image? carouselNextArtworkImage;
     private Border? homeHeroPanel;
+    private FrameworkElement? homeCharacterSelector;
     private bool carouselTransitioning;
     private readonly (string eyebrow, string title, string subtitle, string description)[] homeSlides =
     {
@@ -88,6 +89,8 @@ public sealed class HomePageView : UserControl
                 child.Height = statusHeight;
                 child.MinHeight = statusHeight;
             }
+            if (homeCharacterSelector is CharacterSelectorView selector)
+                selector.SetSelectorHeight(statusHeight);
         }
 
         foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
@@ -180,7 +183,7 @@ public sealed class HomePageView : UserControl
 #endif
         status.Children.Add(playPanel);
 
-        var homeCharacterSelector = context.BuildHomeCharacterControls();
+        homeCharacterSelector = context.BuildHomeCharacterControls();
         homeCharacterSelector.Margin = new Thickness(0);
         homeCharacterSelector.HorizontalAlignment = HorizontalAlignment.Stretch;
         homeCharacterSelector.VerticalAlignment = VerticalAlignment.Stretch;
@@ -354,7 +357,7 @@ public sealed class HomePageView : UserControl
 
     private static string GetLauncherVersionLabel()
     {
-        var version = typeof(MainWindow).Assembly.GetName().Version;
+        var version = typeof(HomePageView).Assembly.GetName().Version;
         return version is null ? "v—" : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
     }
 
