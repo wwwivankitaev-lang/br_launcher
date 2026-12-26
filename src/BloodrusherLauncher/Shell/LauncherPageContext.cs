@@ -17,6 +17,8 @@ public sealed class LauncherPageContext
     public StackPanel CreateStack(params UIElement[] children) => Stack(children);
     public required Func<UIElement, Thickness?, bool, Brush?, Brush?, bool, Border> Card { get; init; }
     public required Func<string, RoutedEventHandler?, bool, Button> Button { get; init; }
+    /// <summary>Returns the shell-owned primary action style after the shell resources are initialized.</summary>
+    public required Func<Style> PrimaryButtonStyle { get; init; }
     public required Func<string, double, Border> Placeholder { get; init; }
     public required Func<double, double, Grid> TwoColumns { get; init; }
     public required Func<string, Brush> ArtworkBrush { get; init; }
