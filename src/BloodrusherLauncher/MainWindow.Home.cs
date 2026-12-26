@@ -39,9 +39,11 @@ private void Home()
         Grid.SetRow(hero, 0);
 
         var status = new Grid { Margin = new Thickness(0), ClipToBounds = false };
-        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.9, GridUnitType.Star) });
-        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.9, GridUnitType.Star) });
-        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.1, GridUnitType.Star) });
+        // Give the primary action a little less width, keep the character selector
+        // comfortable, and reserve the largest share for the four server metrics.
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.82, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.92, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.26, GridUnitType.Star) });
         var play = B("▶   Играть", (_, _) => HandlePlayClick());
         play.IsEnabled = true;
         play.ToolTip = "Проверить готовность к запуску Minecraft";
@@ -58,10 +60,12 @@ private void Home()
         Grid.SetColumn(homeCharacterSelector, 1);
         status.Children.Add(homeCharacterSelector);
 
-        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 7), MinHeight = 68, VerticalAlignment = VerticalAlignment.Stretch };
+        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), MinHeight = 68, VerticalAlignment = VerticalAlignment.Stretch };
         var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        for (var i = 0; i < 4; i++)
-            serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
+        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
+        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
+        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
         var metrics = new[]
         {
             ("●", "СТАТУС СЕРВЕРА", "Онлайн", accent),
@@ -71,10 +75,11 @@ private void Home()
         };
         for (var i = 0; i < metrics.Length; i++)
         {
-            var metric = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(i == 0 ? 0 : 9, 0, 4, 0) };
+            var metric = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(i == 0 ? 0 : 8, 0, 4, 0) };
             var heading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             heading.Children.Add(T(metrics[i].Item1, 12, true, "#FFE33D48"));
             var label = T(metrics[i].Item2, 8, true, "#FFB8ADB5");
+            label.TextWrapping = TextWrapping.NoWrap;
             label.Margin = new Thickness(5, 0, 0, 0);
             label.VerticalAlignment = VerticalAlignment.Center;
             heading.Children.Add(label);
@@ -104,7 +109,7 @@ private void Home()
         newsSection.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         newsSection.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var newsTitle = T("▣  Последние новости", 15, true);
-        newsTitle.Margin = new Thickness(0, 0, 0, 5);
+        newsTitle.Margin = new Thickness(2, 5, 0, 8);
         newsSection.Children.Add(newsTitle);
         var news = ResponsiveGrid(3, 2);
         news.Margin = new Thickness(0);
@@ -131,7 +136,7 @@ private void Home()
         modeSection.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         modeSection.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var modeTitle = T("♧  Игровые режимы", 15, true);
-        modeTitle.Margin = new Thickness(0, 4, 0, 5);
+        modeTitle.Margin = new Thickness(2, 8, 0, 8);
         modeSection.Children.Add(modeTitle);
         var modes = ResponsiveGrid(4, 2);
         modes.Margin = new Thickness(0);
