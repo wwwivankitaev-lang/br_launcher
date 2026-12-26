@@ -744,8 +744,28 @@ private static ImageBrush PhotoBrush(string fileName)
         border.BorderThickness = new Thickness(1);
         border.BorderBrush = line;
         RegisterHomeArtworkCard(id, title, border, artworkImage, settings);
-        border.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
-        border.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
+        border.MouseEnter += (_, _) =>
+        {
+            imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
+            if (artworkImage.RenderTransform is ScaleTransform imageScale)
+            {
+                imageScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                    new DoubleAnimation(settings.ImageScale * settings.ImageHoverScale, TimeSpan.FromMilliseconds(180)));
+                imageScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                    new DoubleAnimation(settings.ImageScale * settings.ImageHoverScale, TimeSpan.FromMilliseconds(180)));
+            }
+        };
+        border.MouseLeave += (_, _) =>
+        {
+            imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
+            if (artworkImage.RenderTransform is ScaleTransform imageScale)
+            {
+                imageScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                    new DoubleAnimation(settings.ImageScale, TimeSpan.FromMilliseconds(160)));
+                imageScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                    new DoubleAnimation(settings.ImageScale, TimeSpan.FromMilliseconds(160)));
+            }
+        };
         return border;
     }
 
