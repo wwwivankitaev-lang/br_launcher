@@ -4,22 +4,28 @@ public static class ResponsiveMetrics
 {
     public const double CardRestScale = 0.98;
     public const double CardHoverScale = 1.0;
+
+    // Artwork uses 103% of the viewport at rest and receives a further 1.02x
+    // image-only zoom on hover. The card itself independently scales 98% -> 100%.
+    public const double ArtworkOverscanScale = 1.03;
+    public const double ArtworkHoverScale = 1.02;
+
+    // Apply the selected 51% strength to the base parallax travel range.
+    public const double ParallaxStrength = 0.51;
     public const double ParallaxTravelFraction = 0.07;
-    // 24% overscan gives 12% extra on each edge. After the maximum 3.5%
-    // parallax translation, 8.5% of the clipped viewport remains as safety
-    // coverage. This is deliberately generous to absorb layout and crop rounding.
-    public const double ArtworkOverscanScale = 1.24;
+
+    public const double ColumnStackBreakpoint = 900.0;
+    public const double CompactGridBreakpoint = 1060.0;
+    public const double NarrowGridBreakpoint = 700.0;
 
     public static double GetParallaxOffset(double normalizedPointer, double extent)
     {
         if (!double.IsFinite(normalizedPointer) || !double.IsFinite(extent) || extent <= 0)
             return 0.0;
 
-        return (0.5 - Math.Clamp(normalizedPointer, 0.0, 1.0)) * extent * ParallaxTravelFraction;
+        return (0.5 - Math.Clamp(normalizedPointer, 0.0, 1.0)) *
+            extent * ParallaxTravelFraction * ParallaxStrength;
     }
-    public const double ColumnStackBreakpoint = 900.0;
-    public const double CompactGridBreakpoint = 1060.0;
-    public const double NarrowGridBreakpoint = 700.0;
 
     public static bool ShouldStackColumns(double width) => width < ColumnStackBreakpoint;
 
