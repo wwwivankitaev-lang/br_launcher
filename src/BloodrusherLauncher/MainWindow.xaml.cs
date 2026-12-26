@@ -899,6 +899,10 @@ private void Navigate_Click(object s, RoutedEventArgs e)
 
 private void Navigate(string page)
     {
+        // Reject unknown routes before touching the current visual tree.
+        if (!featurePages.TryGetValue(page, out var renderPage))
+            return;
+
 #if DEVELOPER_BUILD
         CloseEditor(false);
         if (detailsEditablePanel?.EditButton?.Parent is Panel detailsEditHost)
