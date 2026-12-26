@@ -3,8 +3,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace BloodrusherLauncher;
 
@@ -51,13 +49,17 @@ internal static class LeafSpriteData
         for (var i = 0; i < compressedResources.Length; i++)
         {
             using var stream = new MemoryStream(compressedResources[i], writable: false);
-            using var image = Image.Load<Bgra32>(stream);
-            var stride = checked(image.Width * 4);
-            var pixels = new byte[checked(stride * image.Height)];
-            image.CopyPixelDataTo(pixels);
-
-            var bitmap = BitmapSource.Create(
-                image.Width, image.Height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
+            using var image = SkiaSharp.SKBitmap.Decode(stream)
+                ?? throw new InvalidDataException("Не удалось декодировать изображение листа.");
+            using var skImage = SkiaSharp.SKImage.FromBitmap(image);
+            using var encoded = skImage.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100)
+                ?? throw new InvalidDataException("Не удалось преобразовать изображение листа в PNG.");
+            using var pngStream = new MemoryStream(encoded.ToArray(), writable: false);
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = pngStream;
+            bitmap.EndInit();
             bitmap.Freeze();
             sprites[i] = bitmap;
         }

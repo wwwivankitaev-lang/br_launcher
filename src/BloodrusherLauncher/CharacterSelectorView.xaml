@@ -1,0 +1,8 @@
+<UserControl x:Class="BloodrusherLauncher.CharacterSelectorView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Focusable="False"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch">
+    <Grid x:Name="LayoutRoot" ClipToBounds="False"/>
+</UserControl>
