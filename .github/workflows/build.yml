@@ -26,8 +26,8 @@ jobs:
       matrix:
         edition: [Developer, Player]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
       - name: Restore
@@ -39,7 +39,7 @@ jobs:
       - name: Publish Windows x64
         run: dotnet publish .\\src\\BloodrusherLauncher\\BloodrusherLauncher.csproj -c Release -r win-x64 --self-contained true -p:LauncherEdition=${{ matrix.edition }} -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
       - name: Upload launcher
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: BloodrusherLauncher-${{ matrix.edition }}-win-x64
           path: src/BloodrusherLauncher/bin/Release/net8.0-windows/win-x64/publish/
