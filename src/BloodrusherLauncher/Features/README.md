@@ -23,3 +23,19 @@ All page partials retain the `BloodrusherLauncher` namespace and the existing `M
 ## Migration constraint
 
 The existing pages still share the `MainWindow` partial class. This is a compatibility boundary, not the final target for new features. Subsequent extraction should move page state and operations into feature view models/services and replace direct shell control access with explicit contracts. Do not perform a broad XAML rewrite as part of a source-file move.
+
+
+## View models and page lifecycle
+
+Application-layer view models live in `Bloodrusher.Application/Features` and implement the shared `IPageLifecycle` contract. The shell's `PageLifecycleCoordinator` activates one page at a time, cancels the outgoing page token and awaits deactivation before entering the next page.
+
+Feature state belongs in its view model, not in `MainWindow` fields or WPF controls. Current ownership:
+
+- Home: carousel index and independent character selector.
+- Profile: independent character selector and preview activation state.
+- Shop: category and promo-code draft.
+- News: selected category and article key.
+- Settings: settings editor state.
+- About: lifecycle contract, ready for future state.
+
+The shell still builds the WPF visual trees in the feature partial files. When extracting a page into a standalone view, keep the same view model and lifecycle contract; move only presentation construction and control-specific behavior behind the view boundary.

@@ -163,6 +163,22 @@ internal static class Program
         AssertDoesNotReference(infrastructure, "BloodrusherLauncher");
         AssertDoesNotReference(infrastructure, "PresentationFramework");
         AssertDoesNotReference(infrastructure, "WindowsBase");
+
+        var pageViewModels = new[]
+        {
+            typeof(HomePageViewModel),
+            typeof(ProfilePageViewModel),
+            typeof(ShopPageViewModel),
+            typeof(NewsPageViewModel),
+            typeof(AboutPageViewModel),
+            typeof(LauncherSettingsViewModel)
+        };
+        foreach (var pageViewModel in pageViewModels)
+        {
+            if (!typeof(IPageLifecycle).IsAssignableFrom(pageViewModel))
+                throw new InvalidOperationException(
+                    $"Page view model {pageViewModel.Name} must implement IPageLifecycle.");
+        }
     }
 
     private static void TestCharacterService()

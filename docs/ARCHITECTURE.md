@@ -113,10 +113,29 @@ The core test executable checks assembly dependency boundaries in addition to ch
 
 ## Presentation feature boundaries
 
-The WPF presentation source is grouped by feature under `BloodrusherLauncher/Features`. Home, Profile, Shop, News, Settings and About each have a dedicated source boundary; the responsive shell code lives under `Shell`. A single `MainWindow.FeatureRegistry` is the route-composition point, and unknown routes are rejected before the active visual tree is changed.
+The WPF presentation source is grouped by feature under `BloodrusherLauncher/Features`. Home, Profile, Shop, News, Settings and About each have a dedicated source boundary; responsive shell behavior lives under `Shell`. `MainWindow.FeatureRegistry` is the single route-composition point. Each route registers both its renderer and its feature view model.
 
-This first extraction intentionally keeps the existing partial `MainWindow` type and namespace. That preserves the current WPF resource lookup, bindings, editor integration and visual behavior while making ownership boundaries explicit. It is not yet a claim that every page has an independent view model.
+### Page view models and state ownership
+
+Every page now has an application-layer view model implementing `IPageLifecycle`:
+
+- Home: carousel position and its own character-selector view model.
+- Profile: its own character-selector view model and an explicit active-preview state.
+- Shop: selected catalogue category and promo-code draft.
+- News: selected feed category and transient article selection.
+- Settings: the existing settings editor view model, now participating in page lifecycle.
+- About: a lifecycle-aware view model ready to own future page state.
+
+The Home and Profile selectors remain separate instances while sharing the same character service and persisted character data. Page view models contain no WPF controls, dispatcher references, visual-tree handles or timers.
+
+### Navigation lifecycle
+
+`PageLifecycleCoordinator` serializes page transitions. It cancels the previous page's lifetime token, awaits its `OnNavigatedFromAsync`, then activates the destination with a new token. A monotonically increasing request version prevents stale queued navigation requests from activating an obsolete page.
+
+The WPF shell separately owns visual resources and releases them before detaching the old visual tree: Home carousel timers and control references, Profile's live 3D viewport and pending refresh operation, Shop's nested catalogue controls, News card references and transient modal overlays. Re-entering Home restarts its carousel; re-entering Profile warms up the preview again. Durable feature state remains in view models and shared application services.
+
+The existing partial `MainWindow` type is intentionally retained as a compatibility composition layer. This preserves current WPF resource lookup, theme resources, Developer editor integration and visual behavior while the page state and lifecycle are moved out of the shell.
 
 ## Remaining legacy presentation surface
 
-Page builders still share the `MainWindow` partial class and some page-specific state remains in the shell. The next extraction boundary is to move each page's state and operations into feature view models/services, then give navigation explicit page lifecycle ownership. Do not reintroduce cross-feature control references while doing so. A feature is considered fully migrated only after its shell dependencies are replaced by explicit contracts and its navigation/lifecycle behavior is tested.
+The page builders and much of the imperative WPF composition still live in partial `MainWindow` files. This is now the remaining presentation extraction boundary: move each renderer into a dedicated `UserControl`/view and replace direct shell control access with explicit view contracts. Do not combine that extraction with unrelated visual redesigns. The current migration does provide independent page state ownership, deterministic navigation lifecycle, cancellation and explicit release/re-activation of page-owned resources.
