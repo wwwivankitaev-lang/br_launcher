@@ -588,7 +588,7 @@ public partial class MainWindow
                 undoHistory.Push(CloneSettings(lastAppliedSettings));
                 while (undoHistory.Count > 10)
                 {
-                    var retained = undoHistory.Reverse().Take(10).Reverse().ToArray();
+                    var retained = undoHistory.Reverse().TakeLast(10).ToArray();
                     undoHistory.Clear();
                     foreach (var item in retained) undoHistory.Push(item);
                 }
@@ -713,7 +713,7 @@ public partial class MainWindow
         undoHistory.Push(CloneSettings(workingSettings));
         while (undoHistory.Count > 10)
         {
-            var retained = undoHistory.Reverse().Take(10).Reverse().ToArray();
+            var retained = undoHistory.Reverse().TakeLast(10).ToArray();
             undoHistory.Clear();
             foreach (var item in retained) undoHistory.Push(item);
         }
