@@ -107,7 +107,7 @@ public sealed class CharacterService(ICharacterRepository repository) : ICharact
             }
             catch (Exception exception) when (
                 exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
-                    or ArgumentException)
+                    or InvalidDataException or ArgumentException)
             {
                 characters = new List<CharacterProfile>();
                 activeCharacterId = null;
