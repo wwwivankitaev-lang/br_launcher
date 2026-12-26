@@ -169,6 +169,24 @@ private void UpdateResponsiveLayout()
                 return;
             }
 
+            if (activePage == "Новости" && newsContent != null)
+            {
+                // Keep the two card rows equal and fixed across all four categories.
+                // The height depends only on the viewport and fixed header sections,
+                // never on whether the selected category contains two or four cards.
+                var heroHeight = newsHeroPanel?.Height ?? 312;
+                var heroMargin = newsHeroPanel?.Margin.Top + newsHeroPanel?.Margin.Bottom ?? 10;
+                var tabsHeight = newsTabs?.Height ?? 46;
+                var tabsMargin = newsTabs?.Margin.Top + newsTabs?.Margin.Bottom ?? 2;
+                var reservedHeight = 8 + heroHeight + heroMargin + tabsHeight + tabsMargin;
+                var cardGridHeight = Math.Max(0, availableHeight - reservedHeight);
+
+                newsContent.Height = cardGridHeight;
+                newsContent.MinHeight = cardGridHeight;
+                newsContent.MaxHeight = cardGridHeight;
+                return;
+            }
+
             if (activePage != "Главная" || homeDashboard == null) return;
 
             // Leave the dashboard four pixels below the viewport while reserving enough height
