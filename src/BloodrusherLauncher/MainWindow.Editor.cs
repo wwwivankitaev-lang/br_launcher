@@ -747,9 +747,12 @@ public partial class MainWindow
             if (string.Equals(extension, ".webp", StringComparison.OrdinalIgnoreCase))
             {
                 destination = Path.Combine(directory, editing.Id + ".png");
-                using var decoded = SixLabors.ImageSharp.Image.Load(pendingImagePath);
+                using var decoded = SkiaSharp.SKBitmap.Decode(pendingImagePath)
+                    ?? throw new InvalidDataException("Не удалось прочитать выбранное изображение WebP.");
+                using var encoded = SkiaSharp.SKImage.FromBitmap(decoded)
+                    .Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
                 using var output = File.Create(destination);
-                decoded.Save(output, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+                encoded.SaveTo(output);
             }
             else
             {
