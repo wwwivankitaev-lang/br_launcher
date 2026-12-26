@@ -27,6 +27,9 @@ public partial class MainWindow : Window
     private double detailsColumnExpandedWidth = 312;
     private string detailsItemKey = "";
 #if DEVELOPER_BUILD
+    private bool detailsOpening;
+#endif
+#if DEVELOPER_BUILD
     private bool carouselEditingLocked;
 #endif
     private int homeSlideIndex;
@@ -72,6 +75,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        carouselEditingLocked = false;
 #if DEVELOPER_BUILD
         InitializeVisualEditor();
 #endif
@@ -622,17 +626,18 @@ private static ImageBrush PhotoBrush(string fileName)
         var resource = Application.GetResourceStream(resourceUri)
             ?? throw new InvalidOperationException($"Не найдено изображение: {fileName}");
 
-        using var image = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(resource.Stream);
-        var pixels = new byte[image.Width * image.Height * 4];
-        image.CopyPixelDataTo(pixels);
-
-        // ImageSharp returns RGBA; WPF's Bgra32 expects blue in the first byte.
-        for (var i = 0; i < pixels.Length; i += 4)
-            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-
-        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
-            image.Width, image.Height, 96, 96,
-            System.Windows.Media.PixelFormats.Bgra32, null, pixels, image.Width * 4);
+        using var resourceStream = resource.Stream;
+        using var image = SkiaSharp.SKBitmap.Decode(resourceStream)
+            ?? throw new InvalidDataException($"Не удалось декодировать изображение: {fileName}");
+        using var skImage = SkiaSharp.SKImage.FromBitmap(image);
+        using var encoded = skImage.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidDataException($"Не удалось преобразовать изображение: {fileName}");
+        using var pngStream = new MemoryStream(encoded.ToArray(), writable: false);
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = pngStream;
+        bitmap.EndInit();
         bitmap.Freeze();
 
         var brush = new ImageBrush(bitmap)
@@ -1256,12 +1261,16 @@ private void OpenDetails(string title, string body, string? itemKey = null)
         detailsOpen = true;
         detailsClosing = false;
 #if DEVELOPER_BUILD
+        detailsOpening = true;
         RegisterDetailsPanel();
 #else
         PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
         detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
             ? DefaultDetailsColumnExpandedWidth
             : DetailsPane.Width + DetailsPane.Margin.Left;
+#endif
+#if DEVELOPER_BUILD
+        detailsOpening = false;
 #endif
 
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
