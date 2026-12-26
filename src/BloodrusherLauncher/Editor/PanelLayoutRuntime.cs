@@ -138,8 +138,20 @@ internal static class PanelLayoutRuntime
             settings.Buttons = buttons.Select(x => new EditorButtonSettings { Text = x.Content?.ToString() ?? "" }).ToList();
         }
 
-        card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
-        card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+        if (card.Tag as string == "CharacterDropdownHost")
+        {
+            var header = FindChildren<Border>(card).FirstOrDefault(x => x.Tag as string == "CharacterDropdownHeader");
+            if (header != null)
+            {
+                header.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
+                header.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+            }
+        }
+        else
+        {
+            card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
+            card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+        }
 
         if (!preserveRootTransform)
         {
