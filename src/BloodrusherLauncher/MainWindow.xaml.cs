@@ -76,6 +76,10 @@ public partial class MainWindow : Window
     public MainWindow(ICharacterService characterService)
     {
         this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
+        homeCharacterSelector = new CharacterSelectorInstance(
+            new CharacterSelectorViewModel(this.characterService), selectorHeight: 68, dropdownColumn: 0);
+        profileCharacterSelector = new CharacterSelectorInstance(
+            new CharacterSelectorViewModel(this.characterService), selectorHeight: 44, dropdownColumn: 1);
         InitializeComponent();
         carouselEditingLocked = false;
 #if DEVELOPER_BUILD

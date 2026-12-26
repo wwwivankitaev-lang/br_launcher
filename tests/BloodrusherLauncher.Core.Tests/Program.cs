@@ -153,6 +153,34 @@ internal static class Program
         }
     }
 
+    private static void TestIndependentCharacterSelectors(ICharacterService service)
+    {
+        var home = new CharacterSelectorViewModel(service);
+        var profile = new CharacterSelectorViewModel(service);
+
+        home.IsDropdownOpen = true;
+        home.ShowCreateCharacterPanel = true;
+        home.OpenCharacterMenuId = "home-only";
+        home.ConfirmingDeleteCharacterId = "home-only";
+        home.DeleteCharacterConfirmed = true;
+        home.CharacterFormError = "home error";
+        home.NewCharacterNameDraft = "HomeDraft";
+
+        Equal(false, profile.IsDropdownOpen, "profile dropdown starts closed");
+        Equal(false, profile.ShowCreateCharacterPanel, "profile create form starts closed");
+        Equal(null, profile.OpenCharacterMenuId, "profile row menu is isolated");
+        Equal(null, profile.ConfirmingDeleteCharacterId, "profile delete confirmation is isolated");
+        Equal(false, profile.DeleteCharacterConfirmed, "profile delete checkbox is isolated");
+        Equal(null, profile.CharacterFormError, "profile validation state is isolated");
+        Equal(string.Empty, profile.NewCharacterNameDraft, "profile draft is isolated");
+
+        home.ResetForNavigation();
+        Equal(false, home.IsDropdownOpen, "home dropdown closes on navigation");
+        Equal(null, home.OpenCharacterMenuId, "home row menu clears on navigation");
+        Equal(null, home.CharacterFormError, "home validation error clears on navigation");
+        Equal(false, profile.IsDropdownOpen, "resetting home does not change profile");
+    }
+
     [STAThread]
     private static void Main()
     {
@@ -184,6 +212,9 @@ internal static class Program
 
         // Verify character persistence, business rules and backup recovery.
         TestCharacterService();
+        TestIndependentCharacterSelectors(new CharacterService(
+            new JsonCharacterRepository(new TestAppPaths(Path.Combine(
+                Path.GetTempPath(), "BloodrusherSelectorStateTest", Guid.NewGuid().ToString("N"))))));
 
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");

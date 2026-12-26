@@ -21,24 +21,120 @@ public partial class MainWindow
     private IReadOnlyList<CharacterProfile> localCharacters => characterService.Characters;
     private string? activeLocalCharacterId => characterService.ActiveCharacterId;
     private bool characterLoadErrorShown;
-    private bool showCreateCharacterPanel;
-    private string? openCharacterMenuId;
-    private string? confirmingDeleteCharacterId;
-    private bool deleteCharacterConfirmed;
-    private string? characterFormError;
-    private string newCharacterNameDraft = "";
-    private bool isCharacterDropdownOpen;
-    private Border? characterDropdownPanel;
-    private Grid? characterControlsRoot;
-    private Border? characterDropdownButton;
-    private Canvas? characterDropdownOverlay;
-    private StackPanel? characterDropdownContentHost;
-    private Button? skinUploadButton;
-    private TextBox? newCharacterNameInput;
     private bool profileCharacterOutsideClickHooked;
-    private double characterSelectorHeight = 44;
-    private int characterDropdownColumn = 1;
     private const int MaxLocalCharacters = ICharacterService.MaximumCharacters;
+
+    private sealed class CharacterSelectorInstance(
+        CharacterSelectorViewModel viewModel,
+        double selectorHeight,
+        int dropdownColumn)
+    {
+        public CharacterSelectorViewModel ViewModel { get; } = viewModel;
+        public double SelectorHeight { get; set; } = selectorHeight;
+        public int DropdownColumn { get; } = dropdownColumn;
+        public Border? DropdownPanel { get; set; }
+        public Grid? ControlsRoot { get; set; }
+        public Border? DropdownButton { get; set; }
+        public Canvas? DropdownOverlay { get; set; }
+        public StackPanel? DropdownContentHost { get; set; }
+        public Button? SkinUploadButton { get; set; }
+        public TextBox? NewCharacterNameInput { get; set; }
+    }
+
+    private readonly CharacterSelectorInstance homeCharacterSelector;
+    private readonly CharacterSelectorInstance profileCharacterSelector;
+    private CharacterSelectorInstance? activeCharacterSelector;
+
+    private CharacterSelectorInstance CurrentCharacterSelector
+        => activeCharacterSelector ?? throw new InvalidOperationException(
+            "Character selector controls are not active for the current page.");
+
+    private bool showCreateCharacterPanel
+    {
+        get => CurrentCharacterSelector.ViewModel.ShowCreateCharacterPanel;
+        set => CurrentCharacterSelector.ViewModel.ShowCreateCharacterPanel = value;
+    }
+
+    private string? openCharacterMenuId
+    {
+        get => CurrentCharacterSelector.ViewModel.OpenCharacterMenuId;
+        set => CurrentCharacterSelector.ViewModel.OpenCharacterMenuId = value;
+    }
+
+    private string? confirmingDeleteCharacterId
+    {
+        get => CurrentCharacterSelector.ViewModel.ConfirmingDeleteCharacterId;
+        set => CurrentCharacterSelector.ViewModel.ConfirmingDeleteCharacterId = value;
+    }
+
+    private bool deleteCharacterConfirmed
+    {
+        get => CurrentCharacterSelector.ViewModel.DeleteCharacterConfirmed;
+        set => CurrentCharacterSelector.ViewModel.DeleteCharacterConfirmed = value;
+    }
+
+    private string? characterFormError
+    {
+        get => CurrentCharacterSelector.ViewModel.CharacterFormError;
+        set => CurrentCharacterSelector.ViewModel.CharacterFormError = value;
+    }
+
+    private string newCharacterNameDraft
+    {
+        get => CurrentCharacterSelector.ViewModel.NewCharacterNameDraft;
+        set => CurrentCharacterSelector.ViewModel.NewCharacterNameDraft = value;
+    }
+
+    private bool isCharacterDropdownOpen
+    {
+        get => CurrentCharacterSelector.ViewModel.IsDropdownOpen;
+        set => CurrentCharacterSelector.ViewModel.IsDropdownOpen = value;
+    }
+
+    private Border? characterDropdownPanel
+    {
+        get => CurrentCharacterSelector.DropdownPanel;
+        set => CurrentCharacterSelector.DropdownPanel = value;
+    }
+
+    private Grid? characterControlsRoot
+    {
+        get => CurrentCharacterSelector.ControlsRoot;
+        set => CurrentCharacterSelector.ControlsRoot = value;
+    }
+
+    private Border? characterDropdownButton
+    {
+        get => CurrentCharacterSelector.DropdownButton;
+        set => CurrentCharacterSelector.DropdownButton = value;
+    }
+
+    private Canvas? characterDropdownOverlay
+    {
+        get => CurrentCharacterSelector.DropdownOverlay;
+        set => CurrentCharacterSelector.DropdownOverlay = value;
+    }
+
+    private StackPanel? characterDropdownContentHost
+    {
+        get => CurrentCharacterSelector.DropdownContentHost;
+        set => CurrentCharacterSelector.DropdownContentHost = value;
+    }
+
+    private Button? skinUploadButton
+    {
+        get => CurrentCharacterSelector.SkinUploadButton;
+        set => CurrentCharacterSelector.SkinUploadButton = value;
+    }
+
+    private TextBox? newCharacterNameInput
+    {
+        get => CurrentCharacterSelector.NewCharacterNameInput;
+        set => CurrentCharacterSelector.NewCharacterNameInput = value;
+    }
+
+    private double characterSelectorHeight => CurrentCharacterSelector.SelectorHeight;
+    private int characterDropdownColumn => CurrentCharacterSelector.DropdownColumn;
     private enum CharacterPreviewState { NoActiveCharacter, ActiveCharacter }
     private CharacterPreviewState CurrentCharacterPreviewState =>
         ActiveLocalCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;
@@ -115,14 +211,15 @@ public partial class MainWindow
 
     private FrameworkElement BuildProfileCharacterControls(bool includeSkinUpload = true, bool homePlacement = false, double selectorHeight = 44)
     {
+        activeCharacterSelector = homePlacement ? homeCharacterSelector : profileCharacterSelector;
+        activeCharacterSelector.SelectorHeight = selectorHeight;
+
         var actions = new Grid { Margin = homePlacement ? new Thickness(0) : new Thickness(0, 12, 0, 0), ClipToBounds = false };
         actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         if (includeSkinUpload)
             actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
         characterControlsRoot = actions;
-        characterSelectorHeight = selectorHeight;
-        characterDropdownColumn = homePlacement ? 0 : 1;
         if (!profileCharacterOutsideClickHooked)
         {
             PreviewMouseDown += ProfileCharacterOutsideClick;
@@ -147,15 +244,20 @@ public partial class MainWindow
 
     private void ReleaseProfileCharacterControls()
     {
-        // Detach stale references when the profile visual tree is rebuilt.
-        // Keep logical dropdown/form state so it can be restored on return.
-        characterDropdownPanel = null;
-        characterControlsRoot = null;
-        characterDropdownButton = null;
-        characterDropdownOverlay = null;
-        characterDropdownContentHost = null;
-        skinUploadButton = null;
-        newCharacterNameInput = null;
+        if (activeCharacterSelector is not { } selector)
+            return;
+
+        // A selector owns every visual reference it creates. Drop those
+        // references and reset only that page's transient UI state.
+        selector.DropdownPanel = null;
+        selector.ControlsRoot = null;
+        selector.DropdownButton = null;
+        selector.DropdownOverlay = null;
+        selector.DropdownContentHost = null;
+        selector.SkinUploadButton = null;
+        selector.NewCharacterNameInput = null;
+        selector.ViewModel.ResetForNavigation();
+        activeCharacterSelector = null;
     }
 
     private static BitmapSource CreateEmptyCharacterHeadBitmap()
@@ -218,7 +320,7 @@ public partial class MainWindow
         characterDropdownPanel = new Border
         {
             Tag = "CharacterDropdownHost",
-            Uid = "home-character-selector",
+            Uid = characterDropdownColumn == 0 ? "home-character-selector" : "profile-character-selector",
             Background = card,
             BorderBrush = line,
             BorderThickness = new Thickness(1),
@@ -675,7 +777,8 @@ public partial class MainWindow
 
     private void ProfileCharacterOutsideClick(object sender, MouseButtonEventArgs e)
     {
-        if (!isCharacterDropdownOpen)
+        if (activeCharacterSelector is null ||
+            !activeCharacterSelector.ViewModel.IsDropdownOpen)
             return;
 
         // A click outside the selector dismisses any pending row action.
@@ -924,7 +1027,7 @@ public partial class MainWindow
 
     private void SelectLocalCharacter(string id)
     {
-        var result = characterService.Select(id);
+        var result = CurrentCharacterSelector.ViewModel.SelectCharacter(id);
         if (!result.Succeeded)
         {
             ToastMsg(result.Message ?? "Не удалось выбрать персонажа.");
@@ -942,7 +1045,7 @@ public partial class MainWindow
 
     private void CreateLocalCharacter(string name)
     {
-        var result = characterService.Create(name);
+        var result = CurrentCharacterSelector.ViewModel.CreateCharacter(name);
         if (!result.Succeeded)
         {
             characterFormError = result.Message ?? "Не удалось создать персонажа.";
@@ -966,7 +1069,7 @@ public partial class MainWindow
             return;
 
         var wasActive = id == activeLocalCharacterId;
-        var result = characterService.Delete(id);
+        var result = CurrentCharacterSelector.ViewModel.DeleteCharacter(id);
         if (!result.Succeeded)
         {
             characterFormError = result.Message ?? "Не удалось удалить персонажа.";
