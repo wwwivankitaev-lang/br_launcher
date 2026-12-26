@@ -7,6 +7,11 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BloodrusherLauncher;
+using Bloodrusher.Application.Abstractions;
+using Bloodrusher.Application.Common;
+using Bloodrusher.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 internal static class Program
 {
@@ -44,9 +49,37 @@ internal static class Program
         return bitmap;
     }
 
+    private sealed partial class TestViewModel : ViewModelBase { }
+
     [STAThread]
     private static void Main()
     {
+        // Verify the new application foundation can be composed without WPF views.
+        var viewModel = new TestViewModel();
+        Equal(false, viewModel.IsBusy, "view model initial busy state");
+        viewModel.IsBusy = true;
+        Equal(true, viewModel.IsBusy, "view model observable busy state");
+        viewModel.IsBusy = false;
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddInfrastructure();
+        using (var serviceProvider = services.BuildServiceProvider())
+        {
+            var paths = serviceProvider.GetRequiredService<IAppPaths>();
+            var expectedRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Bloodrusher",
+                "Launcher");
+            Equal(expectedRoot, paths.RootDirectory, "centralized application data root");
+            Equal(Path.Combine(expectedRoot, "Characters"), paths.CharactersDirectory,
+                "legacy character data path remains unchanged");
+
+            var logger = serviceProvider.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("ArchitectureSmokeTest");
+            logger.LogInformation("Dependency injection and file logging smoke check passed.");
+        }
+
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");

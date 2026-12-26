@@ -23,6 +23,7 @@ public partial class App : Application
         try
         {
             host = Host.CreateDefaultBuilder()
+                .UseContentRoot(AppContext.BaseDirectory)
                 .ConfigureLogging(logging =>
                 {
                     logging.ClearProviders();
@@ -66,18 +67,21 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
 
+            host?.Dispose();
+            host = null;
             Shutdown(-1);
         }
     }
 
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
         DetachGlobalExceptionHandlers();
 
         try
         {
-            if (host is not null)
-                await host.StopAsync(TimeSpan.FromSeconds(5));
+            // OnExit is synchronous in WPF. Complete host shutdown before the
+            // dispatcher exits so file logs and future hosted services are flushed.
+            host?.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
         }
         catch (Exception exception)
         {

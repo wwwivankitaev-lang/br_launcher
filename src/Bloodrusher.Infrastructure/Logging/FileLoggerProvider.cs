@@ -13,7 +13,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
 {
     private readonly object syncRoot = new();
     private readonly StreamWriter? writer;
-    private bool disposed;
+    private volatile bool disposed;
 
     public FileLoggerProvider(Bloodrusher.Application.Abstractions.IAppPaths paths)
     {
