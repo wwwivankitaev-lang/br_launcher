@@ -34,6 +34,11 @@ private void News()
             tab => { newsCategory = tab; RenderNewsCategory(); });
         PageContent.Children.Add(tabs);
         newsContent = ResponsiveGrid(2, 2, 1);
+        // Keep the 2x2 card geometry fixed for every news category. When a
+        // category contains only two entries, the second row stays empty
+        // instead of letting UniformGrid enlarge the remaining cards.
+        newsContent.Columns = 2;
+        newsContent.Rows = 2;
         newsContent.Tag = "FillRemainingSpace";
         PageContent.Children.Add(newsContent);
         RenderNewsCategory();
