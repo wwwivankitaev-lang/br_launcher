@@ -10,8 +10,7 @@ internal static class ProfilePreviewDiagnostics
     private const long MaximumLogBytes = 1_048_576;
 
     private static string LogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Bloodrusher", "Launcher", "Logs", "profile-preview.log");
+        AppContext.BaseDirectory, "Logs", "profile-preview.log");
 
     public static void Write(string eventName, string? details = null)
     {
