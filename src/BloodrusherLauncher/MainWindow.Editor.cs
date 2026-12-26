@@ -98,8 +98,8 @@ public partial class MainWindow
 
         var index = nextPanelIndex++;
         var textBlocks = FindEditorChildren<TextBlock>(card)
-            .Where(x => IsEditorElementVisible(x, card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
-        var images = FindEditorChildren<Image>(card).Where(x => IsEditorElementVisible(x, card)).ToList();
+            .Where(x => IsEditorElementVisible(x, card) && !IsInsideButton(x, card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
+        var images = FindEditorChildren<Image>(card).Where(x => IsEditorElementVisible(x, card) && !IsInsideButton(x, card)).ToList();
         var buttons = FindEditorChildren<Button>(card)
             .Where(x => IsEditorElementVisible(x, card) && x.ToolTip?.ToString() != "Редактировать панель").ToList();
         var isCarousel = FindEditorChildren<FrameworkElement>(card).Any(x => x.Tag as string == "HomeCarousel");
@@ -154,6 +154,17 @@ public partial class MainWindow
             if (!string.IsNullOrWhiteSpace(savedImagePath) && File.Exists(savedImagePath) && registration.Images.FirstOrDefault() is Image savedImage)
                 SetEditorImage(savedImage, savedImagePath);
         }
+    }
+
+    private static bool IsInsideButton(DependencyObject element, DependencyObject root)
+    {
+        var current = VisualTreeHelper.GetParent(element);
+        while (current != null && !ReferenceEquals(current, root))
+        {
+            if (current is ButtonBase) return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
     }
 
     private static bool IsEditorElementVisible(DependencyObject element, DependencyObject root)
@@ -236,8 +247,8 @@ public partial class MainWindow
     private void RefreshPanelTargets(EditablePanel panel)
     {
         panel.Texts = FindEditorChildren<TextBlock>(panel.Card)
-            .Where(x => IsEditorElementVisible(x, panel.Card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
-        panel.Images = FindEditorChildren<Image>(panel.Card).Where(x => IsEditorElementVisible(x, panel.Card)).ToList();
+            .Where(x => IsEditorElementVisible(x, panel.Card) && !IsInsideButton(x, panel.Card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
+        panel.Images = FindEditorChildren<Image>(panel.Card).Where(x => IsEditorElementVisible(x, panel.Card) && !IsInsideButton(x, panel.Card)).ToList();
         panel.Buttons = FindEditorChildren<Button>(panel.Card)
             .Where(x => IsEditorElementVisible(x, panel.Card) && x.ToolTip?.ToString() != "Редактировать панель").ToList();
         panel.HasParallax = FindEditorChildren<FrameworkElement>(panel.Card)

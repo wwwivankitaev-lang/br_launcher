@@ -111,8 +111,8 @@ internal static class PanelLayoutRuntime
     {
         MaterializeBackgroundImages(card);
         var texts = FindChildren<TextBlock>(card)
-            .Where(x => IsElementVisible(x, card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
-        var images = FindChildren<Image>(card).Where(x => IsElementVisible(x, card)).ToList();
+            .Where(x => IsElementVisible(x, card) && !IsInsideButton(x, card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
+        var images = FindChildren<Image>(card).Where(x => IsElementVisible(x, card) && !IsInsideButton(x, card)).ToList();
         var buttons = FindChildren<Button>(card)
             .Where(x => IsElementVisible(x, card) && x.ToolTip?.ToString() != "Редактировать панель").ToList();
         var id = EditorConfigurationStore.CreateId(pageKey, panelKey, index);
@@ -204,6 +204,17 @@ internal static class PanelLayoutRuntime
             }
             InteractionEffects.SetButtonHoverScales(button, item.RestScale, item.HoverScale);
         }
+    }
+
+    private static bool IsInsideButton(DependencyObject element, DependencyObject root)
+    {
+        var current = VisualTreeHelper.GetParent(element);
+        while (current != null && !ReferenceEquals(current, root))
+        {
+            if (current is ButtonBase) return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
     }
 
     private static bool IsElementVisible(DependencyObject element, DependencyObject root)
