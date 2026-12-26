@@ -24,6 +24,7 @@
     <Resource Include="Assets\References\*.webp" />
     <Resource Include="Assets\Photos\*.webp" />
     <Resource Include="Assets\Leaves\*.webp" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.2.1" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
   </ItemGroup>
 </Project>
