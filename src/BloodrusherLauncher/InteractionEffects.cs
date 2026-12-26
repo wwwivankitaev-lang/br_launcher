@@ -107,9 +107,12 @@ internal static class InteractionEffects
             var viewportHeight = viewport.ActualHeight;
             if (cardWidth <= 0 || cardHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) return;
 
-            var point = e.GetPosition(border);
-            var normalizedX = Math.Clamp(point.X / cardWidth, 0.0, 1.0);
-            var normalizedY = Math.Clamp(point.Y / cardHeight, 0.0, 1.0);
+            // Normalize against the exact clipped viewport that owns the
+            // parallax translation, not the outer border (whose border thickness
+            // and hover transform make its coordinate space slightly different).
+            var point = e.GetPosition(viewport);
+            var normalizedX = Math.Clamp(point.X / viewportWidth, 0.0, 1.0);
+            var normalizedY = Math.Clamp(point.Y / viewportHeight, 0.0, 1.0);
             var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, viewportWidth);
             var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight);
             parallax.SetTarget(targetX, targetY);
