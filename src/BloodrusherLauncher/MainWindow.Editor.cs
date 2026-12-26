@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -14,22 +15,34 @@ namespace BloodrusherLauncher;
 
 public partial class MainWindow
 {
+    private sealed class EditablePanel
+    {
+        public required Border Card { get; init; }
+        public required string Id { get; init; }
+        public required List<TextBlock> Texts { get; init; }
+        public required List<Image> Images { get; init; }
+        public required List<Button> Buttons { get; init; }
+        public Button? EditButton { get; set; }
+    }
+
     private readonly EditorConfigurationStore editorStore = new();
     private EditorConfiguration editorConfiguration = new();
-    private readonly System.Collections.Generic.List<Border> editorCards = new();
+    private readonly List<EditablePanel> editablePanels = new();
     private Border? editorPanel;
-    private TextBox? categoryInput, titleInput, descriptionInput;
-    private Slider? imageScaleInput;
-    private Border? editingCard;
-    private TextBlock? editingCategory, editingTitle, editingDescription;
-    private Image? editingImage;
-    private string editingId = "";
+    private StackPanel? editorPanelBody;
+    private EditablePanel? editing;
+    private EditorCardSettings? originalSettings;
+    private EditorCardSettings? workingSettings;
     private string? pendingImagePath;
+    private List<ImageSource?> originalImageSources = new();
     private bool editorMode;
+    private bool applyingEditorValues;
+    private int nextPanelIndex;
 
     private void InitializeVisualEditor()
     {
         editorConfiguration = editorStore.Load();
+
         if (SidebarAccountCard.Parent is DockPanel dock)
         {
             var toggle = new Button
@@ -38,208 +51,426 @@ public partial class MainWindow
                 Height = 36,
                 Margin = new Thickness(0, 0, 0, 8),
                 Style = (Style)FindResource("SecondaryButtonStyle"),
-                ToolTip = "Включить редактирование карточек интерфейса"
+                ToolTip = "Включить или выключить режим редактирования"
             };
             toggle.Click += (_, _) => SetEditorMode(!editorMode);
             dock.Children.Insert(Math.Max(0, dock.Children.IndexOf(SidebarAccountCard)), toggle);
             DockPanel.SetDock(toggle, Dock.Bottom);
         }
 
-        editorPanel = BuildEditorPanel();
-        editorPanel.Visibility = Visibility.Collapsed;
-        editorPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
-        editorPanel.VerticalAlignment = VerticalAlignment.Bottom;
-        editorPanel.Margin = new Thickness(250, 0, 18, 18);
+        editorPanel = new Border
+        {
+            Visibility = Visibility.Collapsed,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(245, 0, 18, 18),
+            Padding = new Thickness(14),
+            CornerRadius = new CornerRadius(10),
+            BorderThickness = new Thickness(1),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = Colors.Black, BlurRadius = 22, ShadowDepth = 3, Opacity = .55
+            }
+        };
+        editorPanel.SetResourceReference(Border.BackgroundProperty, "ThemeDetailsBackground");
+        editorPanel.SetResourceReference(Border.BorderBrushProperty, "ThemeDetailsBorder");
+        editorPanelBody = new StackPanel();
+        editorPanel.Child = new ScrollViewer
+        {
+            MaxHeight = 420,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = editorPanelBody
+        };
+        Grid.SetRow(editorPanel, 1);
         Panel.SetZIndex(editorPanel, 900);
         Root.Children.Add(editorPanel);
     }
 
-    private Border BuildEditorPanel()
+    private void RegisterEditablePanel(Border card)
     {
-        categoryInput = NewEditorInput();
-        titleInput = NewEditorInput();
-        descriptionInput = NewEditorInput();
-        imageScaleInput = new Slider { Minimum = 0.85, Maximum = 2.0, Value = 1.03, Width = 180 };
-        var fields = new UniformGrid { Columns = 3, Margin = new Thickness(0, 8, 0, 8) };
-        fields.Children.Add(EditorField("Категория / подпись", categoryInput));
-        fields.Children.Add(EditorField("Заголовок", titleInput));
-        fields.Children.Add(EditorField("Описание", descriptionInput));
+        if (editablePanels.Any(x => ReferenceEquals(x.Card, card))) return;
 
-        var imageButton = new Button { Content = "Заменить изображение", Margin = new Thickness(0, 0, 8, 0) };
-        imageButton.Click += (_, _) => ChooseEditorImage();
-        var save = new Button { Content = "Сохранить", Margin = new Thickness(8, 0, 8, 0), MinWidth = 100 };
-        save.Click += (_, _) => SaveEditorCard();
-        var cancel = new Button { Content = "Отмена", MinWidth = 90 };
-        cancel.Click += (_, _) => CloseEditorPanel(false);
+        var index = nextPanelIndex++;
+        var textBlocks = FindEditorChildren<TextBlock>(card)
+            .Where(x => x.Visibility != Visibility.Collapsed && !string.IsNullOrWhiteSpace(x.Text))
+            .ToList();
+        var images = FindEditorChildren<Image>(card).ToList();
+        var buttons = FindEditorChildren<Button>(card)
+            .Where(x => x.ToolTip?.ToString() != "Редактировать панель")
+            .ToList();
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        actions.Children.Add(imageButton);
-        actions.Children.Add(new TextBlock { Text = "Масштаб изображения", Foreground = Brushes.Gainsboro, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 6, 0) });
-        actions.Children.Add(imageScaleInput);
-        actions.Children.Add(save);
-        actions.Children.Add(cancel);
+        var firstText = textBlocks.FirstOrDefault()?.Text ?? card.Name ?? "panel";
+        var id = EditorConfigurationStore.CreateId(firstText, card.Name ?? card.GetType().Name, index);
+        var registration = new EditablePanel { Card = card, Id = id, Texts = textBlocks, Images = images, Buttons = buttons };
 
-        var body = new StackPanel { Margin = new Thickness(16) };
-        body.Children.Add(new TextBlock { Text = "РЕДАКТОР КАРТОЧКИ", Foreground = Brushes.White, FontWeight = FontWeights.Bold, FontSize = 11 });
-        body.Children.Add(fields);
-        body.Children.Add(actions);
-        var panel = new Border
+        if (card.Child is not Grid grid)
         {
-            Background = (Brush)FindResource("ThemeDetailsBackground"),
-            BorderBrush = (Brush)FindResource("ThemeDetailsBorder"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Child = body,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 20, ShadowDepth = 3, Opacity = .5 }
+            var content = card.Child;
+            grid = new Grid();
+            card.Child = grid;
+            if (content != null) grid.Children.Add(content);
+        }
+
+        var edit = new Button
+        {
+            Content = "✎",
+            Width = 30,
+            Height = 30,
+            MinWidth = 30,
+            Padding = new Thickness(0),
+            Margin = new Thickness(7),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Style = (Style)FindResource("SecondaryButtonStyle"),
+            ToolTip = "Редактировать панель",
+            Visibility = editorMode ? Visibility.Visible : Visibility.Collapsed
         };
-        panel.SetResourceReference(Border.BackgroundProperty, "ThemeDetailsBackground");
-        panel.SetResourceReference(Border.BorderBrushProperty, "ThemeDetailsBorder");
-        return panel;
+        Panel.SetZIndex(edit, 100);
+        edit.Click += (_, e) =>
+        {
+            e.Handled = true;
+            OpenEditor(registration);
+        };
+        grid.Children.Add(edit);
+        registration.EditButton = edit;
+        editablePanels.Add(registration);
+
+        if (editorConfiguration.Cards.TryGetValue(id, out var saved))
+        {
+            ApplySettings(registration, saved);
+            if (!string.IsNullOrWhiteSpace(saved.ImagePath) && File.Exists(saved.ImagePath) && registration.Images.FirstOrDefault() is Image savedImage)
+                SetEditorImage(savedImage, saved.ImagePath);
+        }
     }
 
-    private static TextBox NewEditorInput()
+    private static IEnumerable<T> FindEditorChildren<T>(DependencyObject root) where T : DependencyObject
     {
-        var input = new TextBox
-    {
-        MinWidth = 150, Height = 32, Margin = new Thickness(0, 0, 10, 0),
-        Padding = new Thickness(8, 5, 8, 5),
-        Background = Brushes.Transparent,
-        Foreground = Brushes.White,
-        BorderBrush = Brushes.Gray,
-        VerticalContentAlignment = VerticalAlignment.Center
-    };
-        input.SetResourceReference(Control.BackgroundProperty, "ThemeButtonBackground");
-        input.SetResourceReference(Control.ForegroundProperty, "ThemePrimaryText");
-        input.SetResourceReference(Control.BorderBrushProperty, "ThemeDetailsBorder");
-        return input;
-    }
-
-    private static FrameworkElement EditorField(string label, TextBox input)
-    {
-        var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = label, Foreground = Brushes.Silver, FontSize = 9, Margin = new Thickness(0, 0, 0, 4) });
-        panel.Children.Add(input);
-        return panel;
+        if (root is T match) yield return match;
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+            foreach (var child in FindEditorChildren<T>(VisualTreeHelper.GetChild(root, i)))
+                yield return child;
     }
 
     private void SetEditorMode(bool enabled)
     {
         editorMode = enabled;
-        foreach (var card in editorCards.ToArray())
-            UpdateEditorCardButton(card);
-        if (!enabled) CloseEditorPanel(false);
+        foreach (var item in editablePanels)
+            if (item.EditButton != null)
+                item.EditButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+
+        if (!enabled) CloseEditor(false);
         ToastMsg(enabled ? "Режим редактирования включён." : "Режим редактирования выключен.");
     }
 
-    private void RegisterArtworkCard(Border card, TextBlock? category, TextBlock title, TextBlock description, Image? image)
+    private EditorCardSettings CreateDefaultSettings(EditablePanel panel)
     {
-        if (image == null) return;
-        editorCards.Add(card);
-        var edit = new Button
+        var settings = new EditorCardSettings { Id = panel.Id };
+        settings.Texts = panel.Texts.Select(x => new EditorTextSettings { Text = x.Text }).ToList();
+        settings.Buttons = panel.Buttons.Select(x => new EditorButtonSettings
         {
-            Content = "✎",
-            Width = 30, Height = 30, Padding = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(8),
-            ToolTip = "Редактировать карточку",
-            Visibility = editorMode ? Visibility.Visible : Visibility.Collapsed
-        };
-        Panel.SetZIndex(edit, 50);
-        edit.Click += (_, e) => { e.Handled = true; OpenEditorForCard(card, category, title, description, image); };
-        if (card.Child is Grid grid) grid.Children.Add(edit);
+            Text = x.Content?.ToString() ?? "",
+            Width = double.IsNaN(x.Width) ? 0 : x.Width,
+            Height = double.IsNaN(x.Height) ? 0 : x.Height
+        }).ToList();
+        if (panel.Images.FirstOrDefault()?.RenderTransform is ScaleTransform scale)
+            settings.ImageScale = scale.ScaleX;
+        return settings;
     }
 
-    private void UpdateEditorCardButton(Border card)
-    {
-        if (card.Child is not Grid grid) return;
-        foreach (var button in grid.Children.OfType<Button>().Where(x => x.ToolTip?.ToString() == "Редактировать карточку"))
-            button.Visibility = editorMode ? Visibility.Visible : Visibility.Collapsed;
-    }
+    private static EditorCardSettings CloneSettings(EditorCardSettings source)
+        => System.Text.Json.JsonSerializer.Deserialize<EditorCardSettings>(
+            System.Text.Json.JsonSerializer.Serialize(source)) ?? new EditorCardSettings { Id = source.Id };
 
-    private void OpenEditorForCard(Border card, TextBlock? category, TextBlock title, TextBlock description, Image image)
+    private void OpenEditor(EditablePanel panel)
     {
-        editingCard = card; editingCategory = category; editingTitle = title; editingDescription = description; editingImage = image;
-        editingId = EditorConfigurationStore.CreateId(category?.Text ?? "", title.Text);
+        if (editing != null) CloseEditor(false);
+        editing = panel;
+        originalSettings = editorConfiguration.Cards.TryGetValue(panel.Id, out var saved)
+            ? CloneSettings(saved)
+            : CreateDefaultSettings(panel);
+        workingSettings = CloneSettings(originalSettings);
         pendingImagePath = null;
-        var settings = editorConfiguration.Cards.TryGetValue(editingId, out var saved)
-            ? saved
-            : new EditorCardSettings { Id = editingId, Category = category?.Text ?? "", Title = title.Text, Description = description.Text };
-        categoryInput!.Text = settings.Category;
-        titleInput!.Text = settings.Title;
-        descriptionInput!.Text = settings.Description;
-        imageScaleInput!.Value = Math.Clamp(settings.ImageScale, imageScaleInput.Minimum, imageScaleInput.Maximum);
+        originalImageSources = panel.Images.Select(x => x.Source).ToList();
+        BuildEditorControls(panel);
+        ApplySettings(panel, workingSettings);
         editorPanel!.Visibility = Visibility.Visible;
+    }
+
+    private void BuildEditorControls(EditablePanel panel)
+    {
+        var body = editorPanelBody!;
+        body.Children.Clear();
+        body.Children.Add(EditorHeading("РЕДАКТОР ПАНЕЛИ"));
+
+        AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
+            v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
+        AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
+            v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
+        AddSlider(body, "Размер панели без наведения", .80, 1.10, workingSettings.CardRestScale,
+            v => { workingSettings.CardRestScale = v; ApplySettings(panel, workingSettings); });
+        AddSlider(body, "Размер панели при наведении", .85, 1.20, workingSettings.CardHoverScale,
+            v => { workingSettings.CardHoverScale = v; ApplySettings(panel, workingSettings); });
+        if (panel.Images.Count > 0)
+        {
+            body.Children.Add(EditorHeading("ИЗОБРАЖЕНИЕ"));
+            AddSlider(body, "Сила параллакса", 0, 1, workingSettings.ParallaxStrength,
+                v => { workingSettings.ParallaxStrength = v; ApplySettings(panel, workingSettings); });
+            var imageButton = EditorButton("Заменить изображение", ChooseEditorImage);
+            body.Children.Add(imageButton);
+            AddSlider(body, "Начальный масштаб изображения", .80, 2.0, workingSettings.ImageScale,
+                v => { workingSettings.ImageScale = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Увеличение изображения при наведении", 1.0, 1.30, workingSettings.ImageHoverScale,
+                v => { workingSettings.ImageHoverScale = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Сдвиг изображения · влево / вправо", -250, 250, workingSettings.ImageX,
+                v => { workingSettings.ImageX = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Сдвиг изображения · вверх / вниз", -250, 250, workingSettings.ImageY,
+                v => { workingSettings.ImageY = v; ApplySettings(panel, workingSettings); });
+        }
+
+        for (var i = 0; i < panel.Texts.Count; i++)
+        {
+            var index = i;
+            var text = panel.Texts[i];
+            body.Children.Add(EditorHeading(index == 0 ? "СОБЫТИЕ" : index == 1 ? "ЗАГОЛОВОК" : index == 2 ? "ТЕКСТОВОЕ ОПИСАНИЕ" : $"ТЕКСТ {index + 1}"));
+            var input = new TextBox
+            {
+                Text = workingSettings.Texts.ElementAtOrDefault(index)?.Text ?? text.Text,
+                MinHeight = 30,
+                Margin = new Thickness(0, 3, 0, 5),
+                Padding = new Thickness(8, 5, 8, 5)
+            };
+            input.SetResourceReference(Control.BackgroundProperty, "ThemeButtonBackground");
+            input.SetResourceReference(Control.ForegroundProperty, "ThemePrimaryText");
+            input.SetResourceReference(Control.BorderBrushProperty, "ThemeDetailsBorder");
+            input.TextChanged += (_, _) =>
+            {
+                if (applyingEditorValues || workingSettings == null) return;
+                EnsureTextSettings(workingSettings, panel);
+                workingSettings.Texts[index].Text = input.Text;
+                ApplySettings(panel, workingSettings);
+            };
+            body.Children.Add(input);
+            var item = workingSettings.Texts.ElementAtOrDefault(index) ?? new EditorTextSettings { Text = text.Text };
+            AddSlider(body, "Смещение текста · влево / вправо", -250, 250, item.X,
+                v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].X = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Смещение текста · вверх / вниз", -250, 250, item.Y,
+                v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].Y = v; ApplySettings(panel, workingSettings); });
+        }
+
+        for (var i = 0; i < panel.Buttons.Count; i++)
+        {
+            var index = i;
+            var button = panel.Buttons[i];
+            var setting = workingSettings.Buttons.ElementAtOrDefault(index) ?? new EditorButtonSettings { Text = button.Content?.ToString() ?? "" };
+            body.Children.Add(EditorHeading($"КНОПКА {index + 1}"));
+            var input = new TextBox { Text = setting.Text, MinHeight = 30, Margin = new Thickness(0, 3, 0, 5), Padding = new Thickness(8, 5, 8, 5) };
+            input.SetResourceReference(Control.BackgroundProperty, "ThemeButtonBackground");
+            input.SetResourceReference(Control.ForegroundProperty, "ThemePrimaryText");
+            input.SetResourceReference(Control.BorderBrushProperty, "ThemeDetailsBorder");
+            input.TextChanged += (_, _) =>
+            {
+                if (applyingEditorValues || workingSettings == null) return;
+                EnsureButtonSettings(workingSettings, panel);
+                workingSettings.Buttons[index].Text = input.Text;
+                ApplySettings(panel, workingSettings);
+            };
+            body.Children.Add(input);
+            AddSlider(body, "Ширина кнопки", 0, 600, setting.Width,
+                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Width = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Высота кнопки", 0, 160, setting.Height,
+                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Height = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Положение кнопки · влево / вправо", -250, 250, setting.X,
+                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].X = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Положение кнопки · вверх / вниз", -250, 250, setting.Y,
+                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Y = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Увеличение кнопки при наведении", 1, 1.30, setting.HoverScale,
+                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].HoverScale = v; ApplySettings(panel, workingSettings); });
+        }
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+        actions.Children.Add(EditorButton("Сохранить", SaveEditor));
+        actions.Children.Add(EditorButton("Отмена", () => CloseEditor(false)));
+        body.Children.Add(actions);
+    }
+
+    private static void EnsureTextSettings(EditorCardSettings settings, EditablePanel panel)
+    {
+        while (settings.Texts.Count < panel.Texts.Count)
+            settings.Texts.Add(new EditorTextSettings { Text = panel.Texts[settings.Texts.Count].Text });
+    }
+
+    private static void EnsureButtonSettings(EditorCardSettings settings, EditablePanel panel)
+    {
+        while (settings.Buttons.Count < panel.Buttons.Count)
+            settings.Buttons.Add(new EditorButtonSettings { Text = panel.Buttons[settings.Buttons.Count].Content?.ToString() ?? "" });
+    }
+
+    private static TextBlock EditorHeading(string text) => new()
+    {
+        Text = text, FontSize = 10, FontWeight = FontWeights.Bold,
+        Foreground = Brushes.White, Margin = new Thickness(0, 9, 0, 4)
+    };
+
+    private Button EditorButton(string text, Action action)
+    {
+        var button = new Button
+        {
+            Content = text, MinWidth = 100, MinHeight = 30,
+            Margin = new Thickness(0, 0, 8, 0),
+            Style = (Style)FindResource("SecondaryButtonStyle")
+        };
+        button.Click += (_, _) => action();
+        return button;
+    }
+
+    private void AddSlider(Panel parent, string label, double min, double max, double value, Action<double> changed)
+    {
+        var section = new StackPanel { Margin = new Thickness(0, 3, 0, 2) };
+        var header = new DockPanel();
+        var caption = new TextBlock { Text = label, FontSize = 9, Foreground = Brushes.Gainsboro };
+        var amount = new TextBlock { Text = value.ToString("0.##"), FontSize = 9, Foreground = Brushes.Silver, HorizontalAlignment = HorizontalAlignment.Right };
+        DockPanel.SetDock(amount, Dock.Right);
+        header.Children.Add(amount); header.Children.Add(caption);
+        var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), TickFrequency = (max - min) / 100, IsSnapToTickEnabled = false, MinWidth = 240 };
+        slider.ValueChanged += (_, e) =>
+        {
+            amount.Text = e.NewValue.ToString("0.##");
+            if (!applyingEditorValues) changed(e.NewValue);
+        };
+        section.Children.Add(header); section.Children.Add(slider);
+        parent.Children.Add(section);
     }
 
     private void ChooseEditorImage()
     {
-        var dialog = new OpenFileDialog { Title = "Выберите изображение", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.webp;*.bmp" };
+        if (editing?.Images.FirstOrDefault() is not Image image) return;
+        var dialog = new OpenFileDialog { Title = "Выберите изображение", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp" };
         if (dialog.ShowDialog(this) != true) return;
         pendingImagePath = dialog.FileName;
-        SetEditorImage(editingImage!, pendingImagePath);
+        SetEditorImage(image, pendingImagePath);
     }
 
     private static void SetEditorImage(Image image, string path)
     {
         var bitmap = new BitmapImage();
-        bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.UriSource = new Uri(path); bitmap.EndInit(); bitmap.Freeze();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.UriSource = new Uri(path);
+        bitmap.EndInit();
+        bitmap.Freeze();
         image.Source = bitmap;
     }
 
-    private void SaveEditorCard()
+    private void ApplySettings(EditablePanel panel, EditorCardSettings settings)
     {
-        if (editingCard == null || editingImage == null) return;
-        if (editingCategory != null) editingCategory.Text = categoryInput!.Text;
-        editingTitle!.Text = titleInput!.Text;
-        editingDescription!.Text = descriptionInput!.Text;
-        var settings = new EditorCardSettings
+        applyingEditorValues = true;
+        try
         {
-            Id = editingId, Category = categoryInput!.Text, Title = titleInput!.Text,
-            Description = descriptionInput!.Text, ImageScale = imageScaleInput!.Value
-        };
-        editingImage.RenderTransform = new ScaleTransform(settings.ImageScale, settings.ImageScale);
-        if (pendingImagePath != null)
+            var cardTransform = panel.Card.RenderTransform as TransformGroup;
+            if (cardTransform == null)
+            {
+                var scale = panel.Card.RenderTransform as ScaleTransform ?? new ScaleTransform(.98, .98);
+                cardTransform = new TransformGroup();
+                cardTransform.Children.Add(scale);
+                cardTransform.Children.Add(new TranslateTransform());
+                panel.Card.RenderTransform = cardTransform;
+            }
+            if (cardTransform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform panelOffset)
+            {
+                panelOffset.X = settings.PanelX;
+                panelOffset.Y = settings.PanelY;
+            }
+            panel.Card.RenderTransformOrigin = new Point(.5, .5);
+            InteractionEffects.SetCardHoverScales(panel.Card, settings.CardRestScale, settings.CardHoverScale);
+            InteractionEffects.SetCardParallaxStrength(panel.Card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
+            InteractionEffects.SetCardArtworkScales(panel.Card, settings.ImageScale, settings.ImageHoverScale);
+
+            for (var i = 0; i < panel.Texts.Count; i++)
+            {
+                var item = settings.Texts.ElementAtOrDefault(i);
+                if (item == null) continue;
+                panel.Texts[i].Text = item.Text;
+                panel.Texts[i].RenderTransform = new TranslateTransform(item.X, item.Y);
+            }
+
+            for (var i = 0; i < panel.Images.Count; i++)
+            {
+                var image = panel.Images[i];
+                if (image.RenderTransform is ScaleTransform scale)
+                {
+                    scale.ScaleX = settings.ImageScale;
+                    scale.ScaleY = settings.ImageScale;
+                }
+                image.Margin = new Thickness(settings.ImageX, settings.ImageY, -settings.ImageX, -settings.ImageY);
+            }
+
+            for (var i = 0; i < panel.Buttons.Count; i++)
+            {
+                var button = panel.Buttons[i];
+                var item = settings.Buttons.ElementAtOrDefault(i);
+                if (item == null) continue;
+                button.Content = item.Text;
+                button.Width = item.Width > 0 ? item.Width : double.NaN;
+                button.Height = item.Height > 0 ? item.Height : double.NaN;
+                button.RenderTransformOrigin = new Point(.5, .5);
+                if (button.RenderTransform is not TransformGroup group)
+                {
+                    var oldScale = button.RenderTransform as ScaleTransform ?? new ScaleTransform(1, 1);
+                    group = new TransformGroup();
+                    group.Children.Add(oldScale);
+                    group.Children.Add(new TranslateTransform());
+                    button.RenderTransform = group;
+                }
+                var translate = group.Children.OfType<TranslateTransform>().FirstOrDefault();
+                if (translate != null) { translate.X = item.X; translate.Y = item.Y; }
+                InteractionEffects.SetButtonHoverScale(button, item.HoverScale);
+            }
+        }
+        finally { applyingEditorValues = false; }
+    }
+
+    private void SaveEditor()
+    {
+        if (editing == null || workingSettings == null) return;
+        if (pendingImagePath != null && editing.Images.FirstOrDefault() is Image image)
         {
             var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BloodrusherLauncher", "Artwork");
             Directory.CreateDirectory(directory);
-            var destination = Path.Combine(directory, editingId + Path.GetExtension(pendingImagePath));
+            var extension = Path.GetExtension(pendingImagePath);
+            var destination = Path.Combine(directory, editing.Id + extension);
             File.Copy(pendingImagePath, destination, true);
-            settings.ImagePath = destination;
-            SetEditorImage(editingImage, destination);
+            workingSettings.ImagePath = destination;
+            SetEditorImage(image, destination);
         }
-        else if (editorConfiguration.Cards.TryGetValue(editingId, out var previous))
-            settings.ImagePath = previous.ImagePath;
+        else if (editorConfiguration.Cards.TryGetValue(editing.Id, out var previous))
+            workingSettings.ImagePath = previous.ImagePath;
 
-        editorConfiguration.Cards[editingId] = settings;
+        editorConfiguration.Cards[editing.Id] = CloneSettings(workingSettings);
         editorStore.Save(editorConfiguration);
-        CloseEditorPanel(true);
-        ToastMsg("Изменения карточки сохранены.");
+        CloseEditor(true);
+        ToastMsg("Настройки панели сохранены.");
     }
 
-    private void CloseEditorPanel(bool keepChanges)
+    private void CloseEditor(bool keepChanges)
     {
         if (editorPanel != null) editorPanel.Visibility = Visibility.Collapsed;
-        if (!keepChanges && editingCard != null && editorConfiguration.Cards.TryGetValue(editingId, out var saved))
+        if (editing != null && !keepChanges && originalSettings != null)
+            ApplySettings(editing, originalSettings);
+        if (editing != null && !keepChanges)
         {
-            if (editingCategory != null) editingCategory.Text = saved.Category;
-            editingTitle!.Text = saved.Title; editingDescription!.Text = saved.Description;
-            editingImage!.RenderTransform = new ScaleTransform(saved.ImageScale, saved.ImageScale);
-            if (!string.IsNullOrWhiteSpace(saved.ImagePath) && File.Exists(saved.ImagePath))
-                SetEditorImage(editingImage, saved.ImagePath);
+            if (originalSettings?.ImagePath is string path && File.Exists(path) && editing.Images.FirstOrDefault() is Image savedImage)
+                SetEditorImage(savedImage, path);
+            else
+                for (var i = 0; i < editing.Images.Count && i < originalImageSources.Count; i++)
+                    editing.Images[i].Source = originalImageSources[i];
         }
-        editingCard = null; editingCategory = null; editingTitle = null; editingDescription = null; editingImage = null; editingId = ""; pendingImagePath = null;
-    }
-
-    private static Image? FindEditorImage(DependencyObject root)
-    {
-        if (root is Image image) return image;
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var result = FindEditorImage(VisualTreeHelper.GetChild(root, i));
-            if (result != null) return result;
-        }
-        return null;
+        editing = null;
+        originalSettings = null;
+        workingSettings = null;
+        pendingImagePath = null;
+        originalImageSources.Clear();
     }
 }
 #endif

@@ -7,19 +7,42 @@ using System.Text.Json;
 
 namespace BloodrusherLauncher.Editor;
 
+public sealed class EditorTextSettings
+{
+    public string Text { get; set; } = "";
+    public double X { get; set; }
+    public double Y { get; set; }
+}
+
+public sealed class EditorButtonSettings
+{
+    public string Text { get; set; } = "";
+    public double Width { get; set; }
+    public double Height { get; set; }
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double HoverScale { get; set; } = 1.02;
+}
+
 public sealed class EditorCardSettings
 {
     public string Id { get; set; } = "";
-    public string Category { get; set; } = "";
-    public string Title { get; set; } = "";
-    public string Description { get; set; } = "";
-    public string? ImagePath { get; set; }
+    public double PanelX { get; set; }
+    public double PanelY { get; set; }
+    public double CardRestScale { get; set; } = .98;
+    public double CardHoverScale { get; set; } = 1.0;
+    public double ParallaxStrength { get; set; } = .51;
     public double ImageScale { get; set; } = 1.03;
+    public double ImageX { get; set; }
+    public double ImageY { get; set; }
+    public string? ImagePath { get; set; }
+    public List<EditorTextSettings> Texts { get; set; } = new();
+    public List<EditorButtonSettings> Buttons { get; set; } = new();
 }
 
 public sealed class EditorConfiguration
 {
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 2;
     public Dictionary<string, EditorCardSettings> Cards { get; set; } = new(StringComparer.Ordinal);
 }
 
@@ -33,9 +56,8 @@ public sealed class EditorConfigurationStore
     {
         try
         {
-            return File.Exists(path)
-                ? JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new()
-                : new();
+            if (!File.Exists(path)) return new();
+            return JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -53,9 +75,9 @@ public sealed class EditorConfigurationStore
         else File.Move(temporary, path);
     }
 
-    public static string CreateId(string category, string title)
+    public static string CreateId(string category, string title, int index)
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(category + "|" + title));
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(category + "|" + title + "|" + index));
         return Convert.ToHexString(hash.AsSpan(0, 8)).ToLowerInvariant();
     }
 }

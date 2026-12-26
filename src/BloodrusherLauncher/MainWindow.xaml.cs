@@ -752,9 +752,6 @@ private static ImageBrush PhotoBrush(string fileName)
         border.BorderBrush = line;
         border.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
         border.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
-#if DEVELOPER_BUILD
-        RegisterArtworkCard(border, categoryText, titleText, descriptionText, FindEditorImage(artworkViewport));
-#endif
         return border;
     }
 
@@ -816,8 +813,9 @@ private void Navigate_Click(object s, RoutedEventArgs e)
 private void Navigate(string page)
     {
 #if DEVELOPER_BUILD
-        CloseEditorPanel(false);
-        editorCards.Clear();
+        CloseEditor(false);
+        editablePanels.Clear();
+        nextPanelIndex = 0;
 #endif
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
@@ -926,6 +924,9 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
 
         var parallaxTargets = hoverEnabled ? FindParallaxTargets(content).ToArray() : Array.Empty<FrameworkElement>();
         InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor);
+#if DEVELOPER_BUILD
+        RegisterEditablePanel(border);
+#endif
         return border;
     }
 
