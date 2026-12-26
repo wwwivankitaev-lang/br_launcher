@@ -383,6 +383,7 @@ public partial class MainWindow
     private void BuildEditorControls(EditablePanel panel)
     {
         var body = editorPanelBody!;
+        var settings = settings ?? throw new InvalidOperationException("Настройки редактора не инициализированы.");
         body.Children.Clear();
         body.Children.Add(EditorHeading(panel.IsButtonHost ? "РЕДАКТОР КНОПКИ «ИГРАТЬ»" : "РЕДАКТОР ПАНЕЛИ"));
 
@@ -390,45 +391,45 @@ public partial class MainWindow
         {
             if (!panel.IsDetails && !panel.IsSelectorHost)
             {
-                AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
-                    v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
-                AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
-                    v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
+                AddSlider(body, "Положение панели · влево / вправо", -300, 300, settings.PanelX,
+                    v => { settings.PanelX = v; ApplySettings(panel, settings); });
+                AddSlider(body, "Положение панели · вверх / вниз", -300, 300, settings.PanelY,
+                    v => { settings.PanelY = v; ApplySettings(panel, settings); });
             }
             var widthLabel = panel.IsSelectorHost ? "Ширина закрытого списка" : "Ширина панели (0 — авто)";
             var heightLabel = panel.IsSelectorHost ? "Высота закрытого списка" : "Высота панели (0 — авто)";
             AddSlider(body, widthLabel, 0, Math.Max(1600, panel.Card.ActualWidth * 2),
-                workingSettings!.PanelWidth > 0 ? workingSettings.PanelWidth : panel.Card.ActualWidth,
-                v => { workingSettings.PanelWidth = v; ApplySettings(panel, workingSettings); });
+                settings.PanelWidth > 0 ? settings.PanelWidth : panel.Card.ActualWidth,
+                v => { settings.PanelWidth = v; ApplySettings(panel, settings); });
             AddSlider(body, heightLabel, 0, Math.Max(1000, panel.Card.ActualHeight * 2),
-                workingSettings.PanelHeight > 0 ? workingSettings.PanelHeight : panel.Card.ActualHeight,
-                v => { workingSettings.PanelHeight = v; ApplySettings(panel, workingSettings); });
+                settings.PanelHeight > 0 ? settings.PanelHeight : panel.Card.ActualHeight,
+                v => { settings.PanelHeight = v; ApplySettings(panel, settings); });
         }
 
         if (!panel.IsButtonHost && !panel.IsSelectorHost && panel.HasCardHover)
         {
-            AddSlider(body, "Размер панели без наведения", .80, 1.10, workingSettings.CardRestScale,
-                v => { workingSettings.CardRestScale = v; ApplySettings(panel, workingSettings); });
-            AddSlider(body, "Размер панели при наведении", .85, 1.20, workingSettings.CardHoverScale,
-                v => { workingSettings.CardHoverScale = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Размер панели без наведения", .80, 1.10, settings.CardRestScale,
+                v => { settings.CardRestScale = v; ApplySettings(panel, settings); });
+            AddSlider(body, "Размер панели при наведении", .85, 1.20, settings.CardHoverScale,
+                v => { settings.CardHoverScale = v; ApplySettings(panel, settings); });
         }
         if (panel.Images.Count > 0)
         {
             body.Children.Add(EditorHeading("ИЗОБРАЖЕНИЕ"));
             if (panel.HasParallax)
-                AddSlider(body, "Сила параллакса", 0, 1, workingSettings.ParallaxStrength,
-                    v => { workingSettings.ParallaxStrength = v; ApplySettings(panel, workingSettings); });
+                AddSlider(body, "Сила параллакса", 0, 1, settings.ParallaxStrength,
+                    v => { settings.ParallaxStrength = v; ApplySettings(panel, settings); });
             var imageButton = EditorButton("Заменить изображение", ChooseEditorImage);
             body.Children.Add(imageButton);
-            AddSlider(body, "Начальный масштаб изображения", .80, 2.0, workingSettings.ImageScale,
-                v => { workingSettings.ImageScale = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Начальный масштаб изображения", .80, 2.0, settings.ImageScale,
+                v => { settings.ImageScale = v; ApplySettings(panel, settings); });
             if (panel.HasParallax)
-                AddSlider(body, "Увеличение изображения при наведении", 1.0, 1.30, workingSettings.ImageHoverScale,
-                    v => { workingSettings.ImageHoverScale = v; ApplySettings(panel, workingSettings); });
-            AddSlider(body, "Сдвиг изображения · влево / вправо", -250, 250, workingSettings.ImageX,
-                v => { workingSettings.ImageX = v; ApplySettings(panel, workingSettings); });
-            AddSlider(body, "Сдвиг изображения · вверх / вниз", -250, 250, workingSettings.ImageY,
-                v => { workingSettings.ImageY = v; ApplySettings(panel, workingSettings); });
+                AddSlider(body, "Увеличение изображения при наведении", 1.0, 1.30, settings.ImageHoverScale,
+                    v => { settings.ImageHoverScale = v; ApplySettings(panel, settings); });
+            AddSlider(body, "Сдвиг изображения · влево / вправо", -250, 250, settings.ImageX,
+                v => { settings.ImageX = v; ApplySettings(panel, settings); });
+            AddSlider(body, "Сдвиг изображения · вверх / вниз", -250, 250, settings.ImageY,
+                v => { settings.ImageY = v; ApplySettings(panel, settings); });
         }
 
         for (var i = 0; i < panel.Texts.Count; i++)
@@ -442,7 +443,7 @@ public partial class MainWindow
                     : $"ТЕКСТ {index + 1}"));
             var input = new TextBox
             {
-                Text = workingSettings.Texts.ElementAtOrDefault(index)?.Text ?? text.Text,
+                Text = settings.Texts.ElementAtOrDefault(index)?.Text ?? text.Text,
                 MinHeight = 30,
                 Margin = new Thickness(0, 3, 0, 5),
                 Padding = new Thickness(8, 5, 8, 5)
@@ -452,26 +453,26 @@ public partial class MainWindow
             input.SetResourceReference(Control.BorderBrushProperty, "ThemeDetailsBorder");
             input.TextChanged += (_, _) =>
             {
-                if (applyingEditorValues || workingSettings == null) return;
-                EnsureTextSettings(workingSettings, panel);
-                workingSettings.Texts[index].Text = input.Text;
-                ApplySettings(panel, workingSettings);
+                if (applyingEditorValues || settings == null) return;
+                EnsureTextSettings(settings, panel);
+                settings.Texts[index].Text = input.Text;
+                ApplySettings(panel, settings);
             };
             body.Children.Add(input);
-            var item = workingSettings.Texts.ElementAtOrDefault(index) ?? new EditorTextSettings { Text = text.Text };
+            var item = settings.Texts.ElementAtOrDefault(index) ?? new EditorTextSettings { Text = text.Text };
             AddSlider(body, "Смещение текста · влево / вправо", -250, 250, item.X,
-                v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].X = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureTextSettings(settings, panel); settings.Texts[index].X = v; ApplySettings(panel, settings); });
             AddSlider(body, "Смещение текста · вверх / вниз", -250, 250, item.Y,
-                v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].Y = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureTextSettings(settings, panel); settings.Texts[index].Y = v; ApplySettings(panel, settings); });
             AddSlider(body, "Масштаб текста", .50, 2.00, item.Scale,
-                v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].Scale = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureTextSettings(settings, panel); settings.Texts[index].Scale = v; ApplySettings(panel, settings); });
         }
 
         for (var i = 0; i < panel.Buttons.Count; i++)
         {
             var index = i;
             var button = panel.Buttons[i];
-            var setting = workingSettings.Buttons.ElementAtOrDefault(index) ?? new EditorButtonSettings { Text = button.Content?.ToString() ?? "" };
+            var setting = settings.Buttons.ElementAtOrDefault(index) ?? new EditorButtonSettings { Text = button.Content?.ToString() ?? "" };
             body.Children.Add(EditorHeading($"КНОПКА {index + 1}"));
             var input = new TextBox { Text = setting.Text, MinHeight = 30, Margin = new Thickness(0, 3, 0, 5), Padding = new Thickness(8, 5, 8, 5) };
             input.SetResourceReference(Control.BackgroundProperty, "ThemeButtonBackground");
@@ -479,24 +480,24 @@ public partial class MainWindow
             input.SetResourceReference(Control.BorderBrushProperty, "ThemeDetailsBorder");
             input.TextChanged += (_, _) =>
             {
-                if (applyingEditorValues || workingSettings == null) return;
-                EnsureButtonSettings(workingSettings, panel);
-                workingSettings.Buttons[index].Text = input.Text;
-                ApplySettings(panel, workingSettings);
+                if (applyingEditorValues || settings == null) return;
+                EnsureButtonSettings(settings, panel);
+                settings.Buttons[index].Text = input.Text;
+                ApplySettings(panel, settings);
             };
             body.Children.Add(input);
             AddSlider(body, "Ширина кнопки", 0, 600, setting.Width,
-                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Width = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureButtonSettings(settings, panel); settings.Buttons[index].Width = v; ApplySettings(panel, settings); });
             AddSlider(body, "Высота кнопки", 0, 160, setting.Height,
-                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Height = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureButtonSettings(settings, panel); settings.Buttons[index].Height = v; ApplySettings(panel, settings); });
             AddSlider(body, "Положение кнопки · влево / вправо", -250, 250, setting.X,
-                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].X = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureButtonSettings(settings, panel); settings.Buttons[index].X = v; ApplySettings(panel, settings); });
             AddSlider(body, "Положение кнопки · вверх / вниз", -250, 250, setting.Y,
-                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Y = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureButtonSettings(settings, panel); settings.Buttons[index].Y = v; ApplySettings(panel, settings); });
             AddSlider(body, "Размер кнопки без наведения", .80, 1.20, setting.RestScale,
-                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].RestScale = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureButtonSettings(settings, panel); settings.Buttons[index].RestScale = v; ApplySettings(panel, settings); });
             AddSlider(body, "Увеличение кнопки при наведении", 1, 1.30, setting.HoverScale,
-                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].HoverScale = v; ApplySettings(panel, workingSettings); });
+                v => { EnsureButtonSettings(settings, panel); settings.Buttons[index].HoverScale = v; ApplySettings(panel, settings); });
         }
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
