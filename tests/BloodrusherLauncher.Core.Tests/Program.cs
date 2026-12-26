@@ -15,6 +15,8 @@ using Bloodrusher.Application.Settings;
 using Bloodrusher.Core.Characters;
 using Bloodrusher.Infrastructure.Storage;
 using Bloodrusher.Application.Common;
+using Bloodrusher.Application.Features;
+using Bloodrusher.Application.Navigation;
 using Bloodrusher.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -56,6 +58,69 @@ internal static class Program
     }
 
     private sealed partial class TestViewModel : ViewModelBase { }
+
+    private sealed class LifecycleProbe : IPageLifecycle
+    {
+        public int Entered { get; private set; }
+        public int Left { get; private set; }
+        public bool ExitTokenWasCancelled { get; private set; }
+
+        public Task OnNavigatedToAsync(CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Entered++;
+            return Task.CompletedTask;
+        }
+
+        public Task OnNavigatedFromAsync(CancellationToken cancellationToken)
+        {
+            Left++;
+            ExitTokenWasCancelled = cancellationToken.IsCancellationRequested;
+            return Task.CompletedTask;
+        }
+    }
+
+    private static async Task TestPageLifecycleCoordinator()
+    {
+        var coordinator = new PageLifecycleCoordinator();
+        var home = new LifecycleProbe();
+        var profile = new LifecycleProbe();
+
+        Equal(true, await coordinator.NavigateAsync(home), "activate home");
+        Equal(1, home.Entered, "home activation count");
+        Equal(true, await coordinator.NavigateAsync(profile), "activate profile");
+        Equal(1, home.Left, "home deactivation count");
+        Equal(true, home.ExitTokenWasCancelled, "home cancellation signalled");
+        Equal(1, profile.Entered, "profile activation count");
+
+        Equal(true, await coordinator.NavigateAsync(profile), "same page activation idempotent");
+        Equal(1, profile.Entered, "same page not activated twice");
+
+        await coordinator.DisposeAsync();
+        Equal(1, profile.Left, "active page deactivated on shutdown");
+        Equal(true, profile.ExitTokenWasCancelled, "profile cancellation signalled");
+    }
+
+    private static void TestFeatureViewModelState()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "BloodrusherHomeVm", Guid.NewGuid().ToString("N"));
+        var home = new HomePageViewModel(
+            new CharacterService(new JsonCharacterRepository(new TestAppPaths(root))));
+        home.SetSlideIndex(99, 3);
+        Equal(2, home.SlideIndex, "home carousel index clamps");
+        home.AdvanceSlide(1, 3);
+        Equal(0, home.SlideIndex, "home carousel wraps");
+
+        var shop = new ShopPageViewModel();
+        shop.SelectCategory("Коины");
+        Equal("Коины", shop.SelectedCategory, "shop category changes");
+        shop.SelectCategory("invalid");
+        Equal("Коины", shop.SelectedCategory, "shop rejects unknown category");
+
+        var news = new NewsPageViewModel();
+        news.SelectCategory("События");
+        Equal("События", news.SelectedCategory, "news category changes");
+    }
 
     private sealed class TestAppPaths(string rootDirectory) : IAppPaths
     {
@@ -297,6 +362,8 @@ internal static class Program
     private static void Main()
     {
         TestArchitectureBoundaries();
+        TestPageLifecycleCoordinator().GetAwaiter().GetResult();
+        TestFeatureViewModelState();
 
         // Verify the new application foundation can be composed without WPF views.
         var viewModel = new TestViewModel();
