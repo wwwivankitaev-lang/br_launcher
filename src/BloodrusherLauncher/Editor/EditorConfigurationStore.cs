@@ -4,6 +4,8 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
 
 namespace BloodrusherLauncher.Editor;
 
@@ -49,18 +51,48 @@ public sealed class EditorConfiguration
 
 public sealed class EditorConfigurationStore
 {
-    private readonly string path = Path.Combine(
+    private readonly string fallbackPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "BloodrusherLauncher", "editor-layout.json");
+
+    public string? ProjectRoot
+    {
+        get
+        {
+            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+                if (Directory.Exists(Path.Combine(directory.FullName, "src", "BloodrusherLauncher")))
+                    return directory.FullName;
+            return null;
+        }
+    }
+
+    public string AssetDirectory => ProjectRoot == null
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BloodrusherLauncher", "EditorLayout")
+        : Path.Combine(ProjectRoot, "src", "BloodrusherLauncher", "Assets", "EditorLayout");
+
+    public string ResolveImagePath(string? storedPath)
+    {
+        if (string.IsNullOrWhiteSpace(storedPath)) return "";
+        if (Path.IsPathRooted(storedPath)) return storedPath;
+        return Path.Combine(AssetDirectory, storedPath.Replace('/', Path.DirectorySeparatorChar));
+    }
 
     public EditorConfiguration Load()
     {
         try
         {
+#if PLAYER_BUILD
+            var resource = Application.GetResourceStream(new Uri("/Assets/EditorLayout/editor-layout.json", UriKind.Relative));
+            if (resource == null) return new();
+            using (resource.Stream)
+                return JsonSerializer.Deserialize<EditorConfiguration>(resource.Stream) ?? new();
+#else
+            var path = ProjectRoot == null ? fallbackPath : Path.Combine(AssetDirectory, "editor-layout.json");
             if (!File.Exists(path)) return new();
             return JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new();
+#endif
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or UriFormatException)
         {
             return new();
         }
@@ -68,12 +100,25 @@ public sealed class EditorConfigurationStore
 
     public void Save(EditorConfiguration configuration)
     {
+        var path = ProjectRoot == null ? fallbackPath : Path.Combine(AssetDirectory, "editor-layout.json");
         var directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
         var temporary = path + ".tmp";
         File.WriteAllText(temporary, JsonSerializer.Serialize(configuration, new JsonSerializerOptions { WriteIndented = true }));
         if (File.Exists(path)) File.Replace(temporary, path, null);
         else File.Move(temporary, path);
+    }
+
+    public static void LoadPackagedImage(Image image, string relativePath)
+    {
+        var uri = new Uri("/Assets/EditorLayout/" + relativePath.Replace('\\', '/'), UriKind.Relative);
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.UriSource = uri;
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        image.Source = bitmap;
     }
 
     public static string CreateId(string category, string title, int index)

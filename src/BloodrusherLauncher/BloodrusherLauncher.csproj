@@ -18,9 +18,9 @@
   </PropertyGroup>
   <ItemGroup Condition="'$(LauncherEdition)' == 'Player'">
     <Compile Remove="MainWindow.Editor.cs" />
-    <Compile Remove="Editor\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Resource Include="Assets\EditorLayout\**\*" />
     <Resource Include="Assets\References\*.webp" />
     <Resource Include="Assets\Photos\*.webp" />
     <Resource Include="Assets\Leaves\*.webp" />

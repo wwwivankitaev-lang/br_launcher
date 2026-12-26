@@ -139,8 +139,9 @@ public partial class MainWindow
         if (editorConfiguration.Cards.TryGetValue(id, out var saved))
         {
             ApplySettings(registration, saved);
-            if (!string.IsNullOrWhiteSpace(saved.ImagePath) && File.Exists(saved.ImagePath) && registration.Images.FirstOrDefault() is Image savedImage)
-                SetEditorImage(savedImage, saved.ImagePath);
+            var savedImagePath = editorStore.ResolveImagePath(saved.ImagePath);
+            if (!string.IsNullOrWhiteSpace(savedImagePath) && File.Exists(savedImagePath) && registration.Images.FirstOrDefault() is Image savedImage)
+                SetEditorImage(savedImage, savedImagePath);
         }
     }
 
@@ -346,7 +347,7 @@ public partial class MainWindow
     private void ChooseEditorImage()
     {
         if (editing?.Images.FirstOrDefault() is not Image image) return;
-        var dialog = new OpenFileDialog { Title = "Выберите изображение", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.bmp" };
+        var dialog = new OpenFileDialog { Title = "Выберите изображение", Filter = "Изображения|*.png;*.jpg;*.jpeg;*.webp;*.bmp" };
         if (dialog.ShowDialog(this) != true) return;
         pendingImagePath = dialog.FileName;
         SetEditorImage(image, pendingImagePath);
@@ -436,12 +437,22 @@ public partial class MainWindow
         if (editing == null || workingSettings == null) return;
         if (pendingImagePath != null && editing.Images.FirstOrDefault() is Image image)
         {
-            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BloodrusherLauncher", "Artwork");
+            var directory = Path.Combine(editorStore.AssetDirectory, "Artwork");
             Directory.CreateDirectory(directory);
             var extension = Path.GetExtension(pendingImagePath);
-            var destination = Path.Combine(directory, editing.Id + extension);
-            File.Copy(pendingImagePath, destination, true);
-            workingSettings.ImagePath = destination;
+            string destination;
+            if (string.Equals(extension, ".webp", StringComparison.OrdinalIgnoreCase))
+            {
+                destination = Path.Combine(directory, editing.Id + ".png");
+                using var decoded = SixLabors.ImageSharp.Image.Load(pendingImagePath);
+                decoded.Save(destination, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+            }
+            else
+            {
+                destination = Path.Combine(directory, editing.Id + extension);
+                File.Copy(pendingImagePath, destination, true);
+            }
+            workingSettings.ImagePath = "Artwork/" + Path.GetFileName(destination);
             SetEditorImage(image, destination);
         }
         else if (editorConfiguration.Cards.TryGetValue(editing.Id, out var previous))
@@ -460,7 +471,8 @@ public partial class MainWindow
             ApplySettings(editing, originalSettings);
         if (editing != null && !keepChanges)
         {
-            if (originalSettings?.ImagePath is string path && File.Exists(path) && editing.Images.FirstOrDefault() is Image savedImage)
+            var path = editorStore.ResolveImagePath(originalSettings?.ImagePath);
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path) && editing.Images.FirstOrDefault() is Image savedImage)
                 SetEditorImage(savedImage, path);
             else
                 for (var i = 0; i < editing.Images.Count && i < originalImageSources.Count; i++)

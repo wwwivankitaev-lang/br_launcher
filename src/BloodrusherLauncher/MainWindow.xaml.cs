@@ -15,6 +15,7 @@ namespace BloodrusherLauncher;
 public partial class MainWindow : Window
 {
     private string activePage = "Главная";
+    private int visualPanelIndex;
     private string shopCategory = "Главная";
     private string newsCategory = "Новости";
     private string selectedTheme = "Кровавая";
@@ -817,6 +818,7 @@ private void Navigate(string page)
         editablePanels.Clear();
         nextPanelIndex = 0;
 #endif
+        visualPanelIndex = 0;
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
@@ -926,6 +928,8 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
         InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor);
 #if DEVELOPER_BUILD
         RegisterEditablePanel(border);
+#else
+        PanelLayoutRuntime.Apply(border, visualPanelIndex++);
 #endif
         return border;
     }
