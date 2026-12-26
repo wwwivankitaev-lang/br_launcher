@@ -69,10 +69,10 @@ private void Shop()
         var catalogue = new Grid { Margin = new Thickness(0), VerticalAlignment = VerticalAlignment.Stretch };
         catalogue.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         catalogue.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var tabs = ResponsiveGrid(5, 3, 2);
-        tabs.Margin = new Thickness(0, 0, 0, 10);
-        foreach (var tab in new[] { "Главная", "Привилегии", "Боевой пропуск", "Коины", "Другое" })
-            tabs.Children.Add(B(" "+tab+" ", (s,e) => { shopCategory = tab; RenderShopCategory(); }));
+        var tabs = CreateStandardTabGrid(
+            new[] { "Главная", "Привилегии", "Боевой пропуск", "Коины", "Другое" },
+            tab => { shopCategory = tab; RenderShopCategory(); },
+            tab => " " + tab + " ");
         catalogue.Children.Add(tabs);
 
         shopContent = new StackPanel();
