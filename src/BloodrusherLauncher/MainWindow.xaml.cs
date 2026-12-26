@@ -814,6 +814,7 @@ private void Navigate(string page)
                 profileSkinViewerRefreshOperation.Abort();
             profileSkinViewerRefreshOperation = null;
             ReleaseProfileSkinViewer();
+            ReleaseProfileCharacterControls();
         }
 
         // Home and Profile each build their own character-selector visual tree.
