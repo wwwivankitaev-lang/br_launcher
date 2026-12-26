@@ -722,7 +722,8 @@ private static ImageBrush PhotoBrush(string fileName)
         copy.HorizontalAlignment = HorizontalAlignment.Left;
         copy.MaxWidth = 330;
 
-        var settings = GetHomeArtworkSettings(id);\n        var artworkViewport = CreateArtworkViewport(art, copy, out var imageShade, out var artworkImage, settings, radius);
+        var settings = GetHomeArtworkSettings(id);
+        var artworkViewport = CreateArtworkViewport(art, copy, out var imageShade, out var artworkImage, settings, radius);
 
         var brightnessIn = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180))
         {
@@ -742,7 +743,8 @@ private static ImageBrush PhotoBrush(string fileName)
         border.ClipToBounds = false;
         border.BorderThickness = new Thickness(1);
         border.BorderBrush = line;
-        RegisterHomeArtworkCard(id, title, border, artworkImage, settings);\n        border.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
+        RegisterHomeArtworkCard(id, title, border, artworkImage, settings);
+        border.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
         border.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
         return border;
     }
