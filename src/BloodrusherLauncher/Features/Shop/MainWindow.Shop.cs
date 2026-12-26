@@ -41,8 +41,10 @@ private void Shop()
             BorderThickness = new Thickness(1),
             VerticalContentAlignment = VerticalAlignment.Center
         };
+        promo.Text = shopPageViewModel.PromoCode;
+        promo.TextChanged += (_, _) => shopPageViewModel.PromoCode = promo.Text;
         var promoAction = B("Активировать", (s,e) =>
-            ToastMsg(string.IsNullOrWhiteSpace(promo.Text) ? "Введите промокод" : "Промокод не найден (демо)"));
+            ToastMsg(string.IsNullOrWhiteSpace(shopPageViewModel.PromoCode) ? "Введите промокод" : "Промокод не найден (демо)"));
         promoAction.Margin = new Thickness(0);
         promoAction.MinWidth = 94;
         var promoRow = new Grid { Margin = new Thickness(0, 5, 0, 0) };
