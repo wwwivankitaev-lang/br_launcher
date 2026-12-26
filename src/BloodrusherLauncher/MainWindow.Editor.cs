@@ -250,7 +250,7 @@ public partial class MainWindow
 
     private void RegisterDetailsPanel()
     {
-        if (!editorMode || !detailsOpen) return;
+        if (!detailsOpen) return;
 
         var id = EditorConfigurationStore.CreateId(activePage, "details:" + detailsItemKey, 0);
         if (detailsEditablePanel == null || !editablePanels.Contains(detailsEditablePanel))
@@ -266,7 +266,7 @@ public partial class MainWindow
         var panel = detailsEditablePanel;
         panel.Id = id;
         RefreshPanelTargets(panel);
-        panel.EditButton!.Visibility = Visibility.Visible;
+        panel.EditButton!.Visibility = editorMode ? Visibility.Visible : Visibility.Collapsed;
 
         var settings = editorConfiguration.Cards.TryGetValue(id, out var saved)
             ? CloneSettings(saved)

@@ -818,8 +818,10 @@ private void Navigate(string page)
     {
 #if DEVELOPER_BUILD
         CloseEditor(false);
-        editablePanels.Clear();
+        if (detailsEditablePanel?.EditButton?.Parent is Panel detailsEditHost)
+            detailsEditHost.Children.Remove(detailsEditablePanel.EditButton);
         detailsEditablePanel = null;
+        editablePanels.Clear();
         nextPanelIndex = 0;
 #endif
         var profileNavigationTimer = page == "Профиль"
@@ -1218,7 +1220,7 @@ private void OpenDetails(string title, string body, string? itemKey = null)
         if (detailsOpen && !detailsClosing && wasVisible)
         {
 #if DEVELOPER_BUILD
-            if (editorMode) RegisterDetailsPanel();
+            RegisterDetailsPanel();
 #else
             PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
             detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
@@ -1254,7 +1256,7 @@ private void OpenDetails(string title, string body, string? itemKey = null)
         detailsClosing = false;
         detailsOpening = true;
 #if DEVELOPER_BUILD
-        if (editorMode) RegisterDetailsPanel();
+        RegisterDetailsPanel();
 #else
         PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
         detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
