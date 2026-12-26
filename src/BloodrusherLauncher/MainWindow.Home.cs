@@ -62,16 +62,21 @@ private void Home()
             Child = play,
             Tag = "PlayButtonHost",
             Background = Brushes.Transparent,
-            BorderBrush = Brushes.Transparent,
+            Background = null,
+            BorderBrush = null,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             CornerRadius = new CornerRadius(0),
             MinHeight = 68,
             Margin = new Thickness(0, 0, 8, 0),
             ClipToBounds = false,
-            Effect = null
+            Effect = null,
+            Focusable = false
         };
         play.Margin = new Thickness(0);
+#if DEVELOPER_BUILD
+        RegisterEditablePanel(playPanel);
+#endif
         status.Children.Add(playPanel);
 
         var homeCharacterSelector = BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68);
