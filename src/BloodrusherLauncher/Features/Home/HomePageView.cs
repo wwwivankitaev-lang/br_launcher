@@ -158,7 +158,10 @@ public sealed class HomePageView : UserControl
         var play = B("▶   Играть", (_, _) => context.HandlePlayClick());
         play.IsEnabled = true;
         play.ToolTip = "Проверить готовность к запуску Minecraft";
-        play.Style = (Style)FindResource("PrimaryButtonStyle");
+        // The shell owns Window.Resources. Resolve the style through the
+        // injected context because this view is built before it joins the
+        // window's resource tree.
+        play.Style = context.PrimaryButtonStyle();
         play.MinHeight = 68; play.FontSize = 17; play.FontWeight = FontWeights.Bold;
         play.Margin = new Thickness(0, 0, 8, 0);
         play.HorizontalAlignment = HorizontalAlignment.Stretch;
