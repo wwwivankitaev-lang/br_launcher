@@ -52,8 +52,8 @@ internal static class Program
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
         Equal(.07, ResponsiveMetrics.ParallaxTravelFraction, "parallax travel fraction");
         Equal(1.10, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
-        Near(.01, (ResponsiveMetrics.ArtworkOverscanScale - 1.0 - ResponsiveMetrics.ParallaxTravelFraction) / 2.0,
-            "one-percent artwork safety margin per edge");
+        if ((ResponsiveMetrics.ArtworkOverscanScale - 1.0 - ResponsiveMetrics.ParallaxTravelFraction) / 2.0 < .01)
+            throw new InvalidOperationException("Artwork overscan must retain at least 1% per edge before border allowance");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
