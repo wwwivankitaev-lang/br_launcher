@@ -735,7 +735,7 @@ private static ImageBrush PhotoBrush(string fileName)
 
         // Keep the outer border un-clipped so its hover glow remains visible.
         var border = C(artworkViewport, new Thickness(0), hover: true, scaleOnHover: true,
-            parallaxCoordinateRoot: artworkViewport);
+            parallaxCoordinateRoot: artworkViewport, interactionSettings: settings);
         border.Padding = new Thickness(0);
         border.Background = Brushes.Transparent;
         border.CornerRadius = new CornerRadius(radius);
