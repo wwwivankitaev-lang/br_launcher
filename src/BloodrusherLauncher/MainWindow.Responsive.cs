@@ -28,7 +28,61 @@ private UniformGrid ResponsiveGrid(int wideColumns, int compactColumns = 2, int 
         return new UniformGrid { Columns = wideColumns, Rows = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
-private void MainScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleResponsiveRefresh();
+private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, Func<string, string>? displayLabel = null)
+    {
+        const int columns = 4;
+        const int columnUnits = columns * 2;
+        var grid = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+
+        // Eight equal tracks let each tab occupy exactly one quarter of the
+        // available width. Incomplete rows are centered without stretching
+        // their buttons, so different tab counts keep the same proportions.
+        for (var i = 0; i < columnUnits; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+        var rowCount = Math.Max(1, (int)Math.Ceiling(labels.Length / (double)columns));
+        for (var row = 0; row < rowCount; row++)
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (var i = 0; i < labels.Length; i++)
+        {
+            var label = labels[i];
+            var row = i / columns;
+            var indexInRow = i % columns;
+            var itemsInRow = Math.Min(columns, labels.Length - row * columns);
+            var firstColumn = (columnUnits - itemsInRow * 2) / 2;
+            var button = B(displayLabel?.Invoke(label) ?? label,
+                (_, _) => onSelected(label));
+
+            button.Height = 38;
+            button.MinHeight = 38;
+            button.MaxHeight = 38;
+            button.MaxWidth = double.PositiveInfinity;
+            button.MinWidth = 0;
+            button.Margin = new Thickness(5, 0, 5, 8);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.VerticalAlignment = VerticalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.VerticalContentAlignment = VerticalAlignment.Center;
+
+            Grid.SetRow(button, row);
+            Grid.SetColumn(button, firstColumn + indexInRow * 2);
+            Grid.SetColumnSpan(button, 2);
+            grid.Children.Add(button);
+        }
+
+        return grid;
+    }
+
+    private void MainScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleResponsiveRefresh();
 
 private void ScheduleResponsiveRefresh()
     {
