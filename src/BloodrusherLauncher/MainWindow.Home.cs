@@ -108,6 +108,7 @@ private void Home()
         newsSection.Children.Add(newsTitle);
         var news = ResponsiveGrid(3, 2);
         news.Margin = new Thickness(0);
+        news.ClipToBounds = true;
         foreach (var n in new[] {
             ("СЕЗОН", "Новый сезон Battle Royale", "Сезонные боевые режимы"),
             ("ОБНОВЛЕНИЕ", "Генетика растений", "Новая система селекции"),
@@ -134,6 +135,7 @@ private void Home()
         modeSection.Children.Add(modeTitle);
         var modes = ResponsiveGrid(4, 2);
         modes.Margin = new Thickness(0);
+        modes.ClipToBounds = true;
         foreach (var m in new[] {
             ("laboratory", "Hub", "Лобби и навигация"),
             ("battle", "Anarchy", "Полная свобода"),
