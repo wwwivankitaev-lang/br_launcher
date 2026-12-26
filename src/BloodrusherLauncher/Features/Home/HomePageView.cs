@@ -581,5 +581,5 @@ private void UpdateHomeSlide()
 #else
         context.ApplyCarouselSlideSettings(homeHeroPanel!, homeSlideIndex);
 #endif
-    }    }
+    }
 }
