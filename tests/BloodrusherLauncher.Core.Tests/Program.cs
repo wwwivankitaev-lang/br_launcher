@@ -23,6 +23,12 @@ internal static class Program
         throw new InvalidOperationException($"{name}: expected {typeof(TException).Name}");
     }
 
+    private static void Near(double expected, double actual, string name, double tolerance = 1e-9)
+    {
+        if (!double.IsFinite(actual) || Math.Abs(expected - actual) > tolerance)
+            throw new InvalidOperationException($"{name}: expected {expected}, got {actual}");
+    }
+
     private static WriteableBitmap CreateSkin(int width = 64, int height = 64, bool slim = false)
     {
         var stride = width * 4;
@@ -46,9 +52,9 @@ internal static class Program
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
         Equal(1.10, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
         Equal(.07, ResponsiveMetrics.ParallaxTravelFraction, "parallax travel fraction");
-        Equal(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
+        Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
-        Equal(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
+        Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(double.NaN, 100.0), "invalid pointer fallback");
         foreach (var extent in new[] { 80.0, 100.0, 160.0, 320.0, 640.0, 1280.0, 1920.0 })
         {
