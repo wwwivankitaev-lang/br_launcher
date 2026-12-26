@@ -11,12 +11,12 @@ public partial class MainWindow
 {
     // HomePageView contains the long-lived home character selector owned by
     // MainWindow. Reuse the entire page container when navigating back to it.
-    private HomePageView? homePageView;
+    private readonly PageViewCache<HomePageView> homePageView = new();
 
     private void Home()
     {
-        homePageView ??= new HomePageView(pageContext, homePageViewModel);
-        PageContent.Children.Add(homePageView);
+        PageContent.Children.Add(homePageView.GetOrCreate(
+            () => new HomePageView(pageContext, homePageViewModel)));
     }
 
     private void HandlePlayClick()
