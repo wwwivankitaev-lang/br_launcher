@@ -52,6 +52,8 @@ public partial class MainWindow
     private Button? skinUploadButton;
     private TextBox? newCharacterNameInput;
     private bool profileCharacterOutsideClickHooked;
+    private double characterSelectorHeight = 44;
+    private int characterDropdownColumn = 1;
     private const int MaxLocalCharacters = 3;
     private enum CharacterPreviewState { NoActiveCharacter, ActiveCharacter }
     private CharacterPreviewState CurrentCharacterPreviewState =>
@@ -188,27 +190,33 @@ public partial class MainWindow
         encoder.Save(stream);
     }
 
-    private FrameworkElement BuildProfileCharacterControls()
+    private FrameworkElement BuildProfileCharacterControls(bool includeSkinUpload = true, bool homePlacement = false, double selectorHeight = 44)
     {
-        var actions = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+        var actions = new Grid { Margin = homePlacement ? new Thickness(0) : new Thickness(0, 12, 0, 0), ClipToBounds = false };
         actions.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
+        if (includeSkinUpload)
+            actions.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
         characterControlsRoot = actions;
+        characterSelectorHeight = selectorHeight;
+        characterDropdownColumn = homePlacement ? 0 : 1;
         if (!profileCharacterOutsideClickHooked)
         {
             PreviewMouseDown += ProfileCharacterOutsideClick;
             profileCharacterOutsideClickHooked = true;
         }
 
-        skinUploadButton = B("↑   Загрузить скин", (_, _) => UploadSkinForActiveCharacter());
-        skinUploadButton.Height = 44;
-        skinUploadButton.MinHeight = 44;
-        skinUploadButton.Margin = new Thickness(0, 0, 6, 0);
-        skinUploadButton.FontSize = 11;
-        skinUploadButton.VerticalAlignment = VerticalAlignment.Top;
-        actions.Children.Add(skinUploadButton);
-
+        skinUploadButton = null;
+        if (includeSkinUpload)
+        {
+            skinUploadButton = B("↑   Загрузить скин", (_, _) => UploadSkinForActiveCharacter());
+            skinUploadButton.Height = 44;
+            skinUploadButton.MinHeight = 44;
+            skinUploadButton.Margin = new Thickness(0, 0, 6, 0);
+            skinUploadButton.FontSize = 11;
+            skinUploadButton.VerticalAlignment = VerticalAlignment.Top;
+            actions.Children.Add(skinUploadButton);
+        }
         CreateCharacterDropdown();
         RefreshCharacterControls();
         return actions;
@@ -243,8 +251,9 @@ public partial class MainWindow
 
     private UIElement BuildCharacterSelectorContent()
     {
+        var avatarSize = characterSelectorHeight >= 60 ? 34d : 26d;
         var grid = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(avatarSize + 4) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -253,8 +262,8 @@ public partial class MainWindow
             : CreateEmptyCharacterHeadBitmap();
         var avatar = new Border
         {
-            Width = 26,
-            Height = 26,
+            Width = avatarSize,
+            Height = avatarSize,
             CornerRadius = new CornerRadius(5),
             Background = card,
             ClipToBounds = true,
@@ -262,7 +271,7 @@ public partial class MainWindow
         };
         grid.Children.Add(avatar);
 
-        var name = T(ActiveLocalCharacter?.Name ?? "Персонаж отсутствует", 10, true);
+        var name = T(ActiveLocalCharacter?.Name ?? "Персонаж отсутствует", characterSelectorHeight >= 60 ? 12 : 10, true);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(7, 0, 3, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -298,8 +307,8 @@ public partial class MainWindow
         var content = new StackPanel();
         characterDropdownButton = new Border
         {
-            Height = 44,
-            Padding = new Thickness(10, 5, 10, 5),
+            Height = characterSelectorHeight,
+            Padding = characterSelectorHeight >= 60 ? new Thickness(12, 8, 12, 8) : new Thickness(10, 5, 10, 5),
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand,
             Child = BuildCharacterSelectorContent()
@@ -333,7 +342,7 @@ public partial class MainWindow
         // instead of increasing the shared Grid row and pushing the right column down.
         characterDropdownOverlay = new Canvas
         {
-            Height = 44,
+            Height = characterSelectorHeight,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = false
@@ -345,7 +354,8 @@ public partial class MainWindow
         };
         characterDropdownPanel.Width = characterDropdownOverlay.ActualWidth;
         characterDropdownOverlay.Children.Add(characterDropdownPanel);
-        Grid.SetColumn(characterDropdownOverlay, 1);
+        Panel.SetZIndex(characterDropdownOverlay, 100);
+        Grid.SetColumn(characterDropdownOverlay, characterDropdownColumn);
         characterControlsRoot.Children.Add(characterDropdownOverlay);
     }
 
