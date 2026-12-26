@@ -49,7 +49,7 @@ internal static class InteractionEffects
             }
 
             glow.BeginAnimation(DropShadowEffect.BlurRadiusProperty,
-                new DoubleAnimation(6, EnterDuration));
+                new DoubleAnimation(14, EnterDuration));
             glow.BeginAnimation(DropShadowEffect.OpacityProperty,
                 new DoubleAnimation(.38, EnterDuration));
         }
