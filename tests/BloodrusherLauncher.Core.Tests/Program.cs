@@ -58,11 +58,6 @@ internal static class Program
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
         Near(1.785, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(double.NaN, 100.0), "invalid pointer fallback");
-        foreach (var extent in new[] { 80.0, 100.0, 160.0, 320.0, 640.0, 1280.0, 1920.0 })
-        {
-            var viewportExtent = extent;
-            var maximumTravel = Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, viewportExtent));
-        }
         Equal(true, ResponsiveMetrics.ShouldStackColumns(899), "compact columns");
         Equal(false, ResponsiveMetrics.ShouldStackColumns(900), "wide columns");
         Equal(1, ResponsiveMetrics.GetGridColumns(600, 4, 2, 1), "narrow grid");
