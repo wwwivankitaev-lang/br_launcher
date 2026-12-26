@@ -102,11 +102,13 @@ internal static class InteractionEffects
             if (width <= 0 || height <= 0) return;
 
             var point = e.GetPosition(border);
-            // Keep the existing 110% image overscan: maximum travel is 5% per edge.
+            // Keep a 0.5% viewport safety margin inside the 110% artwork overscan.
+            // The pointer still travels across the full card, but the image moves
+            // by at most 4.5% of the viewport in either direction.
             var normalizedX = Math.Clamp(point.X / width, 0.0, 1.0);
             var normalizedY = Math.Clamp(point.Y / height, 0.0, 1.0);
-            var targetX = (.5 - normalizedX) * width * .10;
-            var targetY = (.5 - normalizedY) * height * .10;
+            var targetX = (.5 - normalizedX) * width * .09;
+            var targetY = (.5 - normalizedY) * height * .09;
             parallax.SetTarget(targetX, targetY);
         };
     }
