@@ -1,4 +1,5 @@
 using Bloodrusher.Application.Common;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Bloodrusher.Application.Settings;
