@@ -53,7 +53,7 @@ internal static class Program
         foreach (var extent in new[] { 80.0, 100.0, 160.0, 320.0, 640.0, 1280.0, 1920.0 })
         {
             var viewportExtent = extent - 2.0; // one-pixel border on each side
-            var availableOverscan = viewportExtent * (ArtworkOverscanScale - 1.0) / 2.0;
+            var availableOverscan = viewportExtent * (ResponsiveMetrics.ArtworkOverscanScale - 1.0) / 2.0;
             var maximumTravel = Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, extent));
             if (maximumTravel > availableOverscan - 1.0)
                 throw new InvalidOperationException($"Parallax coverage failed at {extent}px: travel {maximumTravel:F3}px, safe overscan {availableOverscan - 1.0:F3}px");
