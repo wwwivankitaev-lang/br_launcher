@@ -447,7 +447,8 @@ public partial class MainWindow
             {
                 destination = Path.Combine(directory, editing.Id + ".png");
                 using var decoded = SixLabors.ImageSharp.Image.Load(pendingImagePath);
-                decoded.Save(destination, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+                using var output = File.Create(destination);
+                decoded.Save(output, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
             }
             else
             {

@@ -15,7 +15,9 @@ namespace BloodrusherLauncher;
 public partial class MainWindow : Window
 {
     private string activePage = "Главная";
+#if !DEVELOPER_BUILD
     private int visualPanelIndex;
+#endif
     private string shopCategory = "Главная";
     private string newsCategory = "Новости";
     private string selectedTheme = "Кровавая";
@@ -818,7 +820,9 @@ private void Navigate(string page)
         editablePanels.Clear();
         nextPanelIndex = 0;
 #endif
+#if !DEVELOPER_BUILD
         visualPanelIndex = 0;
+#endif
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
