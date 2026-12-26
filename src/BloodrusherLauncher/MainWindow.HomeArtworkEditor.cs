@@ -15,6 +15,7 @@ namespace BloodrusherLauncher;
 internal sealed class CardInteractionSettings
 {
     public double ImageScale { get; set; } = 1.24;
+    public double ImageHoverScale { get; set; } = 1.0;
     public double RestScale { get; set; } = 0.98;
     public double HoverScale { get; set; } = 1.0;
     public double ParallaxTravelFraction { get; set; } = 0.07;
@@ -38,6 +39,7 @@ public partial class MainWindow
     private TextBlock? homeArtworkEditorTitle;
     private TextBlock? homeArtworkImagePath;
     private Slider? homeArtworkImageScale;
+    private Slider? homeArtworkImageHoverScale;
     private Slider? homeArtworkRestScale;
     private Slider? homeArtworkHoverScale;
     private Slider? homeArtworkParallax;
@@ -67,6 +69,7 @@ public partial class MainWindow
     private static CardInteractionSettings NormalizeArtworkSettings(CardInteractionSettings settings)
     {
         settings.ImageScale = Math.Clamp(settings.ImageScale, 1.0, 1.8);
+        settings.ImageHoverScale = Math.Clamp(settings.ImageHoverScale, 1.0, 1.25);
         settings.RestScale = Math.Clamp(settings.RestScale, 0.90, 1.0);
         settings.HoverScale = Math.Clamp(settings.HoverScale, 0.90, 1.10);
         settings.ParallaxTravelFraction = Math.Clamp(settings.ParallaxTravelFraction, 0.0, 0.15);
@@ -132,6 +135,7 @@ public partial class MainWindow
             ? "Используется стандартное изображение"
             : Path.GetFileName(visual.Settings.ImagePath);
         homeArtworkImageScale!.Value = visual.Settings.ImageScale;
+        homeArtworkImageHoverScale!.Value = visual.Settings.ImageHoverScale;
         homeArtworkRestScale!.Value = visual.Settings.RestScale;
         homeArtworkHoverScale!.Value = visual.Settings.HoverScale;
         homeArtworkParallax!.Value = visual.Settings.ParallaxTravelFraction;
@@ -169,7 +173,8 @@ public partial class MainWindow
         imageColumn.Children.Add(homeArtworkImagePath);
         controls.Children.Add(imageColumn);
 
-        homeArtworkImageScale = AddArtworkSlider(controls, "Размер изображения", 1.0, 1.8, 1.24, "0.00×");
+        homeArtworkImageScale = AddArtworkSlider(controls, "Начальный размер изображения", 1.0, 1.8, 1.24, "0.00×");
+        homeArtworkImageHoverScale = AddArtworkSlider(controls, "Увеличение изображения при наведении", 1.0, 1.25, 1.0, "0.00×");
         homeArtworkRestScale = AddArtworkSlider(controls, "Размер без наведения", 0.90, 1.0, 0.98, "0%");
         homeArtworkHoverScale = AddArtworkSlider(controls, "Размер при наведении", 0.90, 1.10, 1.0, "0%");
         homeArtworkParallax = AddArtworkSlider(controls, "Сила параллакса", 0.0, 0.15, 0.07, "0.0%");
@@ -229,17 +234,19 @@ public partial class MainWindow
     private void ApplyHomeArtworkSettings(string id)
     {
         if (!homeArtworkCards.TryGetValue(id, out var visual) ||
-            homeArtworkImageScale == null || homeArtworkRestScale == null ||
+            homeArtworkImageScale == null || homeArtworkImageHoverScale == null || homeArtworkRestScale == null ||
             homeArtworkHoverScale == null || homeArtworkParallax == null) return;
 
         visual.Settings.ImageScale = homeArtworkImageScale.Value;
+        visual.Settings.ImageHoverScale = homeArtworkImageHoverScale.Value;
         visual.Settings.RestScale = homeArtworkRestScale.Value;
         visual.Settings.HoverScale = Math.Max(homeArtworkRestScale.Value, homeArtworkHoverScale.Value);
         visual.Settings.ParallaxTravelFraction = homeArtworkParallax.Value;
         if (visual.Image.RenderTransform is ScaleTransform imageScale)
         {
-            imageScale.ScaleX = visual.Settings.ImageScale;
-            imageScale.ScaleY = visual.Settings.ImageScale;
+            var imageTargetScale = visual.Settings.ImageScale * (visual.Border.IsMouseOver ? visual.Settings.ImageHoverScale : 1.0);
+            imageScale.ScaleX = imageTargetScale;
+            imageScale.ScaleY = imageTargetScale;
         }
         if (visual.Border.RenderTransform is ScaleTransform cardScale)
         {
@@ -305,6 +312,7 @@ public partial class MainWindow
             _ => "laboratory"
         }) as ImageBrush)?.ImageSource;
         visual.Settings.ImageScale = 1.24;
+        visual.Settings.ImageHoverScale = 1.0;
         visual.Settings.RestScale = 0.98;
         visual.Settings.HoverScale = 1.0;
         visual.Settings.ParallaxTravelFraction = 0.07;
