@@ -13,6 +13,7 @@ namespace BloodrusherLauncher;
 public partial class MainWindow : Window
 {
     private Border? newsHeroPanel;
+    private Grid? newsTabs;
 
 private void News()
     {
@@ -37,17 +38,28 @@ private void News()
         newsHeroPanel.Height = 312;
         newsHeroPanel.VerticalAlignment = VerticalAlignment.Top;
         PageContent.Children.Add(newsHeroPanel);
-        var tabs = CreateStandardTabGrid(
+        newsTabs = CreateStandardTabGrid(
             new[] { "Новости", "Обновления", "События", "Объявления" },
             tab => { newsCategory = tab; RenderNewsCategory(); });
-        PageContent.Children.Add(tabs);
-        newsContent = ResponsiveGrid(2, 2, 1);
-        // Keep the 2x2 card geometry fixed for every news category. When a
-        // category contains only two entries, the second row stays empty
-        // instead of letting UniformGrid enlarge the remaining cards.
-        newsContent.Columns = 2;
-        newsContent.Rows = 2;
-        newsContent.Tag = "FillRemainingSpace";
+        // The tab strip is a fixed design-canvas element, not a flexible section.
+        newsTabs.Height = 46;
+        newsTabs.VerticalAlignment = VerticalAlignment.Top;
+        PageContent.Children.Add(newsTabs);
+
+        // A Grid with two explicit star rows never recalculates card dimensions
+        // from the number of items. Missing entries simply leave empty cells.
+        newsContent = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            ClipToBounds = false,
+            Margin = new Thickness(0)
+        };
+        newsContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        newsContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        newsContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        newsContent.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        newsContent.Tag = "FixedNewsCardGrid";
         PageContent.Children.Add(newsContent);
         RenderNewsCategory();
     }
@@ -64,14 +76,19 @@ private void RenderNewsCategory()
                 ("Обновление 1.4.0", "Изменения игрового процесса и исправления."),
                 ("Турнир Battle Royale", "Прими участие в соревновании."), ("Технические работы", "Информация о состоянии серверов.") }
         };
-        foreach (var item in entries)
+        for (var i = 0; i < entries.Length && i < 4; i++)
         {
+            var item = entries[i];
             var key = item.Item1.Contains("Зимний") ? "winter" : item.Item1.Contains("Генетика") ? "genetics" :
                 item.Item1.Contains("Battle") || item.Item1.Contains("Сезон") || item.Item1.Contains("Турнир") ? "battle" : "laboratory";
             var newsCard = CreateArtworkCard(key, newsCategory.ToUpper(), item.Item1, item.Item2,
                 () => OpenDetails(item.Item1, item.Item2 + "\n\nПолный текст публикации будет загружаться из новостной системы.",
                     "news-detail:" + newsCategory + ":" + item.Item1));
             newsCard.Uid = "news-card:" + newsCategory + ":" + item.Item1;
+            newsCard.HorizontalAlignment = HorizontalAlignment.Stretch;
+            newsCard.VerticalAlignment = VerticalAlignment.Stretch;
+            Grid.SetRow(newsCard, i / 2);
+            Grid.SetColumn(newsCard, i % 2);
             newsContent.Children.Add(newsCard);
         }
 #if DEVELOPER_BUILD
