@@ -669,6 +669,22 @@ private static ImageBrush PhotoBrush(string fileName)
         };
         parallaxLayer.Children.Add(image);
 
+        // The artwork gets its own hover scale inside the clipped viewport.
+        // This keeps the image zoom synchronized with the outer card instead
+        // of scaling only the card frame while the artwork remains visually static.
+        var artworkScaleLayer = new Grid
+        {
+            Tag = "CardArtworkScale",
+            ClipToBounds = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = new ScaleTransform(
+                ResponsiveMetrics.CardRestScale,
+                ResponsiveMetrics.CardRestScale)
+        };
+        artworkScaleLayer.Children.Add(parallaxLayer);
+
         imageShade = new Border
         {
             Background = Brushes.Black,
@@ -683,7 +699,7 @@ private static ImageBrush PhotoBrush(string fileName)
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch
         };
-        viewport.Children.Add(parallaxLayer);
+        viewport.Children.Add(artworkScaleLayer);
         viewport.Children.Add(imageShade);
         viewport.Children.Add(overlay);
 
