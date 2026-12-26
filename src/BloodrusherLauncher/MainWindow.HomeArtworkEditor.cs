@@ -14,6 +14,7 @@ namespace BloodrusherLauncher;
 
 internal sealed class CardInteractionSettings
 {
+    public CardInteractionSettings() { }
     public double ImageScale { get; set; } = 1.24;
     public double ImageHoverScale { get; set; } = 1.0;
     public double RestScale { get; set; } = 0.98;
