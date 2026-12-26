@@ -245,6 +245,8 @@ public partial class MainWindow
         if (visual.Image.RenderTransform is ScaleTransform imageScale)
         {
             var imageTargetScale = visual.Settings.ImageScale * (visual.Border.IsMouseOver ? visual.Settings.ImageHoverScale : 1.0);
+            imageScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            imageScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
             imageScale.ScaleX = imageTargetScale;
             imageScale.ScaleY = imageTargetScale;
         }
