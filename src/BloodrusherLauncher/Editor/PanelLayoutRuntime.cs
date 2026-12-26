@@ -150,7 +150,9 @@ internal static class PanelLayoutRuntime
         else
         {
             card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
-            card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+            card.Height = settings.PanelHeight > 0
+                ? settings.PanelHeight
+                : card.Name == "NewsHeroPanel" ? 312 : double.NaN;
         }
 
         if (!preserveRootTransform)
