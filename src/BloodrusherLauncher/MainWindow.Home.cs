@@ -62,7 +62,6 @@ private void Home()
             Child = play,
             Tag = "PlayButtonHost",
             Background = Brushes.Transparent,
-            Background = Brushes.Transparent,
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
