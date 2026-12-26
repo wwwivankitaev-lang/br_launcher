@@ -597,9 +597,6 @@ private void RenderShopCategory()
             grid.Children.Add(CreateShopProductCard(p.Item1, p.Item2, p.Item3, art));
         }
         shopContent.Children.Add(grid);
-#if DEVELOPER_BUILD
         context.RefreshPageLayout();
-#else
-        context.RefreshPageLayout();
-#endif
-    }}
+    }
+}
