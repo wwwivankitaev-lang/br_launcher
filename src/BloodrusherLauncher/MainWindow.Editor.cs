@@ -608,7 +608,9 @@ public partial class MainWindow
             else if (!panel.IsButtonHost && !panel.IsSelectorHost)
             {
                 panel.Card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
-                panel.Card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+                panel.Card.Height = settings.PanelHeight > 0
+                    ? settings.PanelHeight
+                    : panel.Card.Name == "NewsHeroPanel" ? 312 : double.NaN;
             }
             if (panel.IsDetails)
             {
