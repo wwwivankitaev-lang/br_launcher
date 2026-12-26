@@ -411,7 +411,7 @@ public partial class MainWindow
             }
         }
 
-        if (!panel.IsButtonHost && !panel.IsSelectorHost && panel.HasCardHover)
+        if (!panel.IsButtonHost && !panel.IsSelectorHost && !panel.IsNewsCategoryCard && panel.HasCardHover)
         {
             AddSlider(body, "Размер панели без наведения", .80, 1.10, settings.CardRestScale,
                 v => { settings.CardRestScale = v; ApplySettings(panel, settings); });
