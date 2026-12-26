@@ -590,7 +590,7 @@ public partial class MainWindow : Window
     private StackPanel? shopContent;
 
     // NEWS — wide seasonal feature, category tabs and two-column article grid.
-    private UniformGrid? newsContent;
+    private Grid? newsContent;
 
     // SETTINGS — two-column card layout similar to the supplied screen.
 
