@@ -492,6 +492,9 @@ private Border CreateShopProductCard(string name, string description, string pri
             new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
         cardBorder.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(0.14, TimeSpan.FromMilliseconds(160)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+#if DEVELOPER_BUILD
+        RegisterEditablePanel(cardBorder);
+#endif
         return cardBorder;
     }
 
