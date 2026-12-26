@@ -6,7 +6,10 @@ public static class ResponsiveMetrics
     public const double CardHoverScale = 1.0;
     public const double ParallaxTravelFraction = 0.07;
     // Reserve the full parallax travel plus 1% of the viewport beyond each edge.
-    public const double ArtworkOverscanScale = 1.0 + ParallaxTravelFraction + 0.02;
+    // Include the 1px border inset on both sides: overscan is measured inside the clipped viewport,
+    // while parallax travel is measured against the outer card. 110% guarantees >=1% inner-viewport
+    // coverage after the full 3.5% travel, including the smallest supported cards.
+    public const double ArtworkOverscanScale = 1.10;
 
     public static double GetParallaxOffset(double normalizedPointer, double extent)
     {
