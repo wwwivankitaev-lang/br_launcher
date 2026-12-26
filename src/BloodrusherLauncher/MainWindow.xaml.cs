@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -29,9 +30,7 @@ public partial class MainWindow : Window
 #if DEVELOPER_BUILD
     private bool detailsOpening;
 #endif
-#if DEVELOPER_BUILD
     private bool carouselEditingLocked;
-#endif
     private int homeSlideIndex;
     private bool carouselTransitioning;
     private bool disableCardHover;
