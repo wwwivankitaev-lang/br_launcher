@@ -63,6 +63,34 @@ public sealed class EditorConfigurationStore
     // This folder can be copied to the developer or player build without rebuilding.
     public string AssetDirectory => Path.Combine(AppContext.BaseDirectory, "EditorLayout");
 
+    private string? LegacyAssetDirectory
+    {
+        get
+        {
+            for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
+            {
+                var candidate = Path.Combine(directory.FullName, "src", "BloodrusherLauncher", "Assets", "EditorLayout");
+                if (Directory.Exists(candidate) && !string.Equals(candidate, AssetDirectory, StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+            }
+            return null;
+        }
+    }
+
+    private void MigrateLegacyAssets()
+    {
+        var legacy = LegacyAssetDirectory;
+        if (legacy == null) return;
+        foreach (var source in Directory.EnumerateFiles(legacy, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(legacy, source);
+            var destination = Path.Combine(AssetDirectory, relative);
+            if (File.Exists(destination)) continue;
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            File.Copy(source, destination);
+        }
+    }
+
     public string ResolveImagePath(string? storedPath)
     {
         if (string.IsNullOrWhiteSpace(storedPath)) return "";
@@ -74,6 +102,7 @@ public sealed class EditorConfigurationStore
     {
         try
         {
+            MigrateLegacyAssets();
             var path = Path.Combine(AssetDirectory, "editor-layout.json");
             if (File.Exists(path))
                 return JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new();
