@@ -657,8 +657,8 @@ private static ImageBrush PhotoBrush(string fileName)
             RenderTransformOrigin = new Point(.5, .5),
             Tag = "ResponsiveArtwork",
             RenderTransform = new ScaleTransform(
-                ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkInitialScale,
-                ResponsiveMetrics.ArtworkOverscanScale * ResponsiveMetrics.ArtworkInitialScale)
+                ResponsiveMetrics.ArtworkScale,
+                ResponsiveMetrics.ArtworkScale)
         };
 
         var parallaxLayer = new Grid
