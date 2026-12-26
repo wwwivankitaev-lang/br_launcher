@@ -25,7 +25,7 @@ public partial class MainWindow
         public required List<Image> Images { get; set; }
         public required List<Button> Buttons { get; set; }
         public bool HasCardHover { get; init; }
-        public bool HasParallax { get; init; }
+        public bool HasParallax { get; set; }
         public Button? EditButton { get; set; }
     }
 
