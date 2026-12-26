@@ -116,7 +116,6 @@ public sealed class HomePageView : UserControl
     private void OpenDetails(string title, string body, string? key = null) => context.OpenDetails(title, body, key);
 
     private void Build()
-    {private void Build()
     {
         context.EnsureLocalCharactersLoaded();
         homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch };
