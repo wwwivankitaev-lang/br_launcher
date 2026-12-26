@@ -8,7 +8,7 @@ public partial class MainWindow
     private void EnsureLocalCharactersLoaded()
         => profileWorkspace.EnsureCharactersLoaded();
 
-    private FrameworkElement BuildHomeCharacterControls()
+    private FrameworkElement GetHomeCharacterSelector()
     {
         homeCharacterSelector.Configure(
             showSkinUpload: false,
