@@ -179,6 +179,11 @@ public partial class MainWindow
         homeArtworkHoverScale = AddArtworkSlider(controls, "Размер при наведении", 0.90, 1.10, 1.0, "0%");
         homeArtworkParallax = AddArtworkSlider(controls, "Сила параллакса", 0.0, 0.15, 0.07, "0.0%");
         root.Children.Add(controls);
+        root.Children.Add(new TextBlock
+        {
+            Text = "Предпросмотр применяется сразу. Нажмите «Сохранить настройки», чтобы оставить значения после перезапуска.",
+            Foreground = muted, FontSize = 9, Margin = new Thickness(0, 2, 0, 0)
+        });
 
         var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 8, 0, 0) };
@@ -240,7 +245,9 @@ public partial class MainWindow
         visual.Settings.ImageScale = homeArtworkImageScale.Value;
         visual.Settings.ImageHoverScale = homeArtworkImageHoverScale.Value;
         visual.Settings.RestScale = homeArtworkRestScale.Value;
-        visual.Settings.HoverScale = Math.Max(homeArtworkRestScale.Value, homeArtworkHoverScale.Value);
+        if (homeArtworkHoverScale.Value < homeArtworkRestScale.Value)
+            homeArtworkHoverScale.Value = homeArtworkRestScale.Value;
+        visual.Settings.HoverScale = homeArtworkHoverScale.Value;
         visual.Settings.ParallaxTravelFraction = homeArtworkParallax.Value;
         if (visual.Image.RenderTransform is ScaleTransform imageScale)
         {
