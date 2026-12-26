@@ -12,6 +12,8 @@ namespace BloodrusherLauncher;
 
 public partial class MainWindow : Window
 {
+    private Border? newsHeroPanel;
+
 private void News()
     {
         var hero = new Grid { MinHeight = 154, ClipToBounds = true, Background = ArtworkBrush("arena") };
@@ -28,7 +30,13 @@ private void News()
         heroCopy.VerticalAlignment = VerticalAlignment.Top;
         heroCopy.HorizontalAlignment = HorizontalAlignment.Left;
         hero.Children.Add(heroCopy);
-        PageContent.Children.Add(C(hero, new Thickness(0)));
+        newsHeroPanel = C(hero, new Thickness(0));
+        newsHeroPanel.Name = "NewsHeroPanel";
+        // Match the reference news layout: the banner keeps a fixed design-canvas
+        // height. Spare viewport space belongs to the card grid, not the banner.
+        newsHeroPanel.Height = 312;
+        newsHeroPanel.VerticalAlignment = VerticalAlignment.Top;
+        PageContent.Children.Add(newsHeroPanel);
         var tabs = CreateStandardTabGrid(
             new[] { "Новости", "Обновления", "События", "Объявления" },
             tab => { newsCategory = tab; RenderNewsCategory(); });
