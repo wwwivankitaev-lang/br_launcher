@@ -78,11 +78,17 @@ internal static class InteractionEffects
         var parallax = parallaxTargets.Count == 0
             ? null
             : new ParallaxController(parallaxTargets);
+        // Scale the artwork viewport's inner visual in lockstep with the card.
+        // The card transform scales the whole control; this explicit inner
+        // transform also zooms the artwork relative to its clipped viewport.
+        var artworkScales = FindArtworkScaleTransforms(border).ToArray();
 
         border.MouseEnter += (_, _) =>
         {
             border.BorderBrush = hoverBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+            foreach (var artworkScale in artworkScales)
+                AnimateScale(artworkScale, ResponsiveMetrics.CardHoverScale, EnterDuration);
             ShowGlow();
         };
 
@@ -90,6 +96,8 @@ internal static class InteractionEffects
         {
             border.BorderBrush = idleBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+            foreach (var artworkScale in artworkScales)
+                AnimateScale(artworkScale, ResponsiveMetrics.CardRestScale, LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
         };
@@ -111,6 +119,19 @@ internal static class InteractionEffects
             var targetY = (.5 - normalizedY) * height * .09;
             parallax.SetTarget(targetX, targetY);
         };
+    }
+
+    private static IEnumerable<ScaleTransform> FindArtworkScaleTransforms(DependencyObject root)
+    {
+        if (root is FrameworkElement element &&
+            string.Equals(element.Tag as string, "CardArtworkScale", StringComparison.Ordinal) &&
+            element.RenderTransform is ScaleTransform scale)
+            yield return scale;
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+            foreach (var transform in FindArtworkScaleTransforms(VisualTreeHelper.GetChild(root, i)))
+                yield return transform;
     }
 
     internal static void AttachScaleHover(FrameworkElement element)
