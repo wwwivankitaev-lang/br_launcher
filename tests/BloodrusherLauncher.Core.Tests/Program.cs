@@ -101,6 +101,36 @@ internal static class Program
         Equal(true, profile.ExitTokenWasCancelled, "profile cancellation signalled");
     }
 
+    private static void TestPageViewCacheOwnership()
+    {
+        var cache = new PageViewCache<UserControl>();
+        var factoryCalls = 0;
+
+        UserControl CreateView()
+        {
+            factoryCalls++;
+            return new UserControl();
+        }
+
+        var firstView = cache.GetOrCreate(CreateView);
+        var firstHost = new Grid();
+        firstHost.Children.Add(firstView);
+        firstHost.Children.Remove(firstView);
+
+        // A navigation round trip must return the exact same root after it
+        // has been detached, rather than wrapping persistent child controls
+        // in a second logical tree.
+        var returnedView = cache.GetOrCreate(CreateView);
+        Equal(1, factoryCalls, "cached page view factory called once");
+        Equal(true, ReferenceEquals(firstView, returnedView), "cached page view identity is stable");
+
+        var nextHost = new Grid();
+        nextHost.Children.Add(returnedView);
+        Equal(true, ReferenceEquals(nextHost, LogicalTreeHelper.GetParent(returnedView)),
+            "cached page view can be reattached after navigation");
+        nextHost.Children.Remove(returnedView);
+    }
+
     private static void TestFeatureViewModelState()
     {
         var root = Path.Combine(Path.GetTempPath(), "BloodrusherHomeVm", Guid.NewGuid().ToString("N"));
@@ -379,6 +409,7 @@ internal static class Program
     {
         TestArchitectureBoundaries();
         TestPageLifecycleCoordinator().GetAwaiter().GetResult();
+        TestPageViewCacheOwnership();
         TestFeatureViewModelState();
 
         // Verify the new application foundation can be composed without WPF views.
