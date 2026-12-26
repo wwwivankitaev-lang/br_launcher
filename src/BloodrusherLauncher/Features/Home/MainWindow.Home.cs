@@ -9,6 +9,10 @@ namespace BloodrusherLauncher;
 
 public partial class MainWindow
 {
+    // HomePageView contains the long-lived home character selector owned by
+    // MainWindow. Reuse the entire page container when navigating back to it.
+    private HomePageView? homePageView;
+
     private void Home()
     {
         homePageView ??= new HomePageView(pageContext, homePageViewModel);
