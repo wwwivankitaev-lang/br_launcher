@@ -156,3 +156,15 @@ Feature views receive `LauncherPageContext`, an explicit presentation boundary f
 The shell only composes the workspace's preview and selector into `ProfilePageView`, forwards theme/window lifecycle signals, and retains the separate Home selector. The workspace writes each imported skin to a unique immutable filename before updating character metadata, so a failed metadata update does not overwrite the previously active skin.
 
 The remaining extraction work is narrower: replace the broad shared `LauncherPageContext` with smaller feature-specific presentation contracts and move the WPF-specific preview/selector implementation into separate files only if that reduces coupling without obscuring ownership. Do this without changing the existing visual design or user-facing behavior.
+
+
+### WPF visual-tree ownership and page reuse
+
+WPF controls have exactly one logical/visual parent at a time. A page may be recreated only when all controls in its new tree are newly created or explicitly detached from their previous parent. The shell currently supplies persistent controls to two pages:
+
+- Home receives the one `homeCharacterSelector` instance owned by `MainWindow`.
+- Profile receives `MinecraftCharacterPreview` and its `CharacterSelectorView` from `ProfileCharacterWorkspace`.
+
+The Home and Profile root views are kept in `PageViewCache<TView>` and reattached when their route is activated. Other page views are safe to recreate because they construct their own controls and do not receive parented UI elements from the shell. In `LauncherPageContext`, methods that return brushes or newly-created controls are factories; `GetHomeCharacterSelector` is deliberately different and returns the same shell-owned element. Do not add further shared `FrameworkElement` instances to page context without also defining their single owner and page reuse/detachment policy.
+
+The WPF test suite verifies that a cached page root is created once and can be detached from one `Panel` and reattached to another without a logical-parent exception.
