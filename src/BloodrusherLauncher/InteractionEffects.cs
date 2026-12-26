@@ -17,7 +17,8 @@ internal static class InteractionEffects
     private static readonly TimeSpan LeaveDuration = TimeSpan.FromMilliseconds(160);
 
     internal static void AttachCardHover(Border border, Brush idleBorder, Brush hoverBorder, bool enabled,
-        IReadOnlyList<FrameworkElement> parallaxTargets, bool scaleOnHover = true, Color? glowColor = null)
+        IReadOnlyList<FrameworkElement> parallaxTargets, bool scaleOnHover = true, Color? glowColor = null,
+        FrameworkElement? parallaxCoordinateRoot = null, CardInteractionSettings? interactionSettings = null)
     {
         if (!enabled) return;
 
@@ -82,14 +83,14 @@ internal static class InteractionEffects
         border.MouseEnter += (_, _) =>
         {
             border.BorderBrush = hoverBorder;
-            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+            if (scale != null) AnimateScale(scale, interactionSettings?.HoverScale ?? ResponsiveMetrics.CardHoverScale, EnterDuration);
             ShowGlow();
         };
 
         border.MouseLeave += (_, _) =>
         {
             border.BorderBrush = idleBorder;
-            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+            if (scale != null) AnimateScale(scale, interactionSettings?.RestScale ?? ResponsiveMetrics.CardRestScale, LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
         };
@@ -97,24 +98,20 @@ internal static class InteractionEffects
         if (parallax == null) return;
         border.MouseMove += (_, e) =>
         {
-            // Measure travel against the actual clipped artwork viewport, not
-            // the outer card border. The image overscan and translation must use
-            // the same dimensions or a thin uncovered strip can appear at an edge.
-            var viewport = parallaxTargets[0];
-            var cardWidth = border.ActualWidth;
-            var cardHeight = border.ActualHeight;
+            // Measure pointer movement in the stable, clipped artwork viewport.
+            // parallaxTargets[0] is the translated visual layer, so using it as
+            // the coordinate root would make pointer coordinates move with the
+            // parallax transform and feed the previous offset back into the input.
+            var viewport = parallaxCoordinateRoot ?? parallaxTargets[0];
             var viewportWidth = viewport.ActualWidth;
             var viewportHeight = viewport.ActualHeight;
-            if (cardWidth <= 0 || cardHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) return;
+            if (viewportWidth <= 0 || viewportHeight <= 0) return;
 
-            // Normalize against the exact clipped viewport that owns the
-            // parallax translation, not the outer border (whose border thickness
-            // and hover transform make its coordinate space slightly different).
             var point = e.GetPosition(viewport);
             var normalizedX = Math.Clamp(point.X / viewportWidth, 0.0, 1.0);
             var normalizedY = Math.Clamp(point.Y / viewportHeight, 0.0, 1.0);
-            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, viewportWidth);
-            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight);
+            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, viewportWidth, interactionSettings?.ParallaxTravelFraction ?? ResponsiveMetrics.ParallaxTravelFraction);
+            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight, interactionSettings?.ParallaxTravelFraction ?? ResponsiveMetrics.ParallaxTravelFraction);
             parallax.SetTarget(targetX, targetY);
         };
     }

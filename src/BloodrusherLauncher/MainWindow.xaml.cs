@@ -641,7 +641,13 @@ private static ImageBrush PhotoBrush(string fileName)
         return brush;
     }
 
+    // Compatibility overload for existing non-home pages (news and shop).
     private Grid CreateArtworkViewport(string art, UIElement overlay, out Border imageShade, double radius = 12)
+    {
+        return CreateArtworkViewport(art, overlay, out imageShade, out _, new CardInteractionSettings(), radius);
+    }
+
+    private Grid CreateArtworkViewport(string art, UIElement overlay, out Border imageShade, out Image artworkImage, CardInteractionSettings settings, double radius = 12)
     {
         // Every photo-backed card uses the same cover behavior. The viewport owns
         // the final bounds; the image always covers those bounds and excess is cropped.
@@ -656,8 +662,10 @@ private static ImageBrush PhotoBrush(string fileName)
             VerticalAlignment = VerticalAlignment.Stretch,
             RenderTransformOrigin = new Point(.5, .5),
             Tag = "ResponsiveArtwork",
-            RenderTransform = new ScaleTransform(ResponsiveMetrics.ArtworkOverscanScale, ResponsiveMetrics.ArtworkOverscanScale)
+            RenderTransform = new ScaleTransform(settings.ImageScale, settings.ImageScale)
         };
+
+        artworkImage = image;
 
         var parallaxLayer = new Grid
         {
@@ -705,7 +713,13 @@ private static ImageBrush PhotoBrush(string fileName)
         return viewport;
     }
 
+    // Existing non-home pages keep the original API and do not show home-card edit controls.
     private Border CreateArtworkCard(string art, string category, string title, string description, Action action)
+    {
+        return CreateArtworkCard("legacy-" + art, art, category, title, description, action, registerEditor: false);
+    }
+
+    private Border CreateArtworkCard(string id, string art, string category, string title, string description, Action action, bool registerEditor = true)
     {
         const double radius = 12;
 
@@ -720,7 +734,8 @@ private static ImageBrush PhotoBrush(string fileName)
         copy.HorizontalAlignment = HorizontalAlignment.Left;
         copy.MaxWidth = 330;
 
-        var artworkViewport = CreateArtworkViewport(art, copy, out var imageShade, radius);
+        var settings = registerEditor ? GetHomeArtworkSettings(id) : new CardInteractionSettings();
+        var artworkViewport = CreateArtworkViewport(art, copy, out var imageShade, out var artworkImage, settings, radius);
 
         var brightnessIn = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180))
         {
@@ -732,15 +747,38 @@ private static ImageBrush PhotoBrush(string fileName)
         };
 
         // Keep the outer border un-clipped so its hover glow remains visible.
-        var border = C(artworkViewport, new Thickness(0), hover: true, scaleOnHover: true);
+        var border = C(artworkViewport, new Thickness(0), hover: true, scaleOnHover: true,
+            parallaxCoordinateRoot: artworkViewport, interactionSettings: settings);
         border.Padding = new Thickness(0);
         border.Background = Brushes.Transparent;
         border.CornerRadius = new CornerRadius(radius);
         border.ClipToBounds = false;
         border.BorderThickness = new Thickness(1);
         border.BorderBrush = line;
-        border.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
-        border.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
+        if (registerEditor)
+            RegisterHomeArtworkCard(id, title, border, artworkImage, settings);
+        border.MouseEnter += (_, _) =>
+        {
+            imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
+            if (artworkImage.RenderTransform is ScaleTransform imageScale)
+            {
+                imageScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                    new DoubleAnimation(settings.ImageScale * settings.ImageHoverScale, TimeSpan.FromMilliseconds(180)));
+                imageScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                    new DoubleAnimation(settings.ImageScale * settings.ImageHoverScale, TimeSpan.FromMilliseconds(180)));
+            }
+        };
+        border.MouseLeave += (_, _) =>
+        {
+            imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessOut);
+            if (artworkImage.RenderTransform is ScaleTransform imageScale)
+            {
+                imageScale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                    new DoubleAnimation(settings.ImageScale, TimeSpan.FromMilliseconds(160)));
+                imageScale.BeginAnimation(ScaleTransform.ScaleYProperty,
+                    new DoubleAnimation(settings.ImageScale, TimeSpan.FromMilliseconds(160)));
+            }
+        };
         return border;
     }
 
@@ -889,7 +927,7 @@ private StackPanel S(params UIElement[] children)
         return panel;
     }
 
-private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true)
+private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true, FrameworkElement? parallaxCoordinateRoot = null, CardInteractionSettings? interactionSettings = null)
     {
         var hoverEnabled = hover && !disableCardHover;
         var border = new Border
@@ -903,11 +941,11 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
             Child = content,
             Cursor = Cursors.Arrow,
             RenderTransformOrigin = new Point(.5, .5),
-            RenderTransform = hoverEnabled && scaleOnHover ? new ScaleTransform(.98, .98) : Transform.Identity
+            RenderTransform = hoverEnabled && scaleOnHover ? new ScaleTransform(interactionSettings?.RestScale ?? .98, interactionSettings?.RestScale ?? .98) : Transform.Identity
         };
 
         var parallaxTargets = hoverEnabled ? FindParallaxTargets(content).ToArray() : Array.Empty<FrameworkElement>();
-        InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor);
+        InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor, parallaxCoordinateRoot, interactionSettings);
         return border;
     }
 

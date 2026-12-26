@@ -15,6 +15,10 @@ public partial class MainWindow : Window
 private void Home()
     {
         EnsureLocalCharactersLoaded();
+        homeArtworkCards.Clear();
+        homeArtworkEditorPanel = null;
+        activeHomeArtworkId = null;
+        LoadHomeArtworkSettings();
         homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch };
         // Allocate dashboard sections by their real vertical demand.
         // Artwork cards stretch to each grid cell; their images crop to fill that exact area.
@@ -117,13 +121,13 @@ private void Home()
         // Each artwork viewport clips only its own image to the rounded card shape.
         news.ClipToBounds = false;
         foreach (var n in new[] {
-            ("СЕЗОН", "Новый сезон Battle Royale", "Сезонные боевые режимы"),
-            ("ОБНОВЛЕНИЕ", "Генетика растений", "Новая система селекции"),
-            ("СОБЫТИЕ", "Зимний фестиваль", "Праздничный игровой ивент") })
+            ("news-battle", "СЕЗОН", "Новый сезон Battle Royale", "Сезонные боевые режимы"),
+            ("news-genetics", "ОБНОВЛЕНИЕ", "Генетика растений", "Новая система селекции"),
+            ("news-winter", "СОБЫТИЕ", "Зимний фестиваль", "Праздничный игровой ивент") })
         {
-            var artKey = n.Item2.Contains("Генетика") ? "genetics" : n.Item2.Contains("Зимний") ? "winter" : "battle";
-            var cardBorder = CreateArtworkCard(artKey, n.Item1, n.Item2, n.Item3,
-                () => OpenDetails(n.Item2, n.Item3));
+            var artKey = n.Item1 == "news-genetics" ? "genetics" : n.Item1 == "news-winter" ? "winter" : "battle";
+            var cardBorder = CreateArtworkCard(n.Item1, artKey, n.Item2, n.Item3, n.Item4,
+                () => OpenDetails(n.Item3, n.Item4));
             cardBorder.Margin = new Thickness(0, 0, 9, 0);
             cardBorder.VerticalAlignment = VerticalAlignment.Stretch;
             news.Children.Add(cardBorder);
@@ -145,15 +149,15 @@ private void Home()
         // Keep the hover glow visible on all four sides of every mode card.
         modes.ClipToBounds = false;
         foreach (var m in new[] {
-            ("laboratory", "Hub", "Лобби и навигация"),
-            ("battle", "Anarchy", "Полная свобода"),
-            ("genetics", "Mini Games", "Мини-игры"),
-            ("battle", "Battle Royale", "Сезонное сражение")
+            ("mode-hub", "laboratory", "Hub", "Лобби и навигация"),
+            ("mode-anarchy", "battle", "Anarchy", "Полная свобода"),
+            ("mode-mini-games", "genetics", "Mini Games", "Мини-игры"),
+            ("mode-battle-royale", "battle", "Battle Royale", "Сезонное сражение")
         })
         {
             // Mode cards use only their title and description; no decorative mode icon.
-            var modeCard = CreateArtworkCard(m.Item1, "", m.Item2, m.Item3,
-                () => OpenDetails(m.Item2, m.Item3));
+            var modeCard = CreateArtworkCard(m.Item1, m.Item2, "", m.Item3, m.Item4,
+                () => OpenDetails(m.Item3, m.Item4));
             modeCard.Margin = new Thickness(0, 0, 9, 0);
             modeCard.MinHeight = 92;
             modeCard.VerticalAlignment = VerticalAlignment.Stretch;
