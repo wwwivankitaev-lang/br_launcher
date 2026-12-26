@@ -77,6 +77,7 @@ public partial class MainWindow : Window
     private readonly ICharacterService characterService;
     private readonly ILauncherSettingsService settingsService;
     private readonly LauncherSettingsViewModel settingsViewModel;
+    private readonly LauncherPageContext pageContext;
     private readonly HomePageViewModel homePageViewModel;
     private readonly ProfilePageViewModel profilePageViewModel;
     private readonly ShopPageViewModel shopPageViewModel;
@@ -116,6 +117,7 @@ public partial class MainWindow : Window
             profilePageViewModel.CharacterSelector,
             DefaultSteveSkinBase64);
         InitializeComponent();
+        pageContext = CreatePageContext();
         featurePages = CreateFeatureRegistry();
         profileCharacterPreview.ErrorOccurred += message => ToastMsg(message);
         homeCharacterSelector.NotificationRequested += ToastMsg;
@@ -202,6 +204,33 @@ public partial class MainWindow : Window
 
 
 
+    private LauncherPageContext CreatePageContext()
+    {
+        return new LauncherPageContext
+        {
+            Text = (text, size, bold, color, shadow, lineHeight) =>
+                T(text, size, bold, color, shadow, lineHeight),
+            Stack = children => S(children),
+            Card = (content, padding, hover, idleBorder, hoverBorder, scaleOnHover) =>
+                C(content, padding, hover, idleBorder, hoverBorder, scaleOnHover),
+            Button = (text, action, compact) => B(text, action, compact),
+            Placeholder = (label, height) => Placeholder(label, height),
+            TwoColumns = (left, right) => TwoColumns(left, right),
+            ArtworkBrush = kind => ArtworkBrush(kind),
+            ArtworkCard = (art, category, title, description, action) =>
+                CreateArtworkCard(art, category, title, description, action),
+            Tabs = (labels, onSelected) => CreateStandardTabGrid(labels, onSelected),
+            Brush = value => Brush(value),
+            OpenDetails = (title, body, key) => OpenDetails(title, body, key),
+            Notify = message => ToastMsg(message),
+#if DEVELOPER_BUILD
+            RefreshPageLayout = RegisterPagePanels
+#else
+            RefreshPageLayout = () => PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex)
+#endif
+        };
+    }
+
     private void ActivatePageResources(string page)
     {
         switch (page)
@@ -241,7 +270,6 @@ public partial class MainWindow : Window
                 shopLayoutGrid = null; shopProductsScroll = null; shopContent = null;
                 break;
             case "Новости":
-                newsContent = null; newsHeroPanel = null;
                 break;
         }
     }
@@ -728,7 +756,6 @@ public partial class MainWindow : Window
     private StackPanel? shopContent;
 
     // NEWS — wide seasonal feature, category tabs and two-column article grid.
-    private Grid? newsContent;
 
     // SETTINGS — two-column card layout similar to the supplied screen.
 
