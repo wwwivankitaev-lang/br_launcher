@@ -300,7 +300,9 @@ public partial class MainWindow
             BorderBrush = line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(6, 0, 0, 0),
+            // The home dashboard supplies its own shared gutter; the profile
+            // selector keeps its original inset beside the skin-upload button.
+            Margin = characterDropdownColumn == 0 ? new Thickness(0) : new Thickness(6, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true
