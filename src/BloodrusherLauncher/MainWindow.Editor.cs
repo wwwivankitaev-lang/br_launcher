@@ -234,7 +234,7 @@ public partial class MainWindow
         {
             var index = i;
             var text = panel.Texts[i];
-            body.Children.Add(EditorHeading(index == 0 ? "СОБЫТИЕ" : index == 1 ? "ЗАГОЛОВОК" : index == 2 ? "ТЕКСТОВОЕ ОПИСАНИЕ" : $"ТЕКСТ {index + 1}"));
+            body.Children.Add(EditorHeading(panel.Images.Count > 0 ? (index == 0 ? "СОБЫТИЕ" : index == 1 ? "ЗАГОЛОВОК" : index == 2 ? "ТЕКСТОВОЕ ОПИСАНИЕ" : $"ТЕКСТ {index + 1}") : $"ТЕКСТ {index + 1}"));
             var input = new TextBox
             {
                 Text = workingSettings.Texts.ElementAtOrDefault(index)?.Text ?? text.Text,
@@ -286,6 +286,8 @@ public partial class MainWindow
                 v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].X = v; ApplySettings(panel, workingSettings); });
             AddSlider(body, "Положение кнопки · вверх / вниз", -250, 250, setting.Y,
                 v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].Y = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Размер кнопки без наведения", .80, 1.20, setting.RestScale,
+                v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].RestScale = v; ApplySettings(panel, workingSettings); });
             AddSlider(body, "Увеличение кнопки при наведении", 1, 1.30, setting.HoverScale,
                 v => { EnsureButtonSettings(workingSettings, panel); workingSettings.Buttons[index].HoverScale = v; ApplySettings(panel, workingSettings); });
         }
@@ -426,7 +428,7 @@ public partial class MainWindow
                 }
                 var translate = group.Children.OfType<TranslateTransform>().FirstOrDefault();
                 if (translate != null) { translate.X = item.X; translate.Y = item.Y; }
-                InteractionEffects.SetButtonHoverScale(button, item.HoverScale);
+                InteractionEffects.SetButtonHoverScales(button, item.RestScale, item.HoverScale);
             }
         }
         finally { applyingEditorValues = false; }

@@ -104,7 +104,7 @@ internal static class PanelLayoutRuntime
                 buttonOffset.X = item.X;
                 buttonOffset.Y = item.Y;
             }
-            InteractionEffects.SetButtonHoverScale(button, item.HoverScale);
+            InteractionEffects.SetButtonHoverScales(button, item.RestScale, item.HoverScale);
         }
     }
 

@@ -23,7 +23,8 @@ public sealed class EditorButtonSettings
     public double Height { get; set; }
     public double X { get; set; }
     public double Y { get; set; }
-    public double HoverScale { get; set; } = 1.02;
+    public double RestScale { get; set; } = .98;
+    public double HoverScale { get; set; } = 1.0;
 }
 
 public sealed class EditorCardSettings
@@ -82,7 +83,7 @@ public sealed class EditorConfigurationStore
         try
         {
 #if PLAYER_BUILD
-            var resource = Application.GetResourceStream(new Uri("/Assets/EditorLayout/editor-layout.json", UriKind.Relative));
+            var resource = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/EditorLayout/editor-layout.json", UriKind.Absolute));
             if (resource == null) return new();
             using (resource.Stream)
                 return JsonSerializer.Deserialize<EditorConfiguration>(resource.Stream) ?? new();
@@ -92,7 +93,7 @@ public sealed class EditorConfigurationStore
             return JsonSerializer.Deserialize<EditorConfiguration>(File.ReadAllText(path)) ?? new();
 #endif
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or UriFormatException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or UriFormatException or ArgumentException)
         {
             return new();
         }
@@ -111,7 +112,7 @@ public sealed class EditorConfigurationStore
 
     public static void LoadPackagedImage(Image image, string relativePath)
     {
-        var uri = new Uri("/Assets/EditorLayout/" + relativePath.Replace('\\', '/'), UriKind.Relative);
+        var uri = new Uri("pack://application:,,,/Assets/EditorLayout/" + relativePath.Replace(Path.DirectorySeparatorChar, '/'), UriKind.Absolute);
         var bitmap = new System.Windows.Media.Imaging.BitmapImage();
         bitmap.BeginInit();
         bitmap.UriSource = uri;

@@ -57,12 +57,13 @@ internal static class InteractionEffects
             if (!border.IsMouseOver) AnimateScale(scale, initial, LeaveDuration);
     }
 
-    internal static void SetButtonHoverScale(FrameworkElement button, double hover)
+    internal static void SetButtonHoverScales(FrameworkElement button, double rest, double hover)
     {
         if (ButtonStates.TryGetValue(button, out var state))
         {
+            state.Rest = rest;
             state.Hover = hover;
-            if (state.Scale != null && !button.IsMouseOver) AnimateScale(state.Scale, state.Rest, LeaveDuration);
+            if (state.Scale != null && !button.IsMouseOver) AnimateScale(state.Scale, rest, LeaveDuration);
         }
     }
 
