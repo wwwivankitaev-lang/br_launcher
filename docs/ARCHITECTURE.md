@@ -107,6 +107,10 @@ The application host registers a file logger under the per-user Bloodrusher Laun
 - Theme preview changes are reflected in the shell immediately; Save persists them.
 - Startup, close and Minecraft-launch behavior preferences are persisted, but their operating-system/process side effects remain disconnected until the startup and game-process orchestration is implemented.
 
+## Architecture regression checks
+
+The core test executable checks assembly dependency boundaries in addition to character persistence, settings recovery, responsive metrics and WPF skin-preview lifecycle behavior. It fails if Core acquires references to Application, Infrastructure or WPF, if Application acquires Infrastructure or WPF dependencies, or if Infrastructure acquires a presentation dependency.
+
 ## Presentation feature boundaries
 
 The WPF presentation source is grouped by feature under `BloodrusherLauncher/Features`. Home, Profile, Shop, News, Settings and About each have a dedicated source boundary; the responsive shell code lives under `Shell`. A single `MainWindow.FeatureRegistry` is the route-composition point, and unknown routes are rejected before the active visual tree is changed.

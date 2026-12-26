@@ -65,6 +65,41 @@ internal static class Program
         public string LogsDirectory => Path.Combine(RootDirectory, "Logs");
     }
 
+    private static void AssertDoesNotReference(System.Reflection.Assembly assembly, string forbiddenPrefix)
+    {
+        var forbidden = assembly.GetReferencedAssemblies()
+            .FirstOrDefault(reference => reference.Name?.StartsWith(
+                forbiddenPrefix, StringComparison.Ordinal) == true);
+        if (forbidden is not null)
+            throw new InvalidOperationException(
+                $"Architecture boundary violated: {assembly.GetName().Name} references {forbidden.Name}.");
+    }
+
+    private static void TestArchitectureBoundaries()
+    {
+        var core = typeof(CharacterProfile).Assembly;
+        var application = typeof(ICharacterService).Assembly;
+        var infrastructure = typeof(JsonCharacterRepository).Assembly;
+
+        // Domain rules remain independent of UI, storage implementations and
+        // application orchestration. Application contracts may depend on Core,
+        // but never on Infrastructure or WPF.
+        AssertDoesNotReference(core, "Bloodrusher.Application");
+        AssertDoesNotReference(core, "Bloodrusher.Infrastructure");
+        AssertDoesNotReference(core, "BloodrusherLauncher");
+        AssertDoesNotReference(core, "PresentationFramework");
+        AssertDoesNotReference(core, "WindowsBase");
+
+        AssertDoesNotReference(application, "Bloodrusher.Infrastructure");
+        AssertDoesNotReference(application, "BloodrusherLauncher");
+        AssertDoesNotReference(application, "PresentationFramework");
+        AssertDoesNotReference(application, "WindowsBase");
+
+        AssertDoesNotReference(infrastructure, "BloodrusherLauncher");
+        AssertDoesNotReference(infrastructure, "PresentationFramework");
+        AssertDoesNotReference(infrastructure, "WindowsBase");
+    }
+
     private static void TestCharacterService()
     {
         var root = Path.Combine(Path.GetTempPath(), "BloodrusherCharacterTests", Guid.NewGuid().ToString("N"));
@@ -261,6 +296,8 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        TestArchitectureBoundaries();
+
         // Verify the new application foundation can be composed without WPF views.
         var viewModel = new TestViewModel();
         Equal(false, viewModel.IsBusy, "view model initial busy state");
