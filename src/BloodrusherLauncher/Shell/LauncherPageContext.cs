@@ -22,6 +22,18 @@ public sealed class LauncherPageContext
     public required Func<string, string, string, string, Action, Border> ArtworkCard { get; init; }
     public required Func<string[], Action<string>, Grid> Tabs { get; init; }
     public required Func<string, Brush> Brush { get; init; }
+    public required Func<Brush> CardBrush { get; init; }
+    public required Func<Brush> MutedBrush { get; init; }
+    public required Func<Brush> AccentBrush { get; init; }
+    public required Func<Brush> LineBrush { get; init; }
+    public required Func<Color> InteractionColor { get; init; }
+    public required Func<string, UIElement, (Grid Viewport, Border Shade)> ArtworkViewport { get; init; }
+    public required Func<int, int, int, UniformGrid> ResponsiveGrid { get; init; }
+    public required Action<FrameworkElement> ApplySixteenByNine { get; init; }
+    public required Action<FrameworkElement> RegisterEditablePanel { get; init; }
+    public required Action ScheduleResponsiveRefresh { get; init; }
+    public required Func<double> MainViewportHeight { get; init; }
+    public required Func<double> MainContentHeight { get; init; }
     public required Action<string, string, string?> OpenDetails { get; init; }
     public required Action<string> Notify { get; init; }
     public required Action RefreshPageLayout { get; init; }

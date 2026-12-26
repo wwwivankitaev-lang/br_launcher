@@ -50,8 +50,6 @@ public partial class MainWindow : Window
     private readonly HashSet<Border> closingToastCards = new();
     private bool isUpdatingResponsiveLayout;
     private Grid? homeDashboard;
-    private Grid? shopLayoutGrid;
-    private ScrollViewer? shopProductsScroll;
     private UniformGrid? homeNewsGrid;
     private UniformGrid? homeModesGrid;
     private Grid? homeStatusGrid;
@@ -221,6 +219,18 @@ public partial class MainWindow : Window
                 CreateArtworkCard(art, category, title, description, action),
             Tabs = (labels, onSelected) => CreateStandardTabGrid(labels, onSelected),
             Brush = value => Brush(value),
+            CardBrush = () => card,
+            MutedBrush = () => muted,
+            AccentBrush = () => accent,
+            LineBrush = () => line,
+            InteractionColor = () => interactionColor,
+            ArtworkViewport = (art, overlay) => { var viewport = CreateArtworkViewport(art, overlay, out var shade); return (viewport, shade); },
+            ResponsiveGrid = (wide, compact, narrow) => ResponsiveGrid(wide, compact, narrow),
+            ApplySixteenByNine = element => ApplySixteenByNine(element),
+            RegisterEditablePanel = element => RegisterEditablePanel(element),
+            ScheduleResponsiveRefresh = () => ScheduleResponsiveRefresh(),
+            MainViewportHeight = () => MainScrollViewer.ViewportHeight,
+            MainContentHeight = () => MainScrollViewer.ActualHeight,
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
 #if DEVELOPER_BUILD
@@ -265,9 +275,6 @@ public partial class MainWindow : Window
                     profileSkinViewerRefreshOperation.Abort();
                 profileSkinViewerRefreshOperation = null;
                 profileCharacterPreview.Deactivate();
-                break;
-            case "Магазин":
-                shopLayoutGrid = null; shopProductsScroll = null; shopContent = null;
                 break;
             case "Новости":
                 break;
@@ -753,7 +760,6 @@ public partial class MainWindow : Window
     // PROFILE — character stage on left, stats and security on right.
 
     // SHOP — hero and tabs remain visible; content + account column update by category.
-    private StackPanel? shopContent;
 
     // NEWS — wide seasonal feature, category tabs and two-column article grid.
 
@@ -1026,8 +1032,6 @@ private async void Navigate(string page)
         // Keep a deliberate gutter between the sidebar and every page,
         // including the shop, without reintroducing a clipping footer row.
         MainContentFrame.Margin = new Thickness(12, 10, 12, 10);
-        shopLayoutGrid = null;
-        shopProductsScroll = null;
         // The shop owns its product-list scrolling; the season pass and account panel stay fixed.
         MainScrollViewer.VerticalScrollBarVisibility = page == "Магазин"
             ? ScrollBarVisibility.Disabled

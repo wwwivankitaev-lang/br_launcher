@@ -152,12 +152,9 @@ private void UpdateResponsiveLayout()
 
             // The shop is a fixed top section plus a catalogue that fills every
             // remaining viewport pixel. Keep only the inner product list scrollable.
-            if (activePage == "Магазин" && shopLayoutGrid != null)
+            if (activePage == "Магазин")
             {
-                if (double.IsNaN(shopLayoutGrid.Height) ||
-                    double.IsInfinity(shopLayoutGrid.Height) ||
-                    Math.Abs(shopLayoutGrid.Height - availableHeight) > 1)
-                    shopLayoutGrid.Height = availableHeight;
+                PageContent.Children.OfType<ShopPageView>().FirstOrDefault()?.UpdateViewport(availableHeight);
                 return;
             }
 
