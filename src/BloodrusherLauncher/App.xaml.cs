@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using Bloodrusher.Application.Characters;
 using Bloodrusher.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -32,6 +33,7 @@ public partial class App : Application
                 .ConfigureServices((_, services) =>
                 {
                     services.AddInfrastructure();
+                    services.AddSingleton<ICharacterService, CharacterService>();
                     services.AddSingleton<TimeProvider>(TimeProvider.System);
                     services.AddSingleton<MainWindow>();
                 })

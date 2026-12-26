@@ -54,7 +54,7 @@ public partial class MainWindow
     private bool profileCharacterOutsideClickHooked;
     private double characterSelectorHeight = 44;
     private int characterDropdownColumn = 1;
-    private const int MaxLocalCharacters = 3;
+    private const int MaxLocalCharacters = ICharacterService.MaximumCharacters;
     private enum CharacterPreviewState { NoActiveCharacter, ActiveCharacter }
     private CharacterPreviewState CurrentCharacterPreviewState =>
         ActiveLocalCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;

@@ -9,6 +9,9 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using BloodrusherLauncher;
 using Bloodrusher.Application.Abstractions;
+using Bloodrusher.Application.Characters;
+using Bloodrusher.Core.Characters;
+using Bloodrusher.Infrastructure.Storage;
 using Bloodrusher.Application.Common;
 using Bloodrusher.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -52,6 +55,104 @@ internal static class Program
 
     private sealed partial class TestViewModel : ViewModelBase { }
 
+    private sealed class TestAppPaths(string rootDirectory) : IAppPaths
+    {
+        public string RootDirectory { get; } = rootDirectory;
+        public string CharactersDirectory => Path.Combine(RootDirectory, "Characters");
+        public string SettingsDirectory => Path.Combine(RootDirectory, "Settings");
+        public string LogsDirectory => Path.Combine(RootDirectory, "Logs");
+    }
+
+    private static void TestCharacterService()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "BloodrusherCharacterTests", Guid.NewGuid().ToString("N"));
+        var paths = new TestAppPaths(root);
+        var repository = new JsonCharacterRepository(paths);
+        Directory.CreateDirectory(paths.CharactersDirectory);
+
+        try
+        {
+            // Load the exact PascalCase JSON shape used by the legacy launcher.
+            File.WriteAllText(
+                Path.Combine(paths.CharactersDirectory, "characters.json"),
+                """
+                {
+                  "Version": 1,
+                  "ActiveCharacterId": "active",
+                  "Characters": [
+                    { "Id": "older", "Name": "Older", "SkinFile": null, "ModelType": "classic", "CreatedUtc": "2026-01-01T00:00:00Z" },
+                    { "Id": "active", "Name": "Active", "SkinFile": null, "ModelType": "classic", "CreatedUtc": "2026-01-02T00:00:00Z" }
+                  ]
+                }
+                """);
+
+            var service = new CharacterService(repository);
+            var loaded = service.Load();
+            Equal(true, loaded.Succeeded, "legacy character store load");
+            Equal(2, service.Characters.Count, "legacy character count");
+            Equal("active", service.ActiveCharacterId, "legacy selected character");
+            Equal("Active", service.Characters[0].Name, "selected character ordering");
+
+            Equal(CharacterOperationError.InvalidName, service.Create("ab").Error, "short name rejected");
+            Equal(CharacterOperationError.DuplicateName, service.Create("ACTIVE").Error, "duplicate name rejected");
+
+            var created = service.Create("New_Player");
+            Equal(true, created.Succeeded, "create character");
+            Equal(3, service.Characters.Count, "character count after create");
+            Equal(created.Character?.Id, service.ActiveCharacterId, "new character becomes active");
+            Equal(CharacterOperationError.LimitReached, service.Create("Fourth").Error, "maximum character limit");
+
+            Equal(true, service.Select("older").Succeeded, "select existing character");
+            Equal("older", service.ActiveCharacterId, "selected character is persisted");
+
+            var skinName = "older.png";
+            var skinPath = repository.ResolveSkinPath(skinName);
+            Equal(true, skinPath is not null, "resolve safe skin path");
+            File.WriteAllBytes(skinPath!, new byte[] { 137, 80, 78, 71 });
+            var skinUpdate = service.UpdateSkin("older", skinName, "slim");
+            Equal(true, skinUpdate.Succeeded, "update skin metadata");
+            Equal("slim", service.Characters.Single(x => x.Id == "older").ModelType, "skin model type");
+
+            Equal(null, repository.ResolveSkinPath("..\\outside.png"), "reject traversal skin path");
+            Equal(null, repository.ResolveSkinPath("folder\\skin.png"), "reject nested skin path");
+            
+            var deletion = service.Delete("older");
+            Equal(true, deletion.Succeeded, "delete character");
+            Equal("active", service.ActiveCharacterId, "deleted active character selects next character");
+            Equal(false, File.Exists(skinPath!), "deleted character skin cleanup");
+
+            // A second service instance must reload exactly the persisted state.
+            var reloaded = new CharacterService(repository);
+            Equal(true, reloaded.Load().Succeeded, "reload persisted characters");
+            Equal(2, reloaded.Characters.Count, "persisted character count");
+            Equal("active", reloaded.ActiveCharacterId, "persisted active character");
+
+            // Corrupt primary data must recover from the last known-good backup.
+            File.WriteAllText(Path.Combine(paths.CharactersDirectory, "characters.json"), "{ broken json");
+            var recovered = new CharacterService(repository);
+            Equal(true, recovered.Load().Succeeded, "recover from backup");
+            Equal(2, recovered.Characters.Count, "backup character count");
+
+            // If both files are invalid, mutations are blocked instead of
+            // replacing the user's only remaining data with an empty store.
+            File.WriteAllText(Path.Combine(paths.CharactersDirectory, "characters.json.bak"), "{ broken backup");
+            var protectedService = new CharacterService(repository);
+            Equal(false, protectedService.Load().Succeeded, "invalid primary and backup reported");
+            Equal(CharacterOperationError.PersistenceFailure,
+                protectedService.Create("DoNotOverwrite").Error,
+                "mutations blocked after failed load");
+            Equal("{ broken json",
+                File.ReadAllText(Path.Combine(paths.CharactersDirectory, "characters.json")),
+                "failed load never overwrites damaged primary data");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     [STAThread]
     private static void Main()
     {
@@ -80,6 +181,9 @@ internal static class Program
                 .CreateLogger("ArchitectureSmokeTest");
             logger.LogInformation("Dependency injection and file logging smoke check passed.");
         }
+
+        // Verify character persistence, business rules and backup recovery.
+        TestCharacterService();
 
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");

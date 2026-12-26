@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Bloodrusher.Application.Characters;
 
 namespace BloodrusherLauncher;
 
@@ -70,9 +71,11 @@ public partial class MainWindow : Window
     private Brush accent = Brush("#FFE33D48");
     private Brush line = Brush("#FF4B3038");
     private Color interactionColor = Color.FromRgb(255, 41, 72);
+    private readonly ICharacterService characterService;
 
-    public MainWindow()
+    public MainWindow(ICharacterService characterService)
     {
+        this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
         InitializeComponent();
         carouselEditingLocked = false;
 #if DEVELOPER_BUILD
