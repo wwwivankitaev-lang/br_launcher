@@ -8,6 +8,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Input;
 using Microsoft.Win32;
 using BloodrusherLauncher.Editor;
 
@@ -45,6 +46,10 @@ public partial class MainWindow
     private EditorCardSettings? workingSettings;
     private string? pendingImagePath;
     private List<ImageSource?> originalImageSources = new();
+    private readonly Stack<EditorCardSettings> undoHistory = new();
+    private readonly Stack<EditorCardSettings> redoHistory = new();
+    private EditorCardSettings? lastAppliedSettings;
+    private bool suppressHistory;
     private bool editorMode;
     private bool applyingEditorValues;
     private int nextPanelIndex;
@@ -52,6 +57,7 @@ public partial class MainWindow
     private void InitializeVisualEditor()
     {
         editorConfiguration = editorStore.Load();
+        PreviewKeyDown += EditorKeyboard_PreviewKeyDown;
 
         if (SidebarAccountCard.Parent is DockPanel dock)
         {
@@ -112,6 +118,7 @@ public partial class MainWindow
         window.Resources.MergedDictionaries.Add(Resources);
         window.SetResourceReference(Control.BackgroundProperty, "ThemeDetailsBackground");
         window.Content = editorPanel;
+        window.PreviewKeyDown += EditorKeyboard_PreviewKeyDown;
         window.Closing += (_, _) =>
         {
             if (!editorWindowClosing)
@@ -309,6 +316,9 @@ public partial class MainWindow
             ? CloneSettings(saved)
             : CreateDefaultSettings(panel);
         workingSettings = CloneSettings(originalSettings);
+        lastAppliedSettings = CloneSettings(workingSettings);
+        undoHistory.Clear();
+        redoHistory.Clear();
         pendingImagePath = null;
         originalImageSources = panel.Images.Select(x => (ImageSource?)x.Source).ToList();
         BuildEditorControls(panel);
@@ -374,7 +384,7 @@ public partial class MainWindow
     {
         var body = editorPanelBody!;
         body.Children.Clear();
-        body.Children.Add(EditorHeading("РЕДАКТОР ПАНЕЛИ"));
+        body.Children.Add(EditorHeading(panel.IsButtonHost ? "РЕДАКТОР КНОПКИ «ИГРАТЬ»" : "РЕДАКТОР ПАНЕЛИ"));
 
         if (!panel.IsButtonHost)
         {
@@ -569,6 +579,23 @@ public partial class MainWindow
 
     private void ApplySettings(EditablePanel panel, EditorCardSettings settings)
     {
+        if (!suppressHistory && editing != null && ReferenceEquals(editing, panel) && workingSettings != null && lastAppliedSettings != null)
+        {
+            var next = System.Text.Json.JsonSerializer.Serialize(workingSettings);
+            var previous = System.Text.Json.JsonSerializer.Serialize(lastAppliedSettings);
+            if (!string.Equals(next, previous, StringComparison.Ordinal))
+            {
+                undoHistory.Push(CloneSettings(lastAppliedSettings));
+                while (undoHistory.Count > 10)
+                {
+                    var retained = undoHistory.Reverse().Take(10).Reverse().ToArray();
+                    undoHistory.Clear();
+                    foreach (var item in retained) undoHistory.Push(item);
+                }
+                redoHistory.Clear();
+                lastAppliedSettings = CloneSettings(workingSettings);
+            }
+        }
         applyingEditorValues = true;
         try
         {
@@ -656,6 +683,57 @@ public partial class MainWindow
         finally { applyingEditorValues = false; }
     }
 
+    private void EditorKeyboard_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (editing == null || workingSettings == null) return;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        if (e.Key == Key.Z)
+        {
+            UndoEditorChange();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y)
+        {
+            RedoEditorChange();
+            e.Handled = true;
+        }
+    }
+
+    private void UndoEditorChange()
+    {
+        if (editing == null || workingSettings == null || undoHistory.Count == 0) return;
+        redoHistory.Push(CloneSettings(workingSettings));
+        workingSettings = undoHistory.Pop();
+        ApplyHistorySnapshot();
+    }
+
+    private void RedoEditorChange()
+    {
+        if (editing == null || workingSettings == null || redoHistory.Count == 0) return;
+        undoHistory.Push(CloneSettings(workingSettings));
+        while (undoHistory.Count > 10)
+        {
+            var retained = undoHistory.Reverse().Take(10).Reverse().ToArray();
+            undoHistory.Clear();
+            foreach (var item in retained) undoHistory.Push(item);
+        }
+        workingSettings = redoHistory.Pop();
+        ApplyHistorySnapshot();
+    }
+
+    private void ApplyHistorySnapshot()
+    {
+        if (editing == null || workingSettings == null) return;
+        suppressHistory = true;
+        try
+        {
+            BuildEditorControls(editing);
+            ApplySettings(editing, workingSettings);
+            lastAppliedSettings = CloneSettings(workingSettings);
+        }
+        finally { suppressHistory = false; }
+    }
+
     private void SaveEditor()
     {
         if (editing == null || workingSettings == null) return;
@@ -708,6 +786,9 @@ public partial class MainWindow
         editing = null;
         originalSettings = null;
         workingSettings = null;
+        lastAppliedSettings = null;
+        undoHistory.Clear();
+        redoHistory.Clear();
         pendingImagePath = null;
         originalImageSources.Clear();
 
