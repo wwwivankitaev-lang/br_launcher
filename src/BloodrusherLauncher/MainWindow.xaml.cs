@@ -820,9 +820,7 @@ private void Navigate(string page)
         // Home and Profile each build their own character-selector visual tree.
         // Clear the previous page's visual references on BOTH navigation directions;
         // otherwise Home -> Profile reuses a selector still attached to the old page.
-        if ((activePage == "Главная" || activePage == "Профиль") &&
-            (page == "Главная" || page == "Профиль") &&
-            page != activePage)
+        if (activePage == "Главная" && page == "Профиль")
         {
             ReleaseProfileCharacterControls();
         }
