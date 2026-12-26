@@ -137,7 +137,7 @@ private void Home()
         {
             var artKey = n.Item2.Contains("Генетика") ? "genetics" : n.Item2.Contains("Зимний") ? "winter" : "battle";
             var cardBorder = CreateArtworkCard(artKey, n.Item1, n.Item2, n.Item3,
-                () => OpenDetails(n.Item2, n.Item3));
+                () => OpenDetails(n.Item2, n.Item3, "home-news-detail:" + n.Item2));
             cardBorder.Margin = new Thickness(0, 0, 9, 0);
             cardBorder.VerticalAlignment = VerticalAlignment.Stretch;
             news.Children.Add(cardBorder);
@@ -167,7 +167,7 @@ private void Home()
         {
             // Mode cards use only their title and description; no decorative mode icon.
             var modeCard = CreateArtworkCard(m.Item1, "", m.Item2, m.Item3,
-                () => OpenDetails(m.Item2, m.Item3));
+                () => OpenDetails(m.Item2, m.Item3, "home-mode-detail:" + m.Item2));
             modeCard.Margin = new Thickness(0, 0, 9, 0);
             modeCard.MinHeight = 92;
             modeCard.VerticalAlignment = VerticalAlignment.Stretch;
@@ -267,7 +267,7 @@ private UIElement BuildHomeCarousel()
         copy.Children.Add(carouselSubtitle);
         copy.Children.Add(carouselDescription);
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        actions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(carouselTitle?.Text ?? "Сезон", carouselDescription?.Text ?? ""), compact: true));
+        actions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(carouselTitle?.Text ?? "Сезон", carouselDescription?.Text ?? "", "home-slide:" + homeSlideIndex), compact: true));
         actions.Children.Add(carouselCounter);
         copy.Children.Add(actions);
         copy.IsHitTestVisible = true;
@@ -301,6 +301,9 @@ private UIElement BuildHomeCarousel()
 
 private void HomeCarousel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+#if DEVELOPER_BUILD
+        if (carouselEditingLocked) return;
+#endif
         // A click on "Подробнее" (or any future banner button) must keep its own action.
         if (IsInsideButton(e.OriginalSource as DependencyObject))
             return;
@@ -328,7 +331,7 @@ private static bool IsInsideButton(DependencyObject? source)
 
 private void ChangeHomeSlide(int direction, bool restartTimer)
     {
-        if (homeSlides.Length == 0 || carouselContent == null || carouselNextArtwork == null || carouselTransitioning)
+        if (carouselEditingLocked || homeSlides.Length == 0 || carouselContent == null || carouselNextArtwork == null || carouselTransitioning)
             return;
 
         if (restartTimer)
@@ -364,7 +367,7 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         nextCopy.Children.Add(T(slide.subtitle, 13, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.2));
         nextCopy.Children.Add(T(slide.description, 10, false, "#FFD0C5CA", shadow: true, lineHeightMultiplier: 1.25));
         var nextActions = new StackPanel { Orientation = Orientation.Horizontal };
-        nextActions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(slide.title, slide.description), compact: true));
+        nextActions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(slide.title, slide.description, "home-slide:" + nextIndex), compact: true));
         nextActions.Children.Add(T($"{nextIndex + 1} / {homeSlides.Length}", 9, true, "#FFB8ADB5"));
         nextCopy.Children.Add(nextActions);
         nextOverlay.Children.Add(nextCopy);

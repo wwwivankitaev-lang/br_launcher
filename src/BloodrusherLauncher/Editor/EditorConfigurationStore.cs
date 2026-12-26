@@ -14,6 +14,7 @@ public sealed class EditorTextSettings
     public string Text { get; set; } = "";
     public double X { get; set; }
     public double Y { get; set; }
+    public double Scale { get; set; } = 1.0;
 }
 
 public sealed class EditorButtonSettings
@@ -32,6 +33,8 @@ public sealed class EditorCardSettings
     public string Id { get; set; } = "";
     public double PanelX { get; set; }
     public double PanelY { get; set; }
+    public double PanelWidth { get; set; }
+    public double PanelHeight { get; set; }
     public double CardRestScale { get; set; } = .98;
     public double CardHoverScale { get; set; } = 1.0;
     public double ParallaxStrength { get; set; } = .51;
@@ -46,7 +49,7 @@ public sealed class EditorCardSettings
 
 public sealed class EditorConfiguration
 {
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
     public Dictionary<string, EditorCardSettings> Cards { get; set; } = new(StringComparer.Ordinal);
 }
 

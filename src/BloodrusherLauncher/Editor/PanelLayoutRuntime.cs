@@ -76,7 +76,11 @@ internal static class PanelLayoutRuntime
         foreach (var border in FindChildren<Border>(root).Where(IsEditablePanelCandidate))
         {
             var isCarousel = FindChildren<FrameworkElement>(border).Any(x => x.Tag as string == "HomeCarousel");
-            Apply(border, pageKey, isCarousel ? "carousel-" + carouselSlideIndex : "panel", isCarousel ? 0 : index);
+            var hasStableKey = !string.IsNullOrWhiteSpace(border.Uid);
+            var panelKey = isCarousel
+                ? "carousel-" + carouselSlideIndex
+                : hasStableKey ? border.Uid : "panel";
+            Apply(border, pageKey, panelKey, isCarousel || hasStableKey ? 0 : index);
             index++;
         }
     }
@@ -85,6 +89,12 @@ internal static class PanelLayoutRuntime
     {
         if (card == null) return;
         Apply(card, "Главная", "carousel-" + slideIndex, 0);
+    }
+
+    internal static void ApplyDetails(Border? card, string pageKey, string itemKey)
+    {
+        if (card == null) return;
+        Apply(card, pageKey, "details:" + itemKey, 0, preserveRootTransform: true);
     }
 
     internal static bool IsEditablePanelCandidate(Border border)
@@ -107,7 +117,12 @@ internal static class PanelLayoutRuntime
         return (hasBorder && (rounded || padded || substantial)) || (substantial && rounded) || (padded && rounded);
     }
 
-    internal static void Apply(Border card, string pageKey, string panelKey, int index)
+    internal static void Apply(
+        Border card,
+        string pageKey,
+        string panelKey,
+        int index,
+        bool preserveRootTransform = false)
     {
         MaterializeBackgroundImages(card);
         var texts = FindChildren<TextBlock>(card)
@@ -123,30 +138,36 @@ internal static class PanelLayoutRuntime
             settings.Buttons = buttons.Select(x => new EditorButtonSettings { Text = x.Content?.ToString() ?? "" }).ToList();
         }
 
-        var transform = card.RenderTransform as TransformGroup;
-        if (transform == null)
+        card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
+        card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+
+        if (!preserveRootTransform)
         {
-            transform = new TransformGroup();
-            if (card.RenderTransform is ScaleTransform existingScale)
-                transform.Children.Add(existingScale);
-            transform.Children.Add(new TranslateTransform());
-            card.RenderTransform = transform;
+            var transform = card.RenderTransform as TransformGroup;
+            if (transform == null)
+            {
+                transform = new TransformGroup();
+                if (card.RenderTransform is ScaleTransform existingScale)
+                    transform.Children.Add(existingScale);
+                transform.Children.Add(new TranslateTransform());
+                card.RenderTransform = transform;
+            }
+            if (transform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform offset)
+            {
+                offset.X = settings.PanelX;
+                offset.Y = settings.PanelY;
+            }
+            card.RenderTransformOrigin = new Point(.5, .5);
+            InteractionEffects.SetCardHoverScales(card, settings.CardRestScale, settings.CardHoverScale);
+            InteractionEffects.SetCardParallaxStrength(card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
+            InteractionEffects.SetCardArtworkScales(card, settings.ImageScale, settings.ImageHoverScale);
         }
-        if (transform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform offset)
-        {
-            offset.X = settings.PanelX;
-            offset.Y = settings.PanelY;
-        }
-        card.RenderTransformOrigin = new Point(.5, .5);
-        InteractionEffects.SetCardHoverScales(card, settings.CardRestScale, settings.CardHoverScale);
-        InteractionEffects.SetCardParallaxStrength(card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
-        InteractionEffects.SetCardArtworkScales(card, settings.ImageScale, settings.ImageHoverScale);
 
         for (var i = 0; i < texts.Count && i < settings.Texts.Count; i++)
         {
             var item = settings.Texts[i];
             texts[i].Text = item.Text;
-            texts[i].RenderTransform = new TranslateTransform(item.X, item.Y);
+            ApplyTextSettings(texts[i], item);
         }
 
         for (var i = 0; i < images.Count; i++)
@@ -204,6 +225,39 @@ internal static class PanelLayoutRuntime
             }
             InteractionEffects.SetButtonHoverScales(button, item.RestScale, item.HoverScale);
         }
+    }
+
+    internal static void ApplyTextSettings(TextBlock text, EditorTextSettings settings)
+    {
+        var group = text.RenderTransform as TransformGroup;
+        if (group == null)
+        {
+            group = new TransformGroup();
+            if (text.RenderTransform is not TranslateTransform &&
+                text.RenderTransform != Transform.Identity)
+                group.Children.Add(text.RenderTransform);
+            text.RenderTransform = group;
+        }
+
+        var scale = group.Children.OfType<ScaleTransform>().FirstOrDefault();
+        if (scale == null)
+        {
+            scale = new ScaleTransform();
+            group.Children.Add(scale);
+        }
+
+        var offset = group.Children.OfType<TranslateTransform>().FirstOrDefault();
+        if (offset == null)
+        {
+            offset = new TranslateTransform();
+            group.Children.Add(offset);
+        }
+
+        scale.ScaleX = settings.Scale;
+        scale.ScaleY = settings.Scale;
+        offset.X = settings.X;
+        offset.Y = settings.Y;
+        text.RenderTransformOrigin = new Point(.5, .5);
     }
 
     private static bool IsInsideButton(DependencyObject element, DependencyObject root)

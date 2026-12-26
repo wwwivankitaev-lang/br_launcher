@@ -23,7 +23,7 @@ private void News()
             }, 0), IsHitTestVisible = false });
         var heroCopy = S(T("СЕЗОННОЕ СОБЫТИЕ", 11, true, "#FFFF7580"), T("Сезон I: Багровый Рассвет", 26, true),
             T("Новый сезон, новые испытания и уникальные награды.", 13, false, "#FFF1E9ED"),
-            B("Подробнее  →", (s,e) => OpenDetails("Сезон I: Багровый Рассвет", "Описание сезонного события и наград.")));
+            B("Подробнее  →", (s,e) => OpenDetails("Сезон I: Багровый Рассвет", "Описание сезонного события и наград.", "news-detail:season-1")));
         heroCopy.Margin = new Thickness(28, 20, 18, 16);
         heroCopy.VerticalAlignment = VerticalAlignment.Top;
         heroCopy.HorizontalAlignment = HorizontalAlignment.Left;
@@ -55,8 +55,16 @@ private void RenderNewsCategory()
         {
             var key = item.Item1.Contains("Зимний") ? "winter" : item.Item1.Contains("Генетика") ? "genetics" :
                 item.Item1.Contains("Battle") || item.Item1.Contains("Сезон") || item.Item1.Contains("Турнир") ? "battle" : "laboratory";
-            newsContent.Children.Add(CreateArtworkCard(key, newsCategory.ToUpper(), item.Item1, item.Item2,
-                () => OpenDetails(item.Item1, item.Item2 + "\n\nПолный текст публикации будет загружаться из новостной системы.")));
+            var newsCard = CreateArtworkCard(key, newsCategory.ToUpper(), item.Item1, item.Item2,
+                () => OpenDetails(item.Item1, item.Item2 + "\n\nПолный текст публикации будет загружаться из новостной системы.",
+                    "news-detail:" + newsCategory + ":" + item.Item1));
+            newsCard.Uid = "news-card:" + newsCategory + ":" + item.Item1;
+            newsContent.Children.Add(newsCard);
         }
+#if DEVELOPER_BUILD
+        RegisterPagePanels();
+#else
+        PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex);
+#endif
     }
 }

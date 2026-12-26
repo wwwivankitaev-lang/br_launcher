@@ -473,7 +473,7 @@ private Border CreateShopProductCard(string name, string description, string pri
         var actions = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         actions.ColumnDefinitions.Add(new ColumnDefinition());
         actions.ColumnDefinitions.Add(new ColumnDefinition());
-        var details = B("Подробнее", (s,e) => OpenDetails(name, description + ". Демонстрационная карточка товара."));
+        var details = B("Подробнее", (s,e) => OpenDetails(name, description + ". Демонстрационная карточка товара.", "product-detail:" + name));
         var buy = B("Купить", (s,e) => ToastMsg("Покупка товара «" + name + "» пока не подключена."));
         details.Margin = new Thickness(0, 0, 4, 0);
         buy.Margin = new Thickness(4, 0, 0, 0);
@@ -487,6 +487,7 @@ private Border CreateShopProductCard(string name, string description, string pri
         var content = S(artwork, actions);
         var cardBorder = C(content, new Thickness(8), hover: true);
         cardBorder.CornerRadius = new CornerRadius(radius);
+        cardBorder.Uid = "shop-product:" + name;
         cardBorder.MouseEnter += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
         cardBorder.MouseLeave += (_, _) => imageShade.BeginAnimation(UIElement.OpacityProperty,
@@ -539,4 +540,9 @@ private void RenderShopCategory()
             grid.Children.Add(CreateShopProductCard(p.Item1, p.Item2, p.Item3, art));
         }
         shopContent.Children.Add(grid);
+#if DEVELOPER_BUILD
+        RegisterPagePanels();
+#else
+        PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex);
+#endif
     }}

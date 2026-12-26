@@ -24,6 +24,10 @@ public partial class MainWindow : Window
     private bool detailsOpen;
     private bool detailsClosing;
     private int detailsTransitionVersion;
+    private bool detailsOpening;
+    private double detailsColumnExpandedWidth = 312;
+    private string detailsItemKey = "";
+    private bool carouselEditingLocked;
     private int homeSlideIndex;
     private bool carouselTransitioning;
     private bool disableCardHover;
@@ -815,6 +819,7 @@ private void Navigate(string page)
 #if DEVELOPER_BUILD
         CloseEditor(false);
         editablePanels.Clear();
+        detailsEditablePanel = null;
         nextPanelIndex = 0;
 #endif
         var profileNavigationTimer = page == "Профиль"
@@ -1197,18 +1202,34 @@ private void ToastMsg(string message)
 
 private void ComingSoon_Click(object s, RoutedEventArgs e) => ToastMsg("Функция будет подключена на следующем этапе");
 
-private const double DetailsColumnExpandedWidth = 312;
+private const double DefaultDetailsColumnExpandedWidth = 312;
 
-private void OpenDetails(string title, string body)
+private void OpenDetails(string title, string body, string? itemKey = null)
     {
-        // Selecting another item while Details is open replaces the text only.
+#if DEVELOPER_BUILD
+        if (editing?.IsDetails == true)
+            CloseEditor(false);
+#endif
+        detailsItemKey = string.IsNullOrWhiteSpace(itemKey) ? title : itemKey;
         DetailTitle.Text = title;
         DetailBody.Text = body;
-        if (detailsOpen && !detailsClosing && DetailsPane.Visibility == Visibility.Visible)
+
+        var wasVisible = DetailsPane.Visibility == Visibility.Visible;
+        if (detailsOpen && !detailsClosing && wasVisible)
+        {
+#if DEVELOPER_BUILD
+            if (editorMode) RegisterDetailsPanel();
+#else
+            PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
+            detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
+                ? DefaultDetailsColumnExpandedWidth
+                : DetailsPane.Width + DetailsPane.Margin.Left;
+            DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
+#endif
             return;
+        }
 
         var transition = ++detailsTransitionVersion;
-        var wasVisible = DetailsPane.Visibility == Visibility.Visible;
         var paneTransform = DetailsPane.RenderTransform as TranslateTransform;
         if (paneTransform == null)
         {
@@ -1216,7 +1237,6 @@ private void OpenDetails(string title, string body)
             DetailsPane.RenderTransform = paneTransform;
         }
 
-        // Capture live values when reversing a close transition.
         var startX = wasVisible ? paneTransform.X : 28;
         var startOpacity = wasVisible ? DetailsPane.Opacity : 0;
         var startWidth = wasVisible ? DetailsColumn.ActualWidth : 0;
@@ -1232,12 +1252,22 @@ private void OpenDetails(string title, string body)
         DetailsPane.IsHitTestVisible = true;
         detailsOpen = true;
         detailsClosing = false;
+        detailsOpening = true;
+#if DEVELOPER_BUILD
+        if (editorMode) RegisterDetailsPanel();
+#else
+        PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
+        detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
+            ? DefaultDetailsColumnExpandedWidth
+            : DetailsPane.Width + DetailsPane.Margin.Left;
+#endif
+        detailsOpening = false;
 
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
         var expandColumn = new GridLengthAnimation
         {
             From = new GridLength(startWidth, GridUnitType.Pixel),
-            To = new GridLength(DetailsColumnExpandedWidth, GridUnitType.Pixel),
+            To = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel),
             Duration = TimeSpan.FromMilliseconds(270),
             EasingFunction = easing
         };
@@ -1247,11 +1277,9 @@ private void OpenDetails(string title, string body)
                 return;
 
             DetailsColumn.BeginAnimation(ColumnDefinition.WidthProperty, null);
-            DetailsColumn.Width = new GridLength(DetailsColumnExpandedWidth, GridUnitType.Pixel);
+            DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
         };
 
-        // The viewport narrows with the Details column, so the existing cards
-        // and controls reflow instead of remaining underneath a floating overlay.
         DetailsColumn.BeginAnimation(ColumnDefinition.WidthProperty, expandColumn);
         paneTransform.BeginAnimation(TranslateTransform.XProperty,
             new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(250)) { EasingFunction = easing });
@@ -1263,6 +1291,10 @@ private void CloseDetails_Click(object s, RoutedEventArgs e) => CloseDetails();
 
 private void CloseDetails()
     {
+#if DEVELOPER_BUILD
+        if (editing?.IsDetails == true)
+            CloseEditor(false);
+#endif
         if (DetailsPane.Visibility != Visibility.Visible || detailsClosing)
             return;
 

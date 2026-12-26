@@ -21,6 +21,7 @@ public partial class MainWindow
         public required string Id { get; set; }
         public required int Index { get; init; }
         public bool IsCarousel { get; init; }
+        public bool IsDetails { get; init; }
         public required List<TextBlock> Texts { get; set; }
         public required List<Image> Images { get; set; }
         public required List<Button> Buttons { get; set; }
@@ -34,6 +35,9 @@ public partial class MainWindow
     private readonly List<EditablePanel> editablePanels = new();
     private Border? editorPanel;
     private StackPanel? editorPanelBody;
+    private Window? editorWindow;
+    private bool editorWindowClosing;
+    private EditablePanel? detailsEditablePanel;
     private EditablePanel? editing;
     private EditorCardSettings? originalSettings;
     private EditorCardSettings? workingSettings;
@@ -64,10 +68,8 @@ public partial class MainWindow
 
         editorPanel = new Border
         {
-            Visibility = Visibility.Collapsed,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(245, 0, 18, 18),
+            VerticalAlignment = VerticalAlignment.Stretch,
             Padding = new Thickness(14),
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
@@ -81,17 +83,49 @@ public partial class MainWindow
         editorPanelBody = new StackPanel();
         editorPanel.Child = new ScrollViewer
         {
-            MaxHeight = 420,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = editorPanelBody
         };
-        Grid.SetRow(editorPanel, 1);
-        Panel.SetZIndex(editorPanel, 900);
-        Root.Children.Add(editorPanel);
+        CreateEditorWindow();
     }
 
-    private void RegisterEditablePanel(Border card)
+    private void CreateEditorWindow()
+    {
+        if (editorWindow != null || editorPanel == null) return;
+
+        var window = new Window
+        {
+            Title = "Bloodrusher — Редактор панелей",
+            Width = 430,
+            Height = 820,
+            MinWidth = 380,
+            MinHeight = 520,
+            ResizeMode = ResizeMode.CanResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = this,
+            ShowInTaskbar = false
+        };
+        window.Resources.MergedDictionaries.Add(Resources);
+        window.SetResourceReference(Control.BackgroundProperty, "ThemeDetailsBackground");
+        window.Content = editorPanel;
+        window.Closing += (_, _) =>
+        {
+            if (!editorWindowClosing)
+                CloseEditor(false, closeWindow: false);
+        };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(editorWindow, window))
+                editorWindow = null;
+            window.Content = null;
+            if (editing != null)
+                CloseEditor(false, closeWindow: false);
+        };
+        editorWindow = window;
+    }
+
+    private void RegisterEditablePanel(Border card, string? idOverride = null, bool isDetails = false)
     {
         if (editablePanels.Any(x => ReferenceEquals(x.Card, card))) return;
         PanelLayoutRuntime.MaterializeBackgroundImages(card);
@@ -103,10 +137,16 @@ public partial class MainWindow
         var buttons = FindEditorChildren<Button>(card)
             .Where(x => IsEditorElementVisible(x, card) && x.ToolTip?.ToString() != "Редактировать панель").ToList();
         var isCarousel = FindEditorChildren<FrameworkElement>(card).Any(x => x.Tag as string == "HomeCarousel");
-        var id = EditorConfigurationStore.CreateId(activePage, isCarousel ? "carousel-" + homeSlideIndex : "panel", isCarousel ? 0 : index);
+        var stableKey = !string.IsNullOrWhiteSpace(idOverride)
+            ? idOverride
+            : !string.IsNullOrWhiteSpace(card.Uid) ? card.Uid : "panel";
+        var hasStableKey = !string.IsNullOrWhiteSpace(idOverride) || !string.IsNullOrWhiteSpace(card.Uid);
+        var id = isCarousel
+            ? EditorConfigurationStore.CreateId(activePage, "carousel-" + homeSlideIndex, 0)
+            : EditorConfigurationStore.CreateId(activePage, stableKey, isDetails || hasStableKey ? 0 : index);
         var registration = new EditablePanel
         {
-            Card = card, Id = id, Index = index, IsCarousel = isCarousel,
+            Card = card, Id = id, Index = index, IsCarousel = isCarousel, IsDetails = isDetails,
             Texts = textBlocks, Images = images, Buttons = buttons,
             HasCardHover = card.RenderTransform is ScaleTransform ||
                 (card.RenderTransform is TransformGroup transformGroup && transformGroup.Children.OfType<ScaleTransform>().Any()),
@@ -130,7 +170,7 @@ public partial class MainWindow
             Height = 30,
             MinWidth = 30,
             Padding = new Thickness(0),
-            Margin = new Thickness(7),
+            Margin = isDetails ? new Thickness(7, 40, 7, 0) : new Thickness(7),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
             Style = (Style)FindResource("SecondaryButtonStyle"),
@@ -204,7 +244,34 @@ public partial class MainWindow
                 item.EditButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
 
         if (!enabled) CloseEditor(false);
+        else if (detailsOpen) RegisterDetailsPanel();
         ToastMsg(enabled ? "Режим редактирования включён." : "Режим редактирования выключен.");
+    }
+
+    private void RegisterDetailsPanel()
+    {
+        if (!editorMode || !detailsOpen) return;
+
+        var id = EditorConfigurationStore.CreateId(activePage, "details:" + detailsItemKey, 0);
+        if (detailsEditablePanel == null || !editablePanels.Contains(detailsEditablePanel))
+        {
+            RegisterEditablePanel(DetailsPane, "details:" + detailsItemKey, isDetails: true);
+            detailsEditablePanel = editablePanels.LastOrDefault(x => ReferenceEquals(x.Card, DetailsPane));
+            return;
+        }
+
+        if (editing?.IsDetails == true && editing.Id != id)
+            CloseEditor(false);
+
+        var panel = detailsEditablePanel;
+        panel.Id = id;
+        RefreshPanelTargets(panel);
+        panel.EditButton!.Visibility = Visibility.Visible;
+
+        var settings = editorConfiguration.Cards.TryGetValue(id, out var saved)
+            ? CloneSettings(saved)
+            : CreateDefaultSettings(panel);
+        ApplySettings(panel, settings);
     }
 
     private EditorCardSettings CreateDefaultSettings(EditablePanel panel)
@@ -241,7 +308,15 @@ public partial class MainWindow
         originalImageSources = panel.Images.Select(x => (ImageSource?)x.Source).ToList();
         BuildEditorControls(panel);
         ApplySettings(panel, workingSettings);
-        editorPanel!.Visibility = Visibility.Visible;
+        if (panel.IsCarousel)
+        {
+            carouselEditingLocked = true;
+            carouselTimer.Stop();
+        }
+        CreateEditorWindow();
+        editorWindow!.Title = $"Bloodrusher — Редактор: {activePage}";
+        if (!editorWindow.IsVisible) editorWindow.Show();
+        editorWindow.Activate();
     }
 
     private void RefreshPanelTargets(EditablePanel panel)
@@ -296,10 +371,20 @@ public partial class MainWindow
         body.Children.Clear();
         body.Children.Add(EditorHeading("РЕДАКТОР ПАНЕЛИ"));
 
-        AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
-            v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
-        AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
-            v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
+        if (!panel.IsDetails)
+        {
+            AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
+                v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
+                v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
+        }
+        AddSlider(body, "Ширина панели (0 — авто)", 0, Math.Max(1600, panel.Card.ActualWidth * 2),
+            workingSettings!.PanelWidth > 0 ? workingSettings.PanelWidth : panel.Card.ActualWidth,
+            v => { workingSettings.PanelWidth = v; ApplySettings(panel, workingSettings); });
+        AddSlider(body, "Высота панели (0 — авто)", 0, Math.Max(1000, panel.Card.ActualHeight * 2),
+            workingSettings.PanelHeight > 0 ? workingSettings.PanelHeight : panel.Card.ActualHeight,
+            v => { workingSettings.PanelHeight = v; ApplySettings(panel, workingSettings); });
+
         if (panel.HasCardHover)
         {
             AddSlider(body, "Размер панели без наведения", .80, 1.10, workingSettings.CardRestScale,
@@ -358,6 +443,8 @@ public partial class MainWindow
                 v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].X = v; ApplySettings(panel, workingSettings); });
             AddSlider(body, "Смещение текста · вверх / вниз", -250, 250, item.Y,
                 v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].Y = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Масштаб текста", .50, 2.00, item.Scale,
+                v => { EnsureTextSettings(workingSettings, panel); workingSettings.Texts[index].Scale = v; ApplySettings(panel, workingSettings); });
         }
 
         for (var i = 0; i < panel.Buttons.Count; i++)
@@ -475,31 +562,44 @@ public partial class MainWindow
         applyingEditorValues = true;
         try
         {
-            var cardTransform = panel.Card.RenderTransform as TransformGroup;
-            if (cardTransform == null)
+            panel.Card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
+            panel.Card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+            if (panel.IsDetails)
             {
-                cardTransform = new TransformGroup();
-                if (panel.Card.RenderTransform is ScaleTransform existingScale)
-                    cardTransform.Children.Add(existingScale);
-                cardTransform.Children.Add(new TranslateTransform());
-                panel.Card.RenderTransform = cardTransform;
+                detailsColumnExpandedWidth = settings.PanelWidth > 0
+                    ? settings.PanelWidth + DetailsPane.Margin.Left
+                    : DefaultDetailsColumnExpandedWidth;
+                if (detailsOpen && !detailsOpening)
+                    DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
             }
-            if (cardTransform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform panelOffset)
+            else
             {
-                panelOffset.X = settings.PanelX;
-                panelOffset.Y = settings.PanelY;
+                var cardTransform = panel.Card.RenderTransform as TransformGroup;
+                if (cardTransform == null)
+                {
+                    cardTransform = new TransformGroup();
+                    if (panel.Card.RenderTransform is ScaleTransform existingScale)
+                        cardTransform.Children.Add(existingScale);
+                    cardTransform.Children.Add(new TranslateTransform());
+                    panel.Card.RenderTransform = cardTransform;
+                }
+                if (cardTransform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform panelOffset)
+                {
+                    panelOffset.X = settings.PanelX;
+                    panelOffset.Y = settings.PanelY;
+                }
+                panel.Card.RenderTransformOrigin = new Point(.5, .5);
+                InteractionEffects.SetCardHoverScales(panel.Card, settings.CardRestScale, settings.CardHoverScale);
+                InteractionEffects.SetCardParallaxStrength(panel.Card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
+                InteractionEffects.SetCardArtworkScales(panel.Card, settings.ImageScale, settings.ImageHoverScale);
             }
-            panel.Card.RenderTransformOrigin = new Point(.5, .5);
-            InteractionEffects.SetCardHoverScales(panel.Card, settings.CardRestScale, settings.CardHoverScale);
-            InteractionEffects.SetCardParallaxStrength(panel.Card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
-            InteractionEffects.SetCardArtworkScales(panel.Card, settings.ImageScale, settings.ImageHoverScale);
 
             for (var i = 0; i < panel.Texts.Count; i++)
             {
                 var item = settings.Texts.ElementAtOrDefault(i);
                 if (item == null) continue;
                 panel.Texts[i].Text = item.Text;
-                panel.Texts[i].RenderTransform = new TranslateTransform(item.X, item.Y);
+                PanelLayoutRuntime.ApplyTextSettings(panel.Texts[i], item);
             }
 
             for (var i = 0; i < panel.Images.Count; i++)
@@ -571,9 +671,10 @@ public partial class MainWindow
         ToastMsg("Настройки панели сохранены.");
     }
 
-    private void CloseEditor(bool keepChanges)
+    private void CloseEditor(bool keepChanges) => CloseEditor(keepChanges, closeWindow: true);
+
+    private void CloseEditor(bool keepChanges, bool closeWindow)
     {
-        if (editorPanel != null) editorPanel.Visibility = Visibility.Collapsed;
         if (editing != null && !keepChanges && originalSettings != null)
             ApplySettings(editing, originalSettings);
         if (editing != null && !keepChanges)
@@ -585,11 +686,32 @@ public partial class MainWindow
                 for (var i = 0; i < editing.Images.Count && i < originalImageSources.Count; i++)
                     editing.Images[i].Source = originalImageSources[i];
         }
+
         editing = null;
         originalSettings = null;
         workingSettings = null;
         pendingImagePath = null;
         originalImageSources.Clear();
+
+        if (carouselEditingLocked)
+        {
+            carouselEditingLocked = false;
+            if (!isClosing && activePage == "Главная")
+            {
+                carouselTimer.Stop();
+                carouselTimer.Start();
+            }
+        }
+
+        if (closeWindow && editorWindow != null)
+        {
+            var window = editorWindow;
+            editorWindow = null;
+            editorWindowClosing = true;
+            if (window.IsVisible) window.Close();
+            window.Content = null;
+            editorWindowClosing = false;
+        }
     }
 }
 #endif
