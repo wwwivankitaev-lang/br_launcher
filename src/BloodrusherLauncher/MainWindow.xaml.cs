@@ -641,6 +641,12 @@ private static ImageBrush PhotoBrush(string fileName)
         return brush;
     }
 
+    // Compatibility overload for existing non-home pages (news and shop).
+    private Grid CreateArtworkViewport(string art, UIElement overlay, out Border imageShade, double radius = 12)
+    {
+        return CreateArtworkViewport(art, overlay, out imageShade, out _, new CardInteractionSettings(), radius);
+    }
+
     private Grid CreateArtworkViewport(string art, UIElement overlay, out Border imageShade, out Image artworkImage, CardInteractionSettings settings, double radius = 12)
     {
         // Every photo-backed card uses the same cover behavior. The viewport owns
@@ -707,7 +713,13 @@ private static ImageBrush PhotoBrush(string fileName)
         return viewport;
     }
 
-    private Border CreateArtworkCard(string id, string art, string category, string title, string description, Action action)
+    // Existing non-home pages keep the original API and do not show home-card edit controls.
+    private Border CreateArtworkCard(string art, string category, string title, string description, Action action)
+    {
+        return CreateArtworkCard("legacy-" + art, art, category, title, description, action, registerEditor: false);
+    }
+
+    private Border CreateArtworkCard(string id, string art, string category, string title, string description, Action action, bool registerEditor = true)
     {
         const double radius = 12;
 
@@ -722,7 +734,7 @@ private static ImageBrush PhotoBrush(string fileName)
         copy.HorizontalAlignment = HorizontalAlignment.Left;
         copy.MaxWidth = 330;
 
-        var settings = GetHomeArtworkSettings(id);
+        var settings = registerEditor ? GetHomeArtworkSettings(id) : new CardInteractionSettings();
         var artworkViewport = CreateArtworkViewport(art, copy, out var imageShade, out var artworkImage, settings, radius);
 
         var brightnessIn = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180))
@@ -743,7 +755,8 @@ private static ImageBrush PhotoBrush(string fileName)
         border.ClipToBounds = false;
         border.BorderThickness = new Thickness(1);
         border.BorderBrush = line;
-        RegisterHomeArtworkCard(id, title, border, artworkImage, settings);
+        if (registerEditor)
+            RegisterHomeArtworkCard(id, title, border, artworkImage, settings);
         border.MouseEnter += (_, _) =>
         {
             imageShade.BeginAnimation(UIElement.OpacityProperty, brightnessIn);
