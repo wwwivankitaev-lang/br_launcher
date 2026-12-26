@@ -87,7 +87,8 @@ public partial class MainWindow
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = editorPanelBody
         };
-        CreateEditorWindow();
+        // Do not create an owned WPF window until MainWindow has been shown.
+        // WPF can reject Owner assignment during the startup constructor.
     }
 
     private void CreateEditorWindow()
