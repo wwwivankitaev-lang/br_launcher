@@ -22,6 +22,7 @@ public partial class MainWindow
         public required int Index { get; init; }
         public bool IsCarousel { get; init; }
         public bool IsDetails { get; init; }
+        public bool IsButtonHost { get; init; }
         public required List<TextBlock> Texts { get; set; }
         public required List<Image> Images { get; set; }
         public required List<Button> Buttons { get; set; }
@@ -148,6 +149,7 @@ public partial class MainWindow
         var registration = new EditablePanel
         {
             Card = card, Id = id, Index = index, IsCarousel = isCarousel, IsDetails = isDetails,
+            IsButtonHost = card.Tag as string == "PlayButtonHost",
             Texts = textBlocks, Images = images, Buttons = buttons,
             HasCardHover = card.RenderTransform is ScaleTransform ||
                 (card.RenderTransform is TransformGroup transformGroup && transformGroup.Children.OfType<ScaleTransform>().Any()),
@@ -372,21 +374,24 @@ public partial class MainWindow
         body.Children.Clear();
         body.Children.Add(EditorHeading("РЕДАКТОР ПАНЕЛИ"));
 
-        if (!panel.IsDetails)
+        if (!panel.IsButtonHost)
         {
-            AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
-                v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
-            AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
-                v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
+            if (!panel.IsDetails)
+            {
+                AddSlider(body, "Положение панели · влево / вправо", -300, 300, workingSettings!.PanelX,
+                    v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
+                AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
+                    v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
+            }
+            AddSlider(body, "Ширина панели (0 — авто)", 0, Math.Max(1600, panel.Card.ActualWidth * 2),
+                workingSettings!.PanelWidth > 0 ? workingSettings.PanelWidth : panel.Card.ActualWidth,
+                v => { workingSettings.PanelWidth = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Высота панели (0 — авто)", 0, Math.Max(1000, panel.Card.ActualHeight * 2),
+                workingSettings.PanelHeight > 0 ? workingSettings.PanelHeight : panel.Card.ActualHeight,
+                v => { workingSettings.PanelHeight = v; ApplySettings(panel, workingSettings); });
         }
-        AddSlider(body, "Ширина панели (0 — авто)", 0, Math.Max(1600, panel.Card.ActualWidth * 2),
-            workingSettings!.PanelWidth > 0 ? workingSettings.PanelWidth : panel.Card.ActualWidth,
-            v => { workingSettings.PanelWidth = v; ApplySettings(panel, workingSettings); });
-        AddSlider(body, "Высота панели (0 — авто)", 0, Math.Max(1000, panel.Card.ActualHeight * 2),
-            workingSettings.PanelHeight > 0 ? workingSettings.PanelHeight : panel.Card.ActualHeight,
-            v => { workingSettings.PanelHeight = v; ApplySettings(panel, workingSettings); });
 
-        if (panel.HasCardHover)
+        if (!panel.IsButtonHost && panel.HasCardHover)
         {
             AddSlider(body, "Размер панели без наведения", .80, 1.10, workingSettings.CardRestScale,
                 v => { workingSettings.CardRestScale = v; ApplySettings(panel, workingSettings); });
@@ -563,8 +568,11 @@ public partial class MainWindow
         applyingEditorValues = true;
         try
         {
-            panel.Card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
-            panel.Card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+            if (!panel.IsButtonHost)
+            {
+                panel.Card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
+                panel.Card.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
+            }
             if (panel.IsDetails)
             {
                 detailsColumnExpandedWidth = settings.PanelWidth > 0
@@ -573,7 +581,7 @@ public partial class MainWindow
                 if (detailsOpen && !detailsOpening)
                     DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
             }
-            else
+            else if (!panel.IsButtonHost)
             {
                 var cardTransform = panel.Card.RenderTransform as TransformGroup;
                 if (cardTransform == null)
