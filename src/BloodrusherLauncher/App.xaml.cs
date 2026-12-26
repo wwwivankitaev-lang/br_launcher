@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Threading;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Settings;
 using Bloodrusher.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -34,6 +35,8 @@ public partial class App : Application
                 {
                     services.AddInfrastructure();
                     services.AddSingleton<ICharacterService, CharacterService>();
+                    services.AddSingleton<ILauncherSettingsService, LauncherSettingsService>();
+                    services.AddTransient<LauncherSettingsViewModel>();
                     services.AddSingleton<TimeProvider>(TimeProvider.System);
                     services.AddSingleton<MainWindow>();
                 })
@@ -43,6 +46,11 @@ public partial class App : Application
 
             logger = host.Services.GetRequiredService<ILogger<App>>();
             AttachGlobalExceptionHandlers();
+
+            var settingsService = host.Services.GetRequiredService<ILauncherSettingsService>();
+            var settingsLoad = settingsService.Load();
+            if (!settingsLoad.Succeeded)
+                logger.LogWarning("Launcher settings load failed: {Message}", settingsLoad.Message);
 
             var mainWindow = host.Services.GetRequiredService<MainWindow>();
             MainWindow = mainWindow;

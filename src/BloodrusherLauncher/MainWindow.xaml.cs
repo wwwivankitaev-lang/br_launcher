@@ -11,6 +11,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Settings;
 
 namespace BloodrusherLauncher;
 
@@ -72,12 +73,26 @@ public partial class MainWindow : Window
     private Brush line = Brush("#FF4B3038");
     private Color interactionColor = Color.FromRgb(255, 41, 72);
     private readonly ICharacterService characterService;
+    private readonly ILauncherSettingsService settingsService;
+    private readonly LauncherSettingsViewModel settingsViewModel;
     private readonly CharacterSelectorView homeCharacterSelector;
     private readonly CharacterSelectorView profileCharacterSelector;
 
-    public MainWindow(ICharacterService characterService)
+    public MainWindow(
+        ICharacterService characterService,
+        ILauncherSettingsService settingsService,
+        LauncherSettingsViewModel settingsViewModel)
     {
         this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
+        this.settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+        this.settingsViewModel = settingsViewModel ?? throw new ArgumentNullException(nameof(settingsViewModel));
+
+        var savedSettings = this.settingsService.Current;
+        selectedTheme = savedSettings.Theme;
+        selectedLanguage = savedSettings.Language;
+        selectedRam = savedSettings.RamGigabytes;
+        notifications = savedSettings.NotificationsEnabled;
+
         homeCharacterSelector = new CharacterSelectorView(
             this.characterService,
             new CharacterSelectorViewModel(this.characterService),
@@ -87,10 +102,14 @@ public partial class MainWindow : Window
             new CharacterSelectorViewModel(this.characterService),
             DefaultSteveSkinBase64);
         InitializeComponent();
+        profileCharacterPreview.ErrorOccurred += message => ToastMsg(message);
         homeCharacterSelector.NotificationRequested += ToastMsg;
         profileCharacterSelector.NotificationRequested += ToastMsg;
         profileCharacterSelector.SkinUploadRequested += (_, _) => UploadSkinForActiveCharacter();
         this.characterService.StateChanged += OnCharacterServiceStateChanged;
+        this.settingsService.Changed += OnLauncherSettingsChanged;
+        this.settingsViewModel.ThemePreviewRequested += OnSettingsThemePreviewRequested;
+        this.settingsViewModel.NotificationRequested += ToastMsg;
         carouselEditingLocked = false;
 #if DEVELOPER_BUILD
         InitializeVisualEditor();
@@ -151,9 +170,11 @@ public partial class MainWindow : Window
             responsiveRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation = null;
-            CancelProfilePreviewPreparation();
-            DisposeProfileSkinPreviewCache();
             characterService.StateChanged -= OnCharacterServiceStateChanged;
+            settingsService.Changed -= OnLauncherSettingsChanged;
+            settingsViewModel.ThemePreviewRequested -= OnSettingsThemePreviewRequested;
+            settingsViewModel.NotificationRequested -= ToastMsg;
+            profileCharacterPreview.Dispose();
             homeCharacterSelector.Dispose();
             profileCharacterSelector.Dispose();
             SuspendAmbientEffects();
@@ -161,6 +182,41 @@ public partial class MainWindow : Window
         Navigate("Главная");
     }
 
+
+
+    private void OnLauncherSettingsChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(
+                DispatcherPriority.DataBind,
+                new Action(() => OnLauncherSettingsChanged(sender, e)));
+            return;
+        }
+
+        var current = settingsService.Current;
+        var themeChanged = !string.Equals(selectedTheme, current.Theme, StringComparison.Ordinal);
+        selectedTheme = current.Theme;
+        selectedLanguage = current.Language;
+        selectedRam = current.RamGigabytes;
+        notifications = current.NotificationsEnabled;
+        if (themeChanged)
+            ApplyBackgroundPreset();
+    }
+
+    private void OnSettingsThemePreviewRequested(string theme)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(
+                DispatcherPriority.DataBind,
+                new Action(() => OnSettingsThemePreviewRequested(theme)));
+            return;
+        }
+
+        selectedTheme = theme;
+        ApplyBackgroundPreset();
+    }
 
     private void QueueScrollBarThemeRefresh()
     {
@@ -192,16 +248,14 @@ public partial class MainWindow : Window
     private void RefreshProfileSkinViewer()
     {
         if (!IsLoaded || isClosing || WindowState == WindowState.Minimized ||
-            activePage != "Профиль" || profileSkinPreviewHost is null ||
-            !profileSkinPreviewHost.IsLoaded || !profileSkinPreviewHost.IsVisible)
+            activePage != "Профиль" || !profileCharacterPreview.IsLoaded ||
+            !profileCharacterPreview.IsVisible)
             return;
 
         try
         {
-            // Recreate the WPF viewer from frozen cached geometry after a real
-            // minimize/restore cycle. Never revive the old Viewport3D instance.
-            SynchronizeCharacterPreview(recreateViewer: true);
-            ProfilePreviewDiagnostics.Write("window-restore-completed", "new viewer attached from prepared geometry");
+            profileCharacterPreview.Refresh();
+            ProfilePreviewDiagnostics.Write("window-restore-completed", "viewer recreated from immutable prepared skin data");
         }
         catch (Exception ex)
         {
@@ -869,7 +923,7 @@ private void Navigate(string page)
             if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
                 profileSkinViewerRefreshOperation.Abort();
             profileSkinViewerRefreshOperation = null;
-            ReleaseProfileSkinViewer();
+            profileCharacterPreview.Deactivate();
         }
 
         activePage = page;
@@ -907,7 +961,7 @@ private void Navigate(string page)
             profileNavigationTimer.Stop();
             ProfilePreviewDiagnostics.Write(
                 "profile-page-built",
-                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; viewerAttached={profileSkinViewer is not null}; preparationPending={(profilePreviewAssetsTask?.IsCompleted == false)}");
+                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; previewControlLoaded={profileCharacterPreview.IsLoaded}; viewerAttached={profileCharacterPreview.HasViewer}");
         }
     }
 
@@ -1380,6 +1434,13 @@ private void CloseDetails()
 private void Notifications_Click(object s, RoutedEventArgs e)
     {
         notifications = !notifications;
-        ToastMsg(notifications ? "Уведомления включены" : "Уведомления выключены");
+        var result = settingsService.Save(settingsService.Current with
+        {
+            NotificationsEnabled = notifications
+        });
+        if (!result.Succeeded)
+            ToastMsg(result.Message ?? "Не удалось сохранить настройки уведомлений.");
+        else
+            ToastMsg(notifications ? "Уведомления включены" : "Уведомления выключены");
     }
 }

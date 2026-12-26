@@ -1,0 +1,162 @@
+<UserControl x:Class="BloodrusherLauncher.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    HorizontalAlignment="Stretch"
+    VerticalAlignment="Stretch"
+    UseLayoutRounding="True">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Tag="EditablePanel" Background="{DynamicResource ThemeButtonBackground}"
+                BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                CornerRadius="9" Padding="12" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Настройка лаунчера и игры" FontSize="10"
+                           Foreground="{DynamicResource ThemeSecondaryText}"/>
+                <TextBlock Text="Настройки" FontSize="20" FontWeight="Bold"
+                           Foreground="{DynamicResource ThemePrimaryText}"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                    <Border Tag="EditablePanel" Background="{DynamicResource ThemeButtonBackground}"
+                            BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                            CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="✎  Тема оформления" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <TextBlock Text="Выберите внешний вид лаунчера" FontSize="9"
+                                       Foreground="{DynamicResource ThemeSecondaryText}" Margin="0,3,0,7"/>
+                            <UniformGrid Columns="3">
+                                <Button Content="Тёмная" Command="{Binding SelectThemeCommand}"
+                                        CommandParameter="Тёмная" Margin="2"/>
+                                <Button Content="Кровавая" Command="{Binding SelectThemeCommand}"
+                                        CommandParameter="Кровавая" Margin="2"/>
+                                <Button Content="Мифическая" Command="{Binding SelectThemeCommand}"
+                                        CommandParameter="Мифическая" Margin="2"/>
+                            </UniformGrid>
+                            <TextBlock FontSize="9" Foreground="{DynamicResource ThemeSecondaryText}"
+                                       Margin="0,5,0,0">
+                                <Run Text="Выбрана тема: "/><Run Text="{Binding Theme}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Tag="EditablePanel" Background="{DynamicResource ThemeButtonBackground}"
+                            BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                            CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="Язык интерфейса" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <TextBlock Text="Выберите язык лаунчера" FontSize="9"
+                                       Foreground="{DynamicResource ThemeSecondaryText}" Margin="0,3,0,7"/>
+                            <ComboBox ItemsSource="{Binding Languages}" SelectedItem="{Binding Language, Mode=TwoWay}"
+                                      Height="30"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Tag="EditablePanel" Background="{DynamicResource ThemeButtonBackground}"
+                            BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                            CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="▣  Выделение оперативной памяти" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <TextBlock Text="Объём RAM для запуска Minecraft" FontSize="9"
+                                       Foreground="{DynamicResource ThemeSecondaryText}" Margin="0,3,0,5"/>
+                            <TextBlock Text="{Binding RamGigabytes, StringFormat={}{0} ГБ}" FontSize="20"
+                                       FontWeight="Bold" Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <Slider Minimum="2" Maximum="16" TickFrequency="1" IsSnapToTickEnabled="True"
+                                    Value="{Binding RamGigabytes, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    Margin="0,4,0,0"/>
+                            <TextBlock Text="Рекомендуется 6–8 ГБ • доступный диапазон уточняется при запуске"
+                                       FontSize="8" Foreground="{DynamicResource ThemeSecondaryText}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                    <Border Tag="EditablePanel" Background="{DynamicResource ThemeButtonBackground}"
+                            BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                            CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="♧  Уведомления" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <TextBlock Text="Настройка уведомлений лаунчера" FontSize="9"
+                                       Foreground="{DynamicResource ThemeSecondaryText}" Margin="0,3,0,7"/>
+                            <CheckBox Content="Включить уведомления"
+                                      IsChecked="{Binding NotificationsEnabled, Mode=TwoWay}"
+                                      Foreground="{DynamicResource ThemePrimaryText}" Margin="0,2,0,5"/>
+                            <CheckBox Content="Новости проекта"
+                                      IsChecked="{Binding NewsNotificationsEnabled, Mode=TwoWay}"
+                                      IsEnabled="{Binding NotificationCategoriesEnabled}"
+                                      Foreground="{DynamicResource ThemeSecondaryText}" Margin="14,3,0,0"/>
+                            <CheckBox Content="Обновления лаунчера"
+                                      IsChecked="{Binding UpdateNotificationsEnabled, Mode=TwoWay}"
+                                      IsEnabled="{Binding NotificationCategoriesEnabled}"
+                                      Foreground="{DynamicResource ThemeSecondaryText}" Margin="14,3,0,0"/>
+                            <CheckBox Content="События и акции"
+                                      IsChecked="{Binding EventNotificationsEnabled, Mode=TwoWay}"
+                                      IsEnabled="{Binding NotificationCategoriesEnabled}"
+                                      Foreground="{DynamicResource ThemeSecondaryText}" Margin="14,3,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Tag="EditablePanel" Background="{DynamicResource ThemeButtonBackground}"
+                            BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                            CornerRadius="9" Padding="12" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="▣  Поведение лаунчера" FontSize="13" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <TextBlock Text="Автозапуск вместе с Windows" FontSize="10" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}" Margin="0,9,0,3"/>
+                            <CheckBox Content="Запускать при входе в Windows"
+                                      IsChecked="{Binding RunAtWindowsStartup, Mode=TwoWay}"
+                                      Foreground="{DynamicResource ThemeSecondaryText}" Margin="0,2,0,8"/>
+                            <TextBlock Text="При запуске Minecraft" FontSize="10" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <ComboBox ItemsSource="{Binding LaunchBehaviors}"
+                                      SelectedItem="{Binding MinecraftLaunchBehavior, Mode=TwoWay}"
+                                      Margin="0,5,0,8" Height="30"/>
+                            <TextBlock Text="При нажатии на крестик" FontSize="10" FontWeight="Bold"
+                                       Foreground="{DynamicResource ThemePrimaryText}"/>
+                            <ComboBox ItemsSource="{Binding CloseBehaviors}"
+                                      SelectedItem="{Binding CloseBehavior, Mode=TwoWay}"
+                                      Margin="0,5,0,0" Height="30"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="{DynamicResource ThemeButtonBackground}"
+                            BorderBrush="{DynamicResource ThemeButtonBorder}" BorderThickness="1"
+                            CornerRadius="9" Padding="10">
+                        <StackPanel>
+                            <TextBlock Text="Параметры сохраняются в локальный профиль Windows."
+                                       FontSize="9" Foreground="{DynamicResource ThemeSecondaryText}"/>
+                            <TextBlock Text="{Binding ErrorMessage}" FontSize="9"
+                                       Foreground="#FFFF7B83" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="⟳  Сбросить настройки" Command="{Binding ResetCommand}"
+                    Style="{DynamicResource SecondaryButtonStyle}" Margin="0,0,8,0"/>
+            <Button Content="✓  Сохранить изменения" Command="{Binding SaveCommand}"
+                    Style="{DynamicResource SecondaryButtonStyle}"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -7,9 +7,11 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Text.Json;
 using BloodrusherLauncher;
 using Bloodrusher.Application.Abstractions;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Settings;
 using Bloodrusher.Core.Characters;
 using Bloodrusher.Infrastructure.Storage;
 using Bloodrusher.Application.Common;
@@ -153,6 +155,81 @@ internal static class Program
         }
     }
 
+
+    private static void TestLauncherSettings()
+    {
+        var root = Path.Combine(
+            Path.GetTempPath(), "BloodrusherSettingsTests", Guid.NewGuid().ToString("N"));
+        var paths = new TestAppPaths(root);
+        var repository = new JsonLauncherSettingsRepository(paths);
+
+        try
+        {
+            var service = new LauncherSettingsService(repository);
+            Equal(true, service.Load().Succeeded, "load default launcher settings");
+            Equal(LauncherSettings.DefaultTheme, service.Current.Theme, "default theme");
+            Equal(LauncherSettings.DefaultRamGigabytes, service.Current.RamGigabytes, "default RAM");
+
+            var firstSave = service.Save(new LauncherSettings
+            {
+                Theme = "Тёмная",
+                Language = "English",
+                RamGigabytes = 8,
+                NotificationsEnabled = false,
+                RunAtWindowsStartup = true
+            });
+            Equal(true, firstSave.Succeeded, "save first launcher settings version");
+
+            var secondSave = service.Save(service.Current with
+            {
+                Theme = "Мифическая",
+                RamGigabytes = 99,
+                CloseBehavior = "invalid"
+            });
+            Equal(true, secondSave.Succeeded, "save second launcher settings version");
+            Equal("Мифическая", service.Current.Theme, "current theme after settings save");
+            Equal(16, service.Current.RamGigabytes, "RAM value is clamped");
+            Equal("Свернуть в трей", service.Current.CloseBehavior, "invalid close behavior falls back");
+
+            var settingsPath = Path.Combine(paths.SettingsDirectory, "settings.json");
+            var backupPath = settingsPath + ".bak";
+            Equal(true, File.Exists(settingsPath), "settings file exists");
+            Equal(true, File.Exists(backupPath), "settings backup exists");
+
+            File.WriteAllText(settingsPath, "{ malformed settings");
+            var recoveredService = new LauncherSettingsService(repository);
+            Equal(true, recoveredService.Load().Succeeded, "settings backup recovery");
+            Equal("Тёмная", recoveredService.Current.Theme, "backup restores last known good theme");
+            Equal("English", recoveredService.Current.Language, "backup restores last known good language");
+            Equal(8, recoveredService.Current.RamGigabytes, "backup restores last known good RAM");
+            Equal(false, recoveredService.Current.NotificationsEnabled, "backup restores notification preference");
+            Equal(false, File.ReadAllText(settingsPath).Contains("malformed", StringComparison.Ordinal),
+                "backup recovery repairs the primary settings file");
+
+            var normalized = LauncherSettings.Default with
+            {
+                Theme = "Unknown",
+                Language = "Unknown",
+                RamGigabytes = -4
+            };
+            var normalizedSave = recoveredService.Save(normalized);
+            Equal(true, normalizedSave.Succeeded, "save normalized settings");
+            var preservedBackup = JsonSerializer.Deserialize<LauncherSettings>(
+                File.ReadAllText(backupPath));
+            Equal("Тёмная", preservedBackup?.Theme,
+                "saving after backup recovery preserves the last good settings backup");
+            Equal(LauncherSettings.DefaultTheme, recoveredService.Current.Theme, "invalid theme normalized");
+            Equal(LauncherSettings.DefaultLanguage, recoveredService.Current.Language, "invalid language normalized");
+            Equal(2, recoveredService.Current.RamGigabytes, "minimum RAM value is clamped");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
     private static void TestIndependentCharacterSelectors(ICharacterService service)
     {
         var home = new CharacterSelectorViewModel(service);
@@ -212,6 +289,7 @@ internal static class Program
 
         // Verify character persistence, business rules and backup recovery.
         TestCharacterService();
+        TestLauncherSettings();
         TestIndependentCharacterSelectors(new CharacterService(
             new JsonCharacterRepository(new TestAppPaths(Path.Combine(
                 Path.GetTempPath(), "BloodrusherSelectorStateTest", Guid.NewGuid().ToString("N"))))));

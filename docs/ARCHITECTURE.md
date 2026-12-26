@@ -37,18 +37,13 @@ Do not add a reverse reference from Core or Application to WPF.
 
 ## Composition and lifetime
 
-App.xaml.cs is the composition root. Generic Host owns singleton services and the main window. Register dependencies in AddInfrastructure or the application registration module; do not instantiate repositories or services inside views.
+App.xaml.cs is the composition root. Generic Host owns application services and the main window. Register dependencies in AddInfrastructure or the application registration module; do not instantiate repositories or services inside views.
 
 Use singleton lifetime only for application-wide state/services. Use transient or navigation-scoped instances for page view models and short-lived dialogs. Views own their visual controls. Shared services expose data and operations, never references to another page's WPF elements.
 
 ## Feature module convention
 
-Each feature is isolated under BloodrusherLauncher/Features/<FeatureName>/:
-
-- Views/ — XAML and code-behind limited to view-specific behavior.
-- ViewModels/ — presentation state and commands.
-- Models/ — presentation-only models, if needed.
-- Services/ — only feature-specific orchestration that is not reusable elsewhere.
+Each feature is isolated under BloodrusherLauncher/Features/<FeatureName>/ with Views, ViewModels, Models and Services subfolders as needed.
 
 A feature must not access another feature's controls. Cross-feature interaction goes through Application contracts or shared state services.
 
@@ -79,14 +74,39 @@ Every page-scoped operation receives a CancellationToken. Ignore no cancellation
 
 The application host registers a file logger under the per-user Bloodrusher Launcher data folder. Unhandled WPF dispatcher, application-domain and unobserved-task exceptions are recorded. Unknown exceptions are not marked as handled automatically.
 
-## Migration status
+## Completed migration areas
 
-Foundation step completed:
+### Foundation and composition
 
-- .NET 10 LTS target and central package versions.
-- Generic Host and Dependency Injection startup.
+- .NET 10 LTS target, central package versions and solution-level CI.
+- Generic Host composition root and DI registration.
 - Core, Application and Infrastructure projects.
 - Centralized per-user paths and file logging.
-- Solution-level build and CI.
 
-Legacy feature code-behind remains intentionally in place for this step. Migration proceeds feature by feature, beginning with character data and the Home/Profile character selector. A feature is considered migrated only after its old ownership paths are removed and navigation/lifecycle tests cover it.
+### Character management
+
+- Character domain model and service are independent of WPF controls.
+- JSON repository preserves the existing characters.json location and format, with atomic writes, a backup and recovery protection.
+- Home and Profile have independent selector view models and reusable CharacterSelectorView instances.
+- The selector owns its dropdown visuals, creation form, delete confirmation and outside-click handling.
+- The Developer visual editor uses the selector's public sizing API and stable editor tags rather than reaching into the view's visual tree.
+
+### Minecraft character preview
+
+- MinecraftCharacterPreview owns the live MinecraftSkinViewer, immutable prepared-skin cache, artwork cache, view state and WPF lifecycle.
+- CPU-heavy skin preparation runs off the UI thread; immutable frozen data can be reused when the live viewport is released and recreated.
+- The profile page supplies the selected skin and receives the model type for persistence. It does not own the preview's internal viewport or preparation caches.
+- Generation checks prevent stale background results from attaching to a newer visual tree.
+
+### Launcher settings
+
+- LauncherSettings and its view model are in Application.
+- ILauncherSettingsRepository is implemented by JsonLauncherSettingsRepository in Infrastructure.
+- Settings live in %LOCALAPPDATA%/Bloodrusher/Launcher/Settings/settings.json, with a last-known-good .bak and atomic replacement.
+- SettingsView binds to the view model and the theme-aware resources supplied by the shell.
+- Theme preview changes are reflected in the shell immediately; Save persists them.
+- Startup, close and Minecraft-launch behavior preferences are persisted, but their operating-system/process side effects remain disconnected until the startup and game-process orchestration is implemented.
+
+## Remaining legacy presentation surface
+
+Home, Shop, News and About are still composed by the MainWindow partial page builders. The application shell still owns navigation and the shared theme resource palette. These are explicit remaining migration boundaries; do not move cross-page references back into feature views. A page is considered migrated only after its old ownership paths are removed and its navigation/lifecycle behavior is tested.

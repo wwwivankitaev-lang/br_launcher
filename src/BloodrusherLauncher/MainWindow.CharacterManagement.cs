@@ -60,7 +60,7 @@ public partial class MainWindow
             }
         }
 
-        SynchronizeCharacterPreview();
+        profileCharacterPreview.SetSkin(profileSkinBitmap, character is null);
     }
 
     private FrameworkElement BuildProfileCharacterControls(
@@ -139,10 +139,10 @@ public partial class MainWindow
         encoder.Save(stream);
     }
 
-    private void UploadSkinForActiveCharacter()
+    private async void UploadSkinForActiveCharacter()
     {
         var character = ActiveLocalCharacter;
-        if (character is null || profileSkinViewer is null)
+        if (character is null)
             return;
 
         var dialog = new OpenFileDialog
@@ -163,11 +163,12 @@ public partial class MainWindow
             if (targetPath is null)
                 throw new InvalidDataException("Недопустимый путь для файла скина.");
 
+            var modelType = await profileCharacterPreview.GetModelTypeAsync(bitmap);
             SaveSkinPng(bitmap, targetPath);
             var result = characterService.UpdateSkin(
                 character.Id,
                 safeFileName,
-                profileSkinViewer.ModelType);
+                modelType);
 
             if (!result.Succeeded)
             {
@@ -176,7 +177,7 @@ public partial class MainWindow
             }
 
             profileSkinBitmap = bitmap;
-            SynchronizeCharacterPreview();
+            profileCharacterPreview.SetSkin(bitmap, empty: false);
             ToastMsg("Скин загружен и сохранён для персонажа " + character.Name + ".");
         }
         catch (Exception ex)

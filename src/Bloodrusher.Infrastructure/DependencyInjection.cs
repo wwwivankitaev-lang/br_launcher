@@ -1,5 +1,6 @@
 using Bloodrusher.Application.Abstractions;
 using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Settings;
 using Bloodrusher.Infrastructure.Logging;
 using Bloodrusher.Infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,7 @@ public static class DependencyInjection
 
         services.TryAddSingleton<IAppPaths, AppPaths>();
         services.TryAddSingleton<ICharacterRepository, JsonCharacterRepository>();
+        services.TryAddSingleton<ILauncherSettingsRepository, JsonLauncherSettingsRepository>();
         services.TryAddSingleton<ILoggerProvider, FileLoggerProvider>();
 
         return services;
