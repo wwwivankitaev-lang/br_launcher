@@ -148,7 +148,7 @@ public partial class MinecraftCharacterPreview : UserControl, IDisposable
         }
 
         generation++;
-        PreviewHost.Child = CreatePlaceholder("Загружаем 3D-персонажа…");
+        PreviewHost.Child = CreatePreviewPlaceholder("Загружаем 3D-персонажа…");
         viewer = null;
         appliedSkinKey = null;
     }
@@ -218,7 +218,7 @@ public partial class MinecraftCharacterPreview : UserControl, IDisposable
 
         viewer = null;
         appliedSkinKey = null;
-        PreviewHost.Child = CreatePlaceholder("Загружаем 3D-персонажа…");
+        PreviewHost.Child = CreatePreviewPlaceholder("Загружаем 3D-персонажа…");
         var currentGeneration = ++generation;
         _ = AttachPreparedPreviewAsync(currentGeneration, skin, key, viewState, isEmpty);
     }
@@ -284,7 +284,7 @@ public partial class MinecraftCharacterPreview : UserControl, IDisposable
                 $"waitMs={waitTimer.ElapsedMilliseconds}; generation={currentGeneration}; {exception}");
             if (CanAttach(currentGeneration))
             {
-                PreviewHost.Child = CreatePlaceholder("Не удалось подготовить 3D-модель");
+                PreviewHost.Child = CreatePreviewPlaceholder("Не удалось подготовить 3D-модель");
                 ErrorOccurred?.Invoke("Не удалось подготовить 3D-персонажа. Подробности записаны в журнал.");
             }
         }
