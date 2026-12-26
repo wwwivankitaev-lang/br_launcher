@@ -103,6 +103,17 @@ internal static class Program
 
     private static void TestPageViewCacheOwnership()
     {
+        var homeCacheField = typeof(MainWindow).GetField(
+            "homePageView",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var profileCacheField = typeof(MainWindow).GetField(
+            "profilePageView",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Equal(typeof(PageViewCache<HomePageView>), homeCacheField?.FieldType,
+            "Home root uses the persistent page cache");
+        Equal(typeof(PageViewCache<ProfilePageView>), profileCacheField?.FieldType,
+            "Profile root uses the persistent page cache");
+
         var cache = new PageViewCache<UserControl>();
         var factoryCalls = 0;
 
