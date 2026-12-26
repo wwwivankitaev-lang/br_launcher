@@ -60,7 +60,6 @@ public sealed class ShopPageView : UserControl
         return result.Viewport;
     }
     private void ApplySixteenByNine(FrameworkElement element) => context.ApplySixteenByNine(element);
-    private void RegisterEditablePanel(FrameworkElement element) => context.RegisterEditablePanel(element);
     private void ToastMsg(string message) => context.Notify(message);
     private void OpenDetails(string title, string body, string? key = null) => context.OpenDetails(title, body, key);
 
