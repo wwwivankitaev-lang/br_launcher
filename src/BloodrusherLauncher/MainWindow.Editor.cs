@@ -22,6 +22,8 @@ public partial class MainWindow
         public required List<TextBlock> Texts { get; init; }
         public required List<Image> Images { get; init; }
         public required List<Button> Buttons { get; init; }
+        public bool HasCardHover { get; init; }
+        public bool HasParallax { get; init; }
         public Button? EditButton { get; set; }
     }
 
@@ -102,7 +104,15 @@ public partial class MainWindow
 
         var firstText = textBlocks.FirstOrDefault()?.Text ?? card.Name ?? "panel";
         var id = EditorConfigurationStore.CreateId(firstText, card.Name ?? card.GetType().Name, index);
-        var registration = new EditablePanel { Card = card, Id = id, Texts = textBlocks, Images = images, Buttons = buttons };
+        var registration = new EditablePanel
+        {
+            Card = card, Id = id, Texts = textBlocks, Images = images, Buttons = buttons,
+            HasCardHover = card.RenderTransform is ScaleTransform ||
+                (card.RenderTransform is TransformGroup transformGroup && transformGroup.Children.OfType<ScaleTransform>().Any()),
+            HasParallax = FindEditorChildren<FrameworkElement>(card).Any(x => x.Tag as string == "ParallaxVisual")
+        };
+        foreach (var button in buttons)
+            InteractionEffects.AttachScaleHover(button);
 
         if (card.Child is not Grid grid)
         {
@@ -216,21 +226,26 @@ public partial class MainWindow
             v => { workingSettings.PanelX = v; ApplySettings(panel, workingSettings); });
         AddSlider(body, "Положение панели · вверх / вниз", -300, 300, workingSettings.PanelY,
             v => { workingSettings.PanelY = v; ApplySettings(panel, workingSettings); });
-        AddSlider(body, "Размер панели без наведения", .80, 1.10, workingSettings.CardRestScale,
-            v => { workingSettings.CardRestScale = v; ApplySettings(panel, workingSettings); });
-        AddSlider(body, "Размер панели при наведении", .85, 1.20, workingSettings.CardHoverScale,
-            v => { workingSettings.CardHoverScale = v; ApplySettings(panel, workingSettings); });
+        if (panel.HasCardHover)
+        {
+            AddSlider(body, "Размер панели без наведения", .80, 1.10, workingSettings.CardRestScale,
+                v => { workingSettings.CardRestScale = v; ApplySettings(panel, workingSettings); });
+            AddSlider(body, "Размер панели при наведении", .85, 1.20, workingSettings.CardHoverScale,
+                v => { workingSettings.CardHoverScale = v; ApplySettings(panel, workingSettings); });
+        }
         if (panel.Images.Count > 0)
         {
             body.Children.Add(EditorHeading("ИЗОБРАЖЕНИЕ"));
-            AddSlider(body, "Сила параллакса", 0, 1, workingSettings.ParallaxStrength,
-                v => { workingSettings.ParallaxStrength = v; ApplySettings(panel, workingSettings); });
+            if (panel.HasParallax)
+                AddSlider(body, "Сила параллакса", 0, 1, workingSettings.ParallaxStrength,
+                    v => { workingSettings.ParallaxStrength = v; ApplySettings(panel, workingSettings); });
             var imageButton = EditorButton("Заменить изображение", ChooseEditorImage);
             body.Children.Add(imageButton);
             AddSlider(body, "Начальный масштаб изображения", .80, 2.0, workingSettings.ImageScale,
                 v => { workingSettings.ImageScale = v; ApplySettings(panel, workingSettings); });
-            AddSlider(body, "Увеличение изображения при наведении", 1.0, 1.30, workingSettings.ImageHoverScale,
-                v => { workingSettings.ImageHoverScale = v; ApplySettings(panel, workingSettings); });
+            if (panel.HasParallax)
+                AddSlider(body, "Увеличение изображения при наведении", 1.0, 1.30, workingSettings.ImageHoverScale,
+                    v => { workingSettings.ImageHoverScale = v; ApplySettings(panel, workingSettings); });
             AddSlider(body, "Сдвиг изображения · влево / вправо", -250, 250, workingSettings.ImageX,
                 v => { workingSettings.ImageX = v; ApplySettings(panel, workingSettings); });
             AddSlider(body, "Сдвиг изображения · вверх / вниз", -250, 250, workingSettings.ImageY,
@@ -317,11 +332,12 @@ public partial class MainWindow
             settings.Buttons.Add(new EditorButtonSettings { Text = panel.Buttons[settings.Buttons.Count].Content?.ToString() ?? "" });
     }
 
-    private static TextBlock EditorHeading(string text) => new()
+    private TextBlock EditorHeading(string text)
     {
-        Text = text, FontSize = 10, FontWeight = FontWeights.Bold,
-        Foreground = Brushes.White, Margin = new Thickness(0, 9, 0, 4)
-    };
+        var heading = new TextBlock { Text = text, FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 9, 0, 4) };
+        heading.SetResourceReference(TextBlock.ForegroundProperty, "ThemePrimaryText");
+        return heading;
+    }
 
     private Button EditorButton(string text, Action action)
     {
@@ -339,11 +355,14 @@ public partial class MainWindow
     {
         var section = new StackPanel { Margin = new Thickness(0, 3, 0, 2) };
         var header = new DockPanel();
-        var caption = new TextBlock { Text = label, FontSize = 9, Foreground = Brushes.Gainsboro };
-        var amount = new TextBlock { Text = value.ToString("0.##"), FontSize = 9, Foreground = Brushes.Silver, HorizontalAlignment = HorizontalAlignment.Right };
+        var caption = new TextBlock { Text = label, FontSize = 9 };
+        caption.SetResourceReference(TextBlock.ForegroundProperty, "ThemeSecondaryText");
+        var amount = new TextBlock { Text = value.ToString("0.##"), FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right };
+        amount.SetResourceReference(TextBlock.ForegroundProperty, "ThemePrimaryText");
         DockPanel.SetDock(amount, Dock.Right);
         header.Children.Add(amount); header.Children.Add(caption);
         var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), TickFrequency = (max - min) / 100, IsSnapToTickEnabled = false, MinWidth = 240 };
+        slider.SetResourceReference(Control.ForegroundProperty, "ThemePrimaryText");
         slider.ValueChanged += (_, e) =>
         {
             amount.Text = e.NewValue.ToString("0.##");

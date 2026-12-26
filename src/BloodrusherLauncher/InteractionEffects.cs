@@ -207,6 +207,7 @@ internal static class InteractionEffects
 
     internal static void AttachScaleHover(FrameworkElement element)
     {
+        if (ButtonStates.TryGetValue(element, out _)) return;
         // Match the card interaction envelope: buttons rest at 98% and grow
         // only to their allocated 100% layout size on hover. The layout margin
         // remains the inter-button gutter, so adjacent controls never collide.
