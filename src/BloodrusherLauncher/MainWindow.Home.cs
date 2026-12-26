@@ -15,6 +15,9 @@ public partial class MainWindow : Window
 private void Home()
     {
         EnsureLocalCharactersLoaded();
+        homeArtworkCards.Clear();
+        homeArtworkEditorPanel = null;
+        activeHomeArtworkId = null;
         LoadHomeArtworkSettings();
         homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch };
         // Allocate dashboard sections by their real vertical demand.
