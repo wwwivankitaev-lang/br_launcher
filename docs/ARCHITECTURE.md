@@ -136,6 +136,17 @@ The WPF shell separately owns visual resources and releases them before detachin
 
 The existing partial `MainWindow` type is intentionally retained as a compatibility composition layer. This preserves current WPF resource lookup, theme resources, Developer editor integration and visual behavior while the page state and lifecycle are moved out of the shell.
 
-## Remaining legacy presentation surface
+## Standalone feature views
 
-The page builders and much of the imperative WPF composition still live in partial `MainWindow` files. This is now the remaining presentation extraction boundary: move each renderer into a dedicated `UserControl`/view and replace direct shell control access with explicit view contracts. Do not combine that extraction with unrelated visual redesigns. The current migration does provide independent page state ownership, deterministic navigation lifecycle, cancellation and explicit release/re-activation of page-owned resources.
+All six launcher pages now render through dedicated WPF `UserControl` components:
+
+- Home: `HomePageView` owns the dashboard, carousel, autoplay timer and responsive sizing.
+- Profile: `ProfilePageView` owns the profile visual tree. The specialized Minecraft preview and character selector are injected by the shell because their existing persistence, upload and restore flows still use launcher-level services.
+- Shop: `ShopPageView` owns the battle-pass presentation, catalogue, product cards, nested scrolling and viewport sizing.
+- News: `NewsPageView` owns the hero, category tabs, article grid and card geometry.
+- Settings: `SettingsView` is the existing XAML-backed settings component.
+- About: `AboutPageView` owns the complete About visual tree.
+
+Feature views receive `LauncherPageContext`, an explicit presentation boundary for shared theme-aware control factories, artwork, notifications, details navigation, editor hooks and layout refresh. Feature views do not access `MainWindow` or another feature's named controls directly. The shell creates the view, inserts it into `PageContent`, and owns window-wide concerns such as themes, navigation, responsive canvas scaling and ambient effects.
+
+The remaining extraction work is narrower: move Profile's character-management/upload and 3D-preview orchestration behind a dedicated profile presentation service, and gradually replace shared shell callbacks in `LauncherPageContext` with smaller feature-specific contracts. Do this without changing the existing visual design or user-facing behavior.
