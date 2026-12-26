@@ -138,11 +138,23 @@ private void UpdateResponsiveLayout()
 
             if (homeStatusGrid != null)
             {
+                // All three dashboard panels share one measured height.
+                var statusHeight = Math.Clamp(availableHeight * .09, 68, 92);
+                homeStatusGrid.Height = statusHeight;
+                homeStatusGrid.MinHeight = statusHeight;
                 foreach (var child in homeStatusGrid.Children.OfType<FrameworkElement>())
-                    child.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
-                if (homeStatusGrid.Children.Count > 1 && homeStatusGrid.Children[1] is UniformGrid stats)
-                    foreach (var stat in stats.Children.OfType<FrameworkElement>())
-                        stat.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
+                {
+                    child.Height = statusHeight;
+                    child.MinHeight = statusHeight;
+                }
+
+                // Keep the dropdown's fixed layout slot and its visible header
+                // synchronized with the shared status-row height.
+                characterSelectorHeight = statusHeight;
+                if (characterDropdownOverlay != null)
+                    characterDropdownOverlay.Height = statusHeight;
+                if (characterDropdownButton != null)
+                    characterDropdownButton.Height = statusHeight;
             }
 
             foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
