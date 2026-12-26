@@ -4,6 +4,16 @@ public static class ResponsiveMetrics
 {
     public const double CardRestScale = 0.98;
     public const double CardHoverScale = 1.0;
+    public const double ArtworkOverscanScale = 1.10;
+    public const double ParallaxTravelFraction = 0.07;
+
+    public static double GetParallaxOffset(double normalizedPointer, double extent)
+    {
+        if (!double.IsFinite(normalizedPointer) || !double.IsFinite(extent) || extent <= 0)
+            return 0.0;
+
+        return (0.5 - Math.Clamp(normalizedPointer, 0.0, 1.0)) * extent * ParallaxTravelFraction;
+    }
     public const double ColumnStackBreakpoint = 900.0;
     public const double CompactGridBreakpoint = 1060.0;
     public const double NarrowGridBreakpoint = 700.0;
