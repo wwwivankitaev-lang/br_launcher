@@ -137,6 +137,8 @@ public partial class MainWindow : Window
             StartAmbientBackground();
             QueueScrollBarThemeRefresh();
             QueueProfilePreviewPreparation();
+            if (activePage == "Главная" && !ambientSuspended && carouselPanel != null)
+                carouselTimer.Start();
         };
         Deactivated += (_, _) =>
         {
@@ -200,6 +202,21 @@ public partial class MainWindow : Window
 
 
 
+    private void ActivatePageResources(string page)
+    {
+        switch (page)
+        {
+            case "Главная":
+                if (IsLoaded && !ambientSuspended && carouselPanel != null)
+                    carouselTimer.Start();
+                break;
+            case "Профиль":
+                if (IsLoaded)
+                    QueueProfilePreviewPreparation();
+                break;
+        }
+    }
+
     /// <summary>Release page-owned WPF objects; durable state remains in feature view models.</summary>
     private void ReleasePageResources(string page)
     {
@@ -207,6 +224,7 @@ public partial class MainWindow : Window
         {
             case "Главная":
                 carouselTimer.Stop();
+                carouselTransitioning = false;
                 homeDashboard = null; homeHeroPanel = null; homeStatusGrid = null;
                 homeNewsGrid = null; homeModesGrid = null;
                 carouselTitle = null; carouselSubtitle = null; carouselDescription = null;
@@ -292,7 +310,7 @@ public partial class MainWindow : Window
     private void RefreshProfileSkinViewer()
     {
         if (!IsLoaded || isClosing || WindowState == WindowState.Minimized ||
-            activePage != "Профиль" || !profileCharacterPreview.IsLoaded ||
+            !profilePageViewModel.IsPreviewActive || !profileCharacterPreview.IsLoaded ||
             !profileCharacterPreview.IsVisible)
             return;
 
@@ -992,6 +1010,7 @@ private async void Navigate(string page)
         PageContent.Children.Clear();
         CloseDetails();
         registration.Render();
+        ActivatePageResources(page);
 #if DEVELOPER_BUILD
         RegisterPagePanels();
 #else
