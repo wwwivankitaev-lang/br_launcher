@@ -51,18 +51,18 @@ internal static class Program
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
         Equal(.07, ResponsiveMetrics.ParallaxTravelFraction, "parallax travel fraction");
-        Equal(1.10, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
+        Equal(1.12, ResponsiveMetrics.ArtworkOverscanScale, "artwork overscan scale");
         if ((ResponsiveMetrics.ArtworkOverscanScale - 1.0 - ResponsiveMetrics.ParallaxTravelFraction) / 2.0 < .01)
-            throw new InvalidOperationException("Artwork overscan must retain at least 1% per edge before border allowance");
+            throw new InvalidOperationException("Artwork overscan must retain at least 1% per edge after maximum parallax travel");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, 100.0)), "left-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(.5, 100.0), "center parallax travel");
         Near(3.5, Math.Abs(ResponsiveMetrics.GetParallaxOffset(1.0, 100.0)), "right-edge parallax travel");
         Equal(0.0, ResponsiveMetrics.GetParallaxOffset(double.NaN, 100.0), "invalid pointer fallback");
         foreach (var extent in new[] { 80.0, 100.0, 160.0, 320.0, 640.0, 1280.0, 1920.0 })
         {
-            var viewportExtent = extent - 2.0; // one-pixel border on both sides of the clipped viewport
+            var viewportExtent = extent;
             var availableOverscan = viewportExtent * (ResponsiveMetrics.ArtworkOverscanScale - 1.0) / 2.0;
-            var maximumTravel = Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, extent));
+            var maximumTravel = Math.Abs(ResponsiveMetrics.GetParallaxOffset(0.0, viewportExtent));
             var remainingSafetyMargin = availableOverscan - maximumTravel;
             var requiredSafetyMargin = viewportExtent * 0.01;
             if (remainingSafetyMargin + 1e-9 < requiredSafetyMargin)
