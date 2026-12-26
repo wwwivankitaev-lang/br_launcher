@@ -10,12 +10,12 @@ public static class ResponsiveMetrics
     // coverage. This is deliberately generous to absorb layout and crop rounding.
     public const double ArtworkOverscanScale = 1.24;
 
-    public static double GetParallaxOffset(double normalizedPointer, double extent)
+    public static double GetParallaxOffset(double normalizedPointer, double extent, double? travelFraction = null)
     {
         if (!double.IsFinite(normalizedPointer) || !double.IsFinite(extent) || extent <= 0)
             return 0.0;
 
-        return (0.5 - Math.Clamp(normalizedPointer, 0.0, 1.0)) * extent * ParallaxTravelFraction;
+        return (0.5 - Math.Clamp(normalizedPointer, 0.0, 1.0)) * extent * Math.Clamp(travelFraction ?? ParallaxTravelFraction, 0.0, 0.15);
     }
     public const double ColumnStackBreakpoint = 900.0;
     public const double CompactGridBreakpoint = 1060.0;
