@@ -36,7 +36,6 @@ public partial class MainWindow : Window
 #endif
     private bool carouselEditingLocked;
     private int homeSlideIndex { get => homePageViewModel.SlideIndex; set => homePageViewModel.SlideIndex = value; }
-    private bool carouselTransitioning;
     private bool disableCardHover;
     private bool isClosing;
     private bool windowWasMinimized;
@@ -49,24 +48,6 @@ public partial class MainWindow : Window
     private readonly Dictionary<Border, DispatcherTimer> activeToastTimers = new();
     private readonly HashSet<Border> closingToastCards = new();
     private bool isUpdatingResponsiveLayout;
-    private Grid? homeDashboard;
-    private UniformGrid? homeNewsGrid;
-    private UniformGrid? homeModesGrid;
-    private Grid? homeStatusGrid;
-    private readonly DispatcherTimer carouselTimer = new() { Interval = TimeSpan.FromSeconds(10) };
-    private TextBlock? carouselTitle;
-    private TextBlock? carouselSubtitle;
-    private TextBlock? carouselDescription;
-    private TextBlock? carouselCounter;
-    private Grid? carouselPanel;
-    private Grid? carouselContent;
-    private Grid? carouselNextArtwork;
-    private readonly (string eyebrow, string title, string subtitle, string description)[] homeSlides =
-    {
-        ("СЕЗОН I • BATTLE ROYALE", "BATTLE ROYALE", "БАГРОВЫЕ РАССВЕТЫ", "Новый сезон, испытания и награды уже ждут тебя."),
-        ("СОБЫТИЕ • ЗИМА", "ЗИМНИЙ ФЕСТИВАЛЬ", "ПРАЗДНИК BLOODRUSHER", "События, задания и тематические награды."),
-        ("ОБНОВЛЕНИЕ • 1.4.0", "НОВЫЕ ВОЗМОЖНОСТИ", "ОБНОВЛЕНИЕ СЕРВЕРА", "Новые механики и улучшения игрового мира.")
-    };
     private Brush card = Brush("#EF17141B");
     private Brush muted = Brush("#FFB8ADB5");
     private Brush accent = Brush("#FFE33D48");
@@ -129,7 +110,6 @@ public partial class MainWindow : Window
 #if DEVELOPER_BUILD
         InitializeVisualEditor();
 #endif
-        carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
         Loaded += (_, _) =>
         {
             ScheduleResponsiveRefresh();
@@ -137,8 +117,8 @@ public partial class MainWindow : Window
             StartAmbientBackground();
             QueueScrollBarThemeRefresh();
             QueueProfilePreviewPreparation();
-            if (activePage == "Главная" && !ambientSuspended && carouselPanel != null)
-                carouselTimer.Start();
+            if (activePage == "Главная" && !ambientSuspended)
+                ActiveHomePageView()?.StartAutoplay();
         };
         Deactivated += (_, _) =>
         {
@@ -181,7 +161,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             isClosing = true;
-            carouselTimer.Stop();
+            ActiveHomePageView()?.StopAutoplay();
             foreach (var timer in activeToastTimers.Values) timer.Stop();
             activeToastTimers.Clear();
             responsiveRefreshOperation?.Abort();
@@ -241,6 +221,19 @@ public partial class MainWindow : Window
             Brush = value => Brush(value),
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
+            BuildHomeCharacterControls = () => BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68),
+            EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
+            HandlePlayClick = () => HandlePlayClick(),
+            LauncherVersionLabel = GetLauncherVersionLabel,
+            IsCarouselEditingLocked = () => carouselEditingLocked,
+#if DEVELOPER_BUILD
+            UpdateHomeSlideEditor = () => { if (editing?.IsCarousel == true) CloseEditor(false); },
+            ApplyCarouselSlideSettings = (_, _) => ApplySavedCarouselSlideSettings(),
+#else
+            UpdateHomeSlideEditor = () => { },
+            ApplyCarouselSlideSettings = (hero, index) => PanelLayoutRuntime.ApplyCarouselSlide(hero, index),
+#endif
+            AmbientSuspended = () => ambientSuspended,
 #if DEVELOPER_BUILD
             RefreshPageLayout = RegisterPagePanels
 #else
@@ -249,13 +242,16 @@ public partial class MainWindow : Window
         };
     }
 
+    private HomePageView? ActiveHomePageView()
+        => PageContent.Children.OfType<HomePageView>().FirstOrDefault();
+
     private void ActivatePageResources(string page)
     {
         switch (page)
         {
             case "Главная":
-                if (IsLoaded && !ambientSuspended && carouselPanel != null)
-                    carouselTimer.Start();
+                if (IsLoaded && !ambientSuspended)
+                    ActiveHomePageView()?.StartAutoplay();
                 break;
             case "Профиль":
                 if (IsLoaded)
@@ -270,13 +266,7 @@ public partial class MainWindow : Window
         switch (page)
         {
             case "Главная":
-                carouselTimer.Stop();
-                carouselTransitioning = false;
-                homeDashboard = null; homeHeroPanel = null; homeStatusGrid = null;
-                homeNewsGrid = null; homeModesGrid = null;
-                carouselTitle = null; carouselSubtitle = null; carouselDescription = null;
-                carouselCounter = null; carouselPanel = null; carouselContent = null;
-                carouselNextArtwork = null; carouselArtworkImage = null; carouselNextArtworkImage = null;
+                ActiveHomePageView()?.StopAutoplay();
                 break;
             case "Профиль":
                 if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
@@ -406,7 +396,7 @@ public partial class MainWindow : Window
             return;
 
         ambientSuspended = true;
-        carouselTimer.Stop();
+        ActiveHomePageView()?.StopAutoplay();
 
         AmbientParticles.Children.Clear();
         AmbientParticles.Visibility = Visibility.Collapsed;
@@ -437,8 +427,8 @@ public partial class MainWindow : Window
         ApplyBackgroundPreset();
         StartAmbientBackground();
 
-        if (activePage == "Главная" && carouselPanel != null)
-            carouselTimer.Start();
+        if (activePage == "Главная")
+            ActiveHomePageView()?.StartAutoplay();
     }
 
     private void ApplyBackgroundPreset()
@@ -1034,7 +1024,7 @@ private async void Navigate(string page)
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
-        carouselTimer.Stop();
+        ActiveHomePageView()?.StopAutoplay();
 
         activePage = page;
         // Keep a deliberate gutter between the sidebar and every page,

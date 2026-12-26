@@ -158,46 +158,9 @@ private void UpdateResponsiveLayout()
                 return;
             }
 
-            if (activePage != "Главная" || homeDashboard == null) return;
+            if (activePage == "Главная")
+                PageContent.Children.OfType<HomePageView>().FirstOrDefault()?.UpdateViewport(availableHeight);
 
-            // Leave the dashboard four pixels below the viewport while reserving enough height
-            // for the carousel, news cards and mode cards. Artwork fills the allocated cells.
-            var targetHeight = Math.Max(590, availableHeight - 4);
-            if (double.IsNaN(homeDashboard.Height) || Math.Abs(homeDashboard.Height - targetHeight) > 1)
-                homeDashboard.Height = targetHeight;
-
-            // Scale visual media and card minimums, never the text or controls.
-            var previewHeight = Math.Clamp(availableHeight * .105, 68, 142);
-            foreach (var border in homeNewsGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
-            {
-                border.MinHeight = Math.Clamp(availableHeight * .17, 132, 190);
-                if (border.Child is StackPanel stack &&
-                    stack.Children.OfType<Border>().FirstOrDefault() is Border preview)
-                    preview.Height = previewHeight;
-            }
-
-            if (carouselPanel != null)
-                carouselPanel.Height = Math.Clamp(availableHeight * .28, 205, 310);
-
-            if (homeStatusGrid != null)
-            {
-                // All three dashboard panels share one measured height.
-                var statusHeight = Math.Clamp(availableHeight * .09, 68, 92);
-                homeStatusGrid.Height = statusHeight;
-                homeStatusGrid.MinHeight = statusHeight;
-                foreach (var child in homeStatusGrid.Children.OfType<FrameworkElement>())
-                {
-                    child.Height = statusHeight;
-                    child.MinHeight = statusHeight;
-                }
-
-                // Keep the dropdown's fixed layout slot and its visible header
-                // synchronized with the shared status-row height.
-                homeCharacterSelector.SetSelectorHeight(statusHeight);
-            }
-
-            foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
-                card.MinHeight = Math.Clamp(availableHeight * .12, 88, 146);
         }
         finally
         {

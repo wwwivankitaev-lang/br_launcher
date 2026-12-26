@@ -38,4 +38,12 @@ public sealed class LauncherPageContext
     public required Action<string, string, string?> OpenDetails { get; init; }
     public required Action<string> Notify { get; init; }
     public required Action RefreshPageLayout { get; init; }
+    public required Func<FrameworkElement> BuildHomeCharacterControls { get; init; }
+    public required Action EnsureLocalCharactersLoaded { get; init; }
+    public required Action HandlePlayClick { get; init; }
+    public required Func<string> LauncherVersionLabel { get; init; }
+    public required Func<bool> IsCarouselEditingLocked { get; init; }
+    public required Action UpdateHomeSlideEditor { get; init; }
+    public required Action<FrameworkElement, int> ApplyCarouselSlideSettings { get; init; }
+    public required Func<bool> AmbientSuspended { get; init; }
 }
