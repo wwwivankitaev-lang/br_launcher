@@ -221,6 +221,7 @@ public partial class MainWindow : Window
             Brush = value => Brush(value),
             OpenDetails = (title, body, key) => OpenDetails(title, body, key),
             Notify = message => ToastMsg(message),
+            ShowModal = (title, message) => ShowModal(title, message),
             BuildHomeCharacterControls = () => BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68),
             EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
             HandlePlayClick = () => HandlePlayClick(),

@@ -37,6 +37,7 @@ public sealed class LauncherPageContext
     public required Func<string, Brush> Brush { get; init; }
     public required Action<string, string, string?> OpenDetails { get; init; }
     public required Action<string> Notify { get; init; }
+    public required Action<string, string> ShowModal { get; init; }
     public required Action RefreshPageLayout { get; init; }
     public required Func<FrameworkElement> BuildHomeCharacterControls { get; init; }
     public required Action EnsureLocalCharactersLoaded { get; init; }
