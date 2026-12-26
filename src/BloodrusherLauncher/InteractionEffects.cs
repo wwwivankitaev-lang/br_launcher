@@ -97,18 +97,21 @@ internal static class InteractionEffects
         if (parallax == null) return;
         border.MouseMove += (_, e) =>
         {
-            var width = border.ActualWidth;
-            var height = border.ActualHeight;
-            if (width <= 0 || height <= 0) return;
+            // Measure travel against the actual clipped artwork viewport, not
+            // the outer card border. The image overscan and translation must use
+            // the same dimensions or a thin uncovered strip can appear at an edge.
+            var viewport = parallaxTargets[0];
+            var cardWidth = border.ActualWidth;
+            var cardHeight = border.ActualHeight;
+            var viewportWidth = viewport.ActualWidth;
+            var viewportHeight = viewport.ActualHeight;
+            if (cardWidth <= 0 || cardHeight <= 0 || viewportWidth <= 0 || viewportHeight <= 0) return;
 
             var point = e.GetPosition(border);
-            // ArtworkOverscanScale reserves the full parallax travel plus
-            // an additional 1% of the viewport beyond every edge. The pointer
-            // still traverses the full card; image motion is at most 3.5% each way.
-            var normalizedX = Math.Clamp(point.X / width, 0.0, 1.0);
-            var normalizedY = Math.Clamp(point.Y / height, 0.0, 1.0);
-            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, width);
-            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, height);
+            var normalizedX = Math.Clamp(point.X / cardWidth, 0.0, 1.0);
+            var normalizedY = Math.Clamp(point.Y / cardHeight, 0.0, 1.0);
+            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, viewportWidth);
+            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, viewportHeight);
             parallax.SetTarget(targetX, targetY);
         };
     }
