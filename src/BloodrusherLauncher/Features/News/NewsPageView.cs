@@ -64,7 +64,7 @@ public sealed class NewsPageView : UserControl
 
         pageRoot.Children.Add(context.Tabs(
             ["Новости", "Обновления", "События", "Объявления"],
-            SelectCategory));
+            SelectCategory, null));
 
         newsContent = new Grid
         {

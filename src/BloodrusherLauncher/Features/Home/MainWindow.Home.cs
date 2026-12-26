@@ -1,5 +1,8 @@
 using System;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using Bloodrusher.Application.Features;
 
 namespace BloodrusherLauncher;
@@ -32,5 +35,16 @@ public partial class MainWindow
     {
         var version = typeof(MainWindow).Assembly.GetName().Version;
         return version is null ? "v—" : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+    }
+
+    private static bool IsInsideButton(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ButtonBase)
+                return true;
+            source = VisualTreeHelper.GetParent(source);
+        }
+        return false;
     }
 }

@@ -45,6 +45,6 @@ public sealed class LauncherPageContext
     public required Func<string> LauncherVersionLabel { get; init; }
     public required Func<bool> IsCarouselEditingLocked { get; init; }
     public required Action UpdateHomeSlideEditor { get; init; }
-    public required Action<FrameworkElement, int> ApplyCarouselSlideSettings { get; init; }
+    public required Action<Border, int> ApplyCarouselSlideSettings { get; init; }
     public required Func<bool> AmbientSuspended { get; init; }
 }
