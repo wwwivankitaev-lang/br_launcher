@@ -5,9 +5,10 @@ public static class ResponsiveMetrics
     public const double CardRestScale = 0.98;
     public const double CardHoverScale = 1.0;
 
-    // Artwork uses 103% of the viewport at rest and receives a further 1.02x
-    // image-only zoom on hover. The card itself independently scales 98% -> 100%.
-    public const double ArtworkOverscanScale = 1.03;
+    // Technical overscan prevents uncovered edges while the artwork moves.
+    // User-facing image scale is applied independently on top of that safety margin.
+    public const double ArtworkOverscanScale = 1.24;
+    public const double ArtworkInitialScale = 1.03;
     public const double ArtworkHoverScale = 1.02;
 
     // Apply the selected 51% strength to the base parallax travel range.
