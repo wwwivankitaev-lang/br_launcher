@@ -166,7 +166,10 @@ public partial class CharacterSelectorView : UserControl
         if (selectorHeader is null)
             return;
 
-        selectorHeader.Width = width > 0 ? width : double.NaN;
+        selectorHeader.MinWidth = homePlacement ? 220 : 180;
+        selectorHeader.Width = width > 0
+            ? Math.Max(selectorHeader.MinWidth, width)
+            : double.NaN;
         selectorHeader.Height = height > 0 ? height : SelectorHeight;
     }
 
@@ -197,6 +200,7 @@ public partial class CharacterSelectorView : UserControl
         selectorHeader = new Border
         {
             Tag = "CharacterDropdownHeader",
+            MinWidth = homePlacement ? 220 : 180,
             Height = selectorHeight,
             Padding = selectorHeight >= 60
                 ? new Thickness(12, 8, 12, 8)

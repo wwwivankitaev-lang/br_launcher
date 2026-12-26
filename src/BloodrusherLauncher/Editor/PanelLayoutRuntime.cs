@@ -145,7 +145,13 @@ internal static class PanelLayoutRuntime
             var header = FindChildren<Border>(card).FirstOrDefault(x => x.Tag as string == "CharacterDropdownHeader");
             if (header != null)
             {
-                header.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
+                var minimumWidth = string.Equals(border.Uid, "home-character-selector", StringComparison.Ordinal)
+                    ? 220
+                    : 180;
+                header.MinWidth = minimumWidth;
+                header.Width = settings.PanelWidth > 0
+                    ? Math.Max(minimumWidth, settings.PanelWidth)
+                    : double.NaN;
                 header.Height = settings.PanelHeight > 0 ? settings.PanelHeight : double.NaN;
             }
         }

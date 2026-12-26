@@ -402,8 +402,12 @@ public partial class MainWindow
             {
                 var widthLabel = panel.IsSelectorHost ? "Ширина закрытого списка" : "Ширина панели (0 — авто)";
                 var heightLabel = panel.IsSelectorHost ? "Высота закрытого списка" : "Высота панели (0 — авто)";
-                AddSlider(body, widthLabel, 0, Math.Max(1600, panel.Card.ActualWidth * 2),
-                    settings.PanelWidth > 0 ? settings.PanelWidth : panel.Card.ActualWidth,
+                var minimumWidth = panel.IsSelectorHost
+                    ? string.Equals(panel.Card.Uid, "home-character-selector", StringComparison.Ordinal) ? 220 : 180
+                    : 0;
+                AddSlider(body, widthLabel, minimumWidth, Math.Max(1600, panel.Card.ActualWidth * 2),
+                    settings.PanelWidth > 0 ? Math.Max(minimumWidth, settings.PanelWidth)
+                        : Math.Max(minimumWidth, panel.Card.ActualWidth),
                     v => { settings.PanelWidth = v; ApplySettings(panel, settings); });
                 AddSlider(body, heightLabel, 0, Math.Max(1000, panel.Card.ActualHeight * 2),
                     settings.PanelHeight > 0 ? settings.PanelHeight : panel.Card.ActualHeight,

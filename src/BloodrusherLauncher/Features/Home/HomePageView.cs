@@ -135,6 +135,7 @@ public sealed class HomePageView : UserControl
         var hero = C(BuildHomeCarousel(), new Thickness(0), hover: false);
         homeHeroPanel = hero;
         // The banner artwork must reach the card's outer bounds: no inner card padding.
+        hero.Uid = "home-hero";
         hero.Padding = new Thickness(0);
         hero.Background = Brushes.Transparent;
         hero.BorderThickness = new Thickness(0);
@@ -168,6 +169,7 @@ public sealed class HomePageView : UserControl
         play.VerticalAlignment = VerticalAlignment.Stretch;
         var playPanel = new Border
         {
+            Uid = "home-play-button",
             Child = play,
             Tag = "PlayButtonHost",
             Background = Brushes.Transparent,
@@ -196,12 +198,14 @@ public sealed class HomePageView : UserControl
 
         var serverInfo = new Border
         {
+            Uid = "home-server-metrics",
             Background = card,
             BorderBrush = line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(8, 7, 8, 7),
             MinHeight = 68,
+            MinWidth = 560,
             VerticalAlignment = VerticalAlignment.Stretch
         };
         var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Stretch };
@@ -314,6 +318,7 @@ public sealed class HomePageView : UserControl
             var artKey = n.Item2.Contains("Генетика") ? "genetics" : n.Item2.Contains("Зимний") ? "winter" : "battle";
             var cardBorder = CreateArtworkCard(artKey, n.Item1, n.Item2, n.Item3,
                 () => OpenDetails(n.Item2, n.Item3, "home-news-detail:" + n.Item2));
+            cardBorder.Uid = "home-news-" + n.Item2;
             cardBorder.Margin = new Thickness(0, 0, 9, 0);
             cardBorder.VerticalAlignment = VerticalAlignment.Stretch;
             news.Children.Add(cardBorder);
@@ -344,6 +349,7 @@ public sealed class HomePageView : UserControl
             // Mode cards use only their title and description; no decorative mode icon.
             var modeCard = CreateArtworkCard(m.Item1, "", m.Item2, m.Item3,
                 () => OpenDetails(m.Item2, m.Item3, "home-mode-detail:" + m.Item2));
+            modeCard.Uid = "home-mode-" + m.Item2;
             modeCard.Margin = new Thickness(0, 0, 9, 0);
             modeCard.MinHeight = 92;
             modeCard.VerticalAlignment = VerticalAlignment.Stretch;
