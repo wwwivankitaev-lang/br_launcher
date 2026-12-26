@@ -732,7 +732,8 @@ private static ImageBrush PhotoBrush(string fileName)
         };
 
         // Keep the outer border un-clipped so its hover glow remains visible.
-        var border = C(artworkViewport, new Thickness(0), hover: true, scaleOnHover: true);
+        var border = C(artworkViewport, new Thickness(0), hover: true, scaleOnHover: true,
+            parallaxCoordinateRoot: artworkViewport);
         border.Padding = new Thickness(0);
         border.Background = Brushes.Transparent;
         border.CornerRadius = new CornerRadius(radius);
@@ -889,7 +890,7 @@ private StackPanel S(params UIElement[] children)
         return panel;
     }
 
-private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true)
+private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true, FrameworkElement? parallaxCoordinateRoot = null)
     {
         var hoverEnabled = hover && !disableCardHover;
         var border = new Border
@@ -907,7 +908,7 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
         };
 
         var parallaxTargets = hoverEnabled ? FindParallaxTargets(content).ToArray() : Array.Empty<FrameworkElement>();
-        InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor);
+        InteractionEffects.AttachCardHover(border, idleBorder ?? line, hoverBorder ?? accent, hoverEnabled, parallaxTargets, scaleOnHover, interactionColor, parallaxCoordinateRoot);
         return border;
     }
 
