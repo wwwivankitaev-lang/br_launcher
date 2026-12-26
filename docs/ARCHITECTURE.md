@@ -107,6 +107,12 @@ The application host registers a file logger under the per-user Bloodrusher Laun
 - Theme preview changes are reflected in the shell immediately; Save persists them.
 - Startup, close and Minecraft-launch behavior preferences are persisted, but their operating-system/process side effects remain disconnected until the startup and game-process orchestration is implemented.
 
+## Presentation feature boundaries
+
+The WPF presentation source is grouped by feature under `BloodrusherLauncher/Features`. Home, Profile, Shop, News, Settings and About each have a dedicated source boundary; the responsive shell code lives under `Shell`. A single `MainWindow.FeatureRegistry` is the route-composition point, and unknown routes are rejected before the active visual tree is changed.
+
+This first extraction intentionally keeps the existing partial `MainWindow` type and namespace. That preserves the current WPF resource lookup, bindings, editor integration and visual behavior while making ownership boundaries explicit. It is not yet a claim that every page has an independent view model.
+
 ## Remaining legacy presentation surface
 
-Home, Shop, News and About are still composed by the MainWindow partial page builders. The application shell still owns navigation and the shared theme resource palette. These are explicit remaining migration boundaries; do not move cross-page references back into feature views. A page is considered migrated only after its old ownership paths are removed and its navigation/lifecycle behavior is tested.
+Page builders still share the `MainWindow` partial class and some page-specific state remains in the shell. The next extraction boundary is to move each page's state and operations into feature view models/services, then give navigation explicit page lifecycle ownership. Do not reintroduce cross-feature control references while doing so. A feature is considered fully migrated only after its shell dependencies are replaced by explicit contracts and its navigation/lifecycle behavior is tested.

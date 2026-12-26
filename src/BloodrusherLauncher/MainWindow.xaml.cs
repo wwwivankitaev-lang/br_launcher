@@ -75,6 +75,7 @@ public partial class MainWindow : Window
     private readonly ICharacterService characterService;
     private readonly ILauncherSettingsService settingsService;
     private readonly LauncherSettingsViewModel settingsViewModel;
+    private readonly IReadOnlyDictionary<string, Action> featurePages;
     private readonly CharacterSelectorView homeCharacterSelector;
     private readonly CharacterSelectorView profileCharacterSelector;
 
@@ -102,6 +103,7 @@ public partial class MainWindow : Window
             new CharacterSelectorViewModel(this.characterService),
             DefaultSteveSkinBase64);
         InitializeComponent();
+        featurePages = CreateFeatureRegistry();
         profileCharacterPreview.ErrorOccurred += message => ToastMsg(message);
         homeCharacterSelector.NotificationRequested += ToastMsg;
         profileCharacterSelector.NotificationRequested += ToastMsg;
@@ -940,15 +942,7 @@ private void Navigate(string page)
         UpdateNavigationState();
         PageContent.Children.Clear();
         CloseDetails();
-        switch (page)
-        {
-            case "Главная": Home(); break;
-            case "Профиль": Profile(); break;
-            case "Магазин": Shop(); break;
-            case "Новости": News(); break;
-            case "Настройки": disableCardHover = true; try { Settings(); } finally { disableCardHover = false; } break;
-            case "О проекте": About(); break;
-        }
+        renderPage();
 #if DEVELOPER_BUILD
         RegisterPagePanels();
 #else
