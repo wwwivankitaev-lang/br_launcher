@@ -5,10 +5,10 @@ public static class ResponsiveMetrics
     public const double CardRestScale = 0.98;
     public const double CardHoverScale = 1.0;
     public const double ParallaxTravelFraction = 0.07;
-    // 12% overscan gives 6% extra on each edge. With a maximum 3.5% parallax
-    // translation measured against the same clipped viewport, at least 2.5%
-    // of the viewport remains covered beyond the panel edge.
-    public const double ArtworkOverscanScale = 1.12;
+    // 24% overscan gives 12% extra on each edge. After the maximum 3.5%
+    // parallax translation, 8.5% of the clipped viewport remains as safety
+    // coverage. This is deliberately generous to absorb layout and crop rounding.
+    public const double ArtworkOverscanScale = 1.24;
 
     public static double GetParallaxOffset(double normalizedPointer, double extent)
     {
