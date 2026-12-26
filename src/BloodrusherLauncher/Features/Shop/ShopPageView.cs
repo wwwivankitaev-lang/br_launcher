@@ -96,7 +96,7 @@ public sealed class ShopPageView : UserControl
         promo.Text = viewModel.PromoCode;
         promo.TextChanged += (_, _) => viewModel.PromoCode = promo.Text;
         var promoAction = B("Активировать", (s,e) =>
-            ToastMsg(string.IsNullOrWhiteSpace(shopPageViewModel.PromoCode) ? "Введите промокод" : "Промокод не найден (демо)"));
+            ToastMsg(string.IsNullOrWhiteSpace(viewModel.PromoCode) ? "Введите промокод" : "Промокод не найден (демо)"));
         promoAction.Margin = new Thickness(0);
         promoAction.MinWidth = 94;
         var promoRow = new Grid { Margin = new Thickness(0, 5, 0, 0) };

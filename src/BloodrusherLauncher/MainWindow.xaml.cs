@@ -230,7 +230,11 @@ public partial class MainWindow : Window
             LineBrush = () => line,
             InteractionColor = () => interactionColor,
             ApplySixteenByNine = element => ApplySixteenByNine(element),
+#if DEVELOPER_BUILD
             RegisterEditablePanel = element => RegisterEditablePanel(element),
+#else
+            RegisterEditablePanel = _ => { },
+#endif
             ScheduleResponsiveRefresh = () => ScheduleResponsiveRefresh(),
             MainViewportHeight = () => MainScrollViewer.ViewportHeight,
             MainContentHeight = () => MainScrollViewer.ActualHeight,
