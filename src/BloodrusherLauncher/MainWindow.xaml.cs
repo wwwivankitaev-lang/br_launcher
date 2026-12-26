@@ -867,7 +867,7 @@ private void Navigate(string page)
 #if DEVELOPER_BUILD
         RegisterPagePanels();
 #else
-        PanelLayoutRuntime.ApplyPage(PageContent);
+        PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex);
 #endif
         ApplyPageTheme();
         ScheduleResponsiveRefresh();
@@ -912,6 +912,7 @@ private StackPanel S(params UIElement[] children)
 
 private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true)
     {
+        PanelLayoutRuntime.MaterializeBackgroundImages(content);
         var hoverEnabled = hover && !disableCardHover;
         var border = new Border
         {
@@ -919,6 +920,7 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
             BorderBrush = idleBorder ?? line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
+            Tag = "EditablePanel",
             Padding = padding ?? new Thickness(12),
             Margin = new Thickness(0, 0, 10, 10),
             Child = content,

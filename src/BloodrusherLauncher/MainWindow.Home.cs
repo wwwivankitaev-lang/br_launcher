@@ -12,6 +12,10 @@ namespace BloodrusherLauncher;
 
 public partial class MainWindow : Window
 {
+    private Image? carouselArtworkImage;
+    private Image? carouselNextArtworkImage;
+    private Border? homeHeroPanel;
+
 private void Home()
     {
         EnsureLocalCharactersLoaded();
@@ -26,6 +30,7 @@ private void Home()
         homeDashboard.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.02, GridUnitType.Star), MinHeight = 112 });
 
         var hero = C(BuildHomeCarousel(), new Thickness(0), hover: false);
+        homeHeroPanel = hero;
         // The banner artwork must reach the card's outer bounds: no inner card padding.
         hero.Padding = new Thickness(0);
         hero.Background = Brushes.Transparent;
@@ -208,6 +213,7 @@ private UIElement BuildHomeCarousel()
         var initialArtwork = ArtworkBrush("arena");
         var outer = new Grid
         {
+            Tag = "HomeCarousel",
             MinHeight = 178,
             Cursor = Cursors.Hand,
             ClipToBounds = true,
@@ -217,12 +223,24 @@ private UIElement BuildHomeCarousel()
         };
         carouselContent = new Grid
         {
-            Background = initialArtwork,
+            Background = Brushes.Transparent,
             ClipToBounds = true,
             RenderTransform = new TranslateTransform(),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch
         };
+        carouselArtworkImage = new Image
+        {
+            Source = (initialArtwork as ImageBrush)?.ImageSource,
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = new ScaleTransform(ResponsiveMetrics.ArtworkScale, ResponsiveMetrics.ArtworkScale),
+            Tag = "ResponsiveArtwork",
+            SnapsToDevicePixels = true
+        };
+        carouselContent.Children.Add(carouselArtworkImage);
         carouselNextArtwork = new Grid
         {
             Background = Brushes.Transparent,
@@ -322,8 +340,21 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         carouselTransitioning = true;
         var nextIndex = (homeSlideIndex + direction + homeSlides.Length) % homeSlides.Length;
         var width = Math.Max(1, carouselPanel?.ActualWidth ?? carouselContent.ActualWidth);
-        carouselNextArtwork.Background = ArtworkBrush(nextIndex == 1 ? "home-winter" : nextIndex == 2 ? "home-laboratory" : "arena");
+        var incomingArtwork = ArtworkBrush(nextIndex == 1 ? "home-winter" : nextIndex == 2 ? "home-laboratory" : "arena");
+        carouselNextArtwork.Background = Brushes.Transparent;
         carouselNextArtwork.Children.Clear();
+        carouselNextArtworkImage = new Image
+        {
+            Source = (incomingArtwork as ImageBrush)?.ImageSource,
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = new ScaleTransform(ResponsiveMetrics.ArtworkScale, ResponsiveMetrics.ArtworkScale),
+            Tag = "ResponsiveArtwork",
+            SnapsToDevicePixels = true
+        };
+        carouselNextArtwork.Children.Add(carouselNextArtworkImage);
         var nextOverlay = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
         
         var nextCopy = new StackPanel { Margin = new Thickness(34, 18, 8, 12), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
@@ -351,13 +382,16 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         incomingSlide.Completed += (_, _) =>
         {
             homeSlideIndex = nextIndex;
-            carouselContent.Background = carouselNextArtwork.Background;
+            if (carouselArtworkImage != null && carouselNextArtworkImage != null)
+                carouselArtworkImage.Source = carouselNextArtworkImage.Source;
             currentTransform.BeginAnimation(TranslateTransform.XProperty, null);
             nextTransform.BeginAnimation(TranslateTransform.XProperty, null);
             currentTransform.X = 0;
             nextTransform.X = 0;
             carouselNextArtwork.Visibility = Visibility.Collapsed;
             carouselNextArtwork.Background = Brushes.Transparent;
+            carouselNextArtwork.Children.Clear();
+            carouselNextArtworkImage = null;
             UpdateHomeSlide();
             carouselTransitioning = false;
         };
@@ -371,6 +405,9 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
 
 private void UpdateHomeSlide()
     {
+#if DEVELOPER_BUILD
+        if (editing?.IsCarousel == true) CloseEditor(false);
+#endif
         if (carouselTitle == null || carouselSubtitle == null || carouselDescription == null) return;
         var slide = homeSlides[homeSlideIndex];
         // The eyebrow is the first child in the carousel text stack.
@@ -381,7 +418,14 @@ private void UpdateHomeSlide()
         carouselDescription.Text = slide.description;
         if (carouselCounter != null) carouselCounter.Text = $"{homeSlideIndex + 1} / {homeSlides.Length}";
         var artwork = ArtworkBrush(homeSlideIndex == 1 ? "home-winter" : homeSlideIndex == 2 ? "home-laboratory" : "arena");
-        if (carouselContent != null)
+        if (carouselArtworkImage != null)
+            carouselArtworkImage.Source = (artwork as ImageBrush)?.ImageSource;
+        else if (carouselContent != null)
             carouselContent.Background = artwork;
+#if DEVELOPER_BUILD
+        ApplySavedCarouselSlideSettings();
+#else
+        PanelLayoutRuntime.ApplyCarouselSlide(homeHeroPanel, homeSlideIndex);
+#endif
     }
 }

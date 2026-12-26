@@ -18,10 +18,12 @@ public partial class MainWindow
     private sealed class EditablePanel
     {
         public required Border Card { get; init; }
-        public required string Id { get; init; }
-        public required List<TextBlock> Texts { get; init; }
-        public required List<Image> Images { get; init; }
-        public required List<Button> Buttons { get; init; }
+        public required string Id { get; set; }
+        public required int Index { get; init; }
+        public bool IsCarousel { get; init; }
+        public required List<TextBlock> Texts { get; set; }
+        public required List<Image> Images { get; set; }
+        public required List<Button> Buttons { get; set; }
         public bool HasCardHover { get; init; }
         public bool HasParallax { get; init; }
         public Button? EditButton { get; set; }
@@ -92,24 +94,23 @@ public partial class MainWindow
     private void RegisterEditablePanel(Border card)
     {
         if (editablePanels.Any(x => ReferenceEquals(x.Card, card))) return;
+        PanelLayoutRuntime.MaterializeBackgroundImages(card);
 
         var index = nextPanelIndex++;
         var textBlocks = FindEditorChildren<TextBlock>(card)
-            .Where(x => x.Visibility != Visibility.Collapsed && !string.IsNullOrWhiteSpace(x.Text))
-            .ToList();
-        var images = FindEditorChildren<Image>(card).ToList();
+            .Where(x => IsEditorElementVisible(x, card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
+        var images = FindEditorChildren<Image>(card).Where(x => IsEditorElementVisible(x, card)).ToList();
         var buttons = FindEditorChildren<Button>(card)
-            .Where(x => x.ToolTip?.ToString() != "Редактировать панель")
-            .ToList();
-
-        var firstText = textBlocks.FirstOrDefault()?.Text ?? card.Name ?? "panel";
-        var id = EditorConfigurationStore.CreateId(firstText, card.Name ?? card.GetType().Name, index);
+            .Where(x => IsEditorElementVisible(x, card) && x.ToolTip?.ToString() != "Редактировать панель").ToList();
+        var isCarousel = FindEditorChildren<FrameworkElement>(card).Any(x => x.Tag as string == "HomeCarousel");
+        var id = EditorConfigurationStore.CreateId(activePage, isCarousel ? "carousel-" + homeSlideIndex : "panel", isCarousel ? 0 : index);
         var registration = new EditablePanel
         {
-            Card = card, Id = id, Texts = textBlocks, Images = images, Buttons = buttons,
+            Card = card, Id = id, Index = index, IsCarousel = isCarousel,
+            Texts = textBlocks, Images = images, Buttons = buttons,
             HasCardHover = card.RenderTransform is ScaleTransform ||
                 (card.RenderTransform is TransformGroup transformGroup && transformGroup.Children.OfType<ScaleTransform>().Any()),
-            HasParallax = FindEditorChildren<FrameworkElement>(card).Any(x => x.Tag as string == "ParallaxVisual")
+            HasParallax = FindEditorChildren<FrameworkElement>(card).Any(x => IsEditorElementVisible(x, card) && x.Tag as string == "ParallaxVisual")
         };
         foreach (var button in buttons)
             InteractionEffects.AttachScaleHover(button);
@@ -155,6 +156,18 @@ public partial class MainWindow
         }
     }
 
+    private static bool IsEditorElementVisible(DependencyObject element, DependencyObject root)
+    {
+        DependencyObject? current = element;
+        while (current != null)
+        {
+            if (current is UIElement ui && ui.Visibility != Visibility.Visible) return false;
+            if (ReferenceEquals(current, root)) return true;
+            current = VisualTreeHelper.GetParent(current);
+        }
+        return false;
+    }
+
     private static IEnumerable<T> FindEditorChildren<T>(DependencyObject root) where T : DependencyObject
     {
         if (root is T match) yield return match;
@@ -166,6 +179,7 @@ public partial class MainWindow
 
     private void RegisterPagePanels()
     {
+        PanelLayoutRuntime.MaterializeBackgroundImages(PageContent);
         foreach (var border in FindEditorChildren<Border>(PageContent)
             .Where(PanelLayoutRuntime.IsEditablePanelCandidate).ToList())
             RegisterEditablePanel(border);
@@ -204,6 +218,9 @@ public partial class MainWindow
     private void OpenEditor(EditablePanel panel)
     {
         if (editing != null) CloseEditor(false);
+        RefreshPanelTargets(panel);
+        if (panel.IsCarousel)
+            panel.Id = EditorConfigurationStore.CreateId(activePage, "carousel-" + homeSlideIndex, 0);
         editing = panel;
         originalSettings = editorConfiguration.Cards.TryGetValue(panel.Id, out var saved)
             ? CloneSettings(saved)
@@ -214,6 +231,52 @@ public partial class MainWindow
         BuildEditorControls(panel);
         ApplySettings(panel, workingSettings);
         editorPanel!.Visibility = Visibility.Visible;
+    }
+
+    private void RefreshPanelTargets(EditablePanel panel)
+    {
+        panel.Texts = FindEditorChildren<TextBlock>(panel.Card)
+            .Where(x => IsEditorElementVisible(x, panel.Card) && !string.IsNullOrWhiteSpace(x.Text)).ToList();
+        panel.Images = FindEditorChildren<Image>(panel.Card).Where(x => IsEditorElementVisible(x, panel.Card)).ToList();
+        panel.Buttons = FindEditorChildren<Button>(panel.Card)
+            .Where(x => IsEditorElementVisible(x, panel.Card) && x.ToolTip?.ToString() != "Редактировать панель").ToList();
+        panel.HasParallax = FindEditorChildren<FrameworkElement>(panel.Card)
+            .Any(x => IsEditorElementVisible(x, panel.Card) && x.Tag as string == "ParallaxVisual");
+    }
+
+    private void ApplySavedCarouselSlideSettings()
+    {
+        var panel = editablePanels.FirstOrDefault(x => x.IsCarousel);
+        if (panel == null) return;
+        RefreshPanelTargets(panel);
+        panel.Id = EditorConfigurationStore.CreateId("Главная", "carousel-" + homeSlideIndex, 0);
+        if (editorConfiguration.Cards.TryGetValue(panel.Id, out var saved))
+        {
+            ApplySettings(panel, saved);
+            var imagePath = editorStore.ResolveImagePath(saved.ImagePath);
+            if (!string.IsNullOrWhiteSpace(imagePath) && File.Exists(imagePath) && panel.Images.FirstOrDefault() is Image image)
+                SetEditorImage(image, imagePath);
+        }
+        else
+            ApplySettings(panel, CreateCarouselDefaultSettings(panel));
+    }
+
+    private EditorCardSettings CreateCarouselDefaultSettings(EditablePanel panel)
+    {
+        var settings = new EditorCardSettings
+        {
+            Id = panel.Id,
+            ImageScale = ResponsiveMetrics.ArtworkScale,
+            ImageHoverScale = ResponsiveMetrics.ArtworkHoverScale
+        };
+        settings.Texts = panel.Texts.Select(x => new EditorTextSettings { Text = x.Text }).ToList();
+        settings.Buttons = panel.Buttons.Select(x => new EditorButtonSettings
+        {
+            Text = x.Content?.ToString() ?? "",
+            RestScale = .98,
+            HoverScale = 1.0
+        }).ToList();
+        return settings;
     }
 
     private void BuildEditorControls(EditablePanel panel)
@@ -256,7 +319,11 @@ public partial class MainWindow
         {
             var index = i;
             var text = panel.Texts[i];
-            body.Children.Add(EditorHeading(panel.Images.Count > 0 ? (index == 0 ? "СОБЫТИЕ" : index == 1 ? "ЗАГОЛОВОК" : index == 2 ? "ТЕКСТОВОЕ ОПИСАНИЕ" : $"ТЕКСТ {index + 1}") : $"ТЕКСТ {index + 1}"));
+            body.Children.Add(EditorHeading(panel.IsCarousel
+                ? (index == 0 ? "СОБЫТИЕ" : index == 1 ? "ЗАГОЛОВОК" : index == 2 ? "ПОДЗАГОЛОВОК" : index == 3 ? "ТЕКСТОВОЕ ОПИСАНИЕ" : "СЧЁТЧИК")
+                : activePage == "Новости" && panel.Images.Count > 0
+                    ? (index == 0 ? "СОБЫТИЕ" : index == 1 ? "ЗАГОЛОВОК" : index == 2 ? "ТЕКСТОВОЕ ОПИСАНИЕ" : $"ТЕКСТ {index + 1}")
+                    : $"ТЕКСТ {index + 1}"));
             var input = new TextBox
             {
                 Text = workingSettings.Texts.ElementAtOrDefault(index)?.Text ?? text.Text,
@@ -400,9 +467,9 @@ public partial class MainWindow
             var cardTransform = panel.Card.RenderTransform as TransformGroup;
             if (cardTransform == null)
             {
-                var scale = panel.Card.RenderTransform as ScaleTransform ?? new ScaleTransform(.98, .98);
                 cardTransform = new TransformGroup();
-                cardTransform.Children.Add(scale);
+                if (panel.Card.RenderTransform is ScaleTransform existingScale)
+                    cardTransform.Children.Add(existingScale);
                 cardTransform.Children.Add(new TranslateTransform());
                 panel.Card.RenderTransform = cardTransform;
             }
@@ -473,7 +540,8 @@ public partial class MainWindow
             {
                 destination = Path.Combine(directory, editing.Id + ".png");
                 using var decoded = SixLabors.ImageSharp.Image.Load(pendingImagePath);
-                decoded.Save(destination, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
+                using var output = File.Create(destination);
+                decoded.Save(output, new SixLabors.ImageSharp.Formats.Png.PngEncoder());
             }
             else
             {
