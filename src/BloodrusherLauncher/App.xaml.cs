@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Bloodrusher.Application.Characters;
@@ -69,10 +70,13 @@ public partial class App : Application
         }
         catch (Exception exception)
         {
-            logger?.LogCritical(exception, "Application startup failed.");
+            if (logger is not null)
+                logger.LogCritical(exception, "Application startup failed.");
+            else
+                WriteEmergencyStartupLog(exception);
 
             MessageBox.Show(
-                $"Не удалось запустить Bloodrusher Launcher. Подробности записаны в журнал.\n\n{exception.Message}",
+                $"Не удалось запустить Bloodrusher Launcher. Журнал: Logs\\launcher-crash.log\n\n{exception.Message}",
                 "Ошибка запуска",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -105,6 +109,23 @@ public partial class App : Application
         }
 
         base.OnExit(e);
+    }
+
+    private static void WriteEmergencyStartupLog(Exception exception)
+    {
+        try
+        {
+            var directory = Path.Combine(AppContext.BaseDirectory, "Logs");
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, "launcher-crash.log");
+            File.AppendAllText(
+                path,
+                $"{DateTimeOffset.Now:O} [Critical] Application startup failed before logging was initialized.{Environment.NewLine}{exception}{Environment.NewLine}");
+        }
+        catch
+        {
+            // A failure to write diagnostics must not hide the original startup exception.
+        }
     }
 
     private void AttachGlobalExceptionHandlers()
