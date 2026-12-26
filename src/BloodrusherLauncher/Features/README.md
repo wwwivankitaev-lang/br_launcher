@@ -32,3 +32,8 @@ Each feature view is a standalone WPF `UserControl`. Route wrapper methods in `M
 - About: `AboutPageViewModel` participates in navigation lifecycle and the view owns its visual tree.
 
 The existing partial `MainWindow` type remains the WPF composition root for compatibility with the current resource dictionary, Developer editor and window-level services. It must not become a shared store for page-specific controls or state.
+
+
+## WPF element ownership and navigation
+
+Most page views (Shop, News, Settings and About) build a self-contained visual tree and may be recreated on navigation. Home and Profile are different: they host persistent shell/workspace-owned WPF controls. Home receives the single `homeCharacterSelector` instance from `MainWindow`; Profile receives the long-lived preview and selector from `ProfileCharacterWorkspace`. Their page roots are therefore retained by `PageViewCache<TView>` and reattached after navigation. Do not construct a fresh Home/Profile root around those same child controls. `PageViewCacheOwnership` is covered by a WPF regression test.
