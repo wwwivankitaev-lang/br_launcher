@@ -30,8 +30,10 @@ private UniformGrid ResponsiveGrid(int wideColumns, int compactColumns = 2, int 
 
 private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, Func<string, string>? displayLabel = null)
     {
-        const int columns = 4;
-        const int columnUnits = columns * 2;
+        // All categories stay on one row. The available width is divided equally
+        // by the actual number of tabs, so adding a fifth shop category never
+        // wraps it onto a second line or changes the vertical layout.
+        var columns = Math.Max(1, labels.Length);
         var grid = new Grid
         {
             HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -39,26 +41,17 @@ private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, F
             Margin = new Thickness(0, 0, 0, 2)
         };
 
-        // Eight equal tracks let each tab occupy exactly one quarter of the
-        // available width. Incomplete rows are centered without stretching
-        // their buttons, so different tab counts keep the same proportions.
-        for (var i = 0; i < columnUnits; i++)
+        for (var i = 0; i < columns; i++)
             grid.ColumnDefinitions.Add(new ColumnDefinition
             {
                 Width = new GridLength(1, GridUnitType.Star)
             });
 
-        var rowCount = Math.Max(1, (int)Math.Ceiling(labels.Length / (double)columns));
-        for (var row = 0; row < rowCount; row++)
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         for (var i = 0; i < labels.Length; i++)
         {
             var label = labels[i];
-            var row = i / columns;
-            var indexInRow = i % columns;
-            var itemsInRow = Math.Min(columns, labels.Length - row * columns);
-            var firstColumn = (columnUnits - itemsInRow * 2) / 2;
             var button = B(displayLabel?.Invoke(label) ?? label,
                 (_, _) => onSelected(label));
 
@@ -73,9 +66,8 @@ private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, F
             button.HorizontalContentAlignment = HorizontalAlignment.Center;
             button.VerticalContentAlignment = VerticalAlignment.Center;
 
-            Grid.SetRow(button, row);
-            Grid.SetColumn(button, firstColumn + indexInRow * 2);
-            Grid.SetColumnSpan(button, 2);
+            Grid.SetRow(button, 0);
+            Grid.SetColumn(button, i);
             grid.Children.Add(button);
         }
 
