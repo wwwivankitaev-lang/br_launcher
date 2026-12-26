@@ -163,6 +163,11 @@ internal static class InteractionEffects
             parallax?.ReturnToRest();
         };
 
+        // A page can be removed while a pointer-driven spring is still moving.
+        // CompositionTarget.Rendering is a static frame event, so explicitly
+        // detach it when the owning visual leaves the tree.
+        border.Unloaded += (_, _) => parallax?.StopImmediately();
+
         if (parallax == null) return;
         border.MouseMove += (_, e) =>
         {
@@ -345,6 +350,24 @@ internal static class InteractionEffects
 
                 StopRendering();
             }
+        }
+
+        internal void StopImmediately()
+        {
+            targetX = 0;
+            targetY = 0;
+            x = 0;
+            y = 0;
+            velocityX = 0;
+            velocityY = 0;
+
+            foreach (var transform in transforms)
+            {
+                transform.X = 0;
+                transform.Y = 0;
+            }
+
+            StopRendering();
         }
 
         private void StopRendering()
