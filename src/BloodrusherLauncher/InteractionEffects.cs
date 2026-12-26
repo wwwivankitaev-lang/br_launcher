@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using System.Runtime.CompilerServices;
 
 namespace BloodrusherLauncher;
 
@@ -15,6 +16,56 @@ internal static class InteractionEffects
 {
     private static readonly TimeSpan EnterDuration = TimeSpan.FromMilliseconds(180);
     private static readonly TimeSpan LeaveDuration = TimeSpan.FromMilliseconds(160);
+    private class HoverState
+    {
+        internal ScaleTransform? Scale;
+        internal double Rest = ResponsiveMetrics.CardRestScale;
+        internal double Hover = ResponsiveMetrics.CardHoverScale;
+    }
+    private sealed class CardState : HoverState
+    {
+        internal ParallaxController? Parallax;
+        internal double ImageScale = ResponsiveMetrics.ArtworkScale;
+        internal double ImageHoverScale = ResponsiveMetrics.ArtworkHoverScale;
+        internal ScaleTransform[] ArtworkScales = Array.Empty<ScaleTransform>();
+    }
+    private static readonly ConditionalWeakTable<Border, CardState> CardStates = new();
+    private static readonly ConditionalWeakTable<FrameworkElement, HoverState> ButtonStates = new();
+
+    internal static void SetCardHoverScales(Border border, double rest, double hover)
+    {
+        if (CardStates.TryGetValue(border, out var state))
+        {
+            state.Rest = rest;
+            state.Hover = hover;
+            if (state.Scale != null && !border.IsMouseOver) AnimateScale(state.Scale, rest, LeaveDuration);
+        }
+    }
+
+    internal static void SetCardParallaxStrength(Border border, double strength)
+    {
+        if (CardStates.TryGetValue(border, out var state))
+            state.Parallax?.SetStrength(strength);
+    }
+
+    internal static void SetCardArtworkScales(Border border, double initial, double hover)
+    {
+        if (!CardStates.TryGetValue(border, out var state)) return;
+        state.ImageScale = initial;
+        state.ImageHoverScale = hover;
+        foreach (var scale in state.ArtworkScales)
+            if (!border.IsMouseOver) AnimateScale(scale, initial, LeaveDuration);
+    }
+
+    internal static void SetButtonHoverScales(FrameworkElement button, double rest, double hover)
+    {
+        if (ButtonStates.TryGetValue(button, out var state))
+        {
+            state.Rest = rest;
+            state.Hover = hover;
+            if (state.Scale != null && !button.IsMouseOver) AnimateScale(state.Scale, rest, LeaveDuration);
+        }
+    }
 
     internal static void AttachCardHover(Border border, Brush idleBorder, Brush hoverBorder, bool enabled,
         IReadOnlyList<FrameworkElement> parallaxTargets, bool scaleOnHover = true, Color? glowColor = null)
@@ -85,14 +136,16 @@ internal static class InteractionEffects
         var parallax = parallaxTargets.Count == 0
             ? null
             : new ParallaxController(parallaxTargets);
+        var cardState = new CardState { Scale = scale, Parallax = parallax, ArtworkScales = artworkScales };
+        CardStates.Add(border, cardState);
 
         border.MouseEnter += (_, _) =>
         {
             border.BorderBrush = hoverBorder;
-            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
+            if (scale != null) AnimateScale(scale, cardState.Hover, EnterDuration);
             foreach (var artworkScale in artworkScales)
             {
-                var target = ResponsiveMetrics.ArtworkScale * ResponsiveMetrics.ArtworkHoverScale;
+                var target = cardState.ImageScale * cardState.ImageHoverScale;
                 AnimateScale(artworkScale, target, EnterDuration);
             }
             ShowGlow();
@@ -101,10 +154,10 @@ internal static class InteractionEffects
         border.MouseLeave += (_, _) =>
         {
             border.BorderBrush = idleBorder;
-            if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+            if (scale != null) AnimateScale(scale, cardState.Rest, LeaveDuration);
             foreach (var artworkScale in artworkScales)
                 AnimateScale(artworkScale,
-                    ResponsiveMetrics.ArtworkScale,
+                    cardState.ImageScale,
                     LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
@@ -154,14 +207,17 @@ internal static class InteractionEffects
 
     internal static void AttachScaleHover(FrameworkElement element)
     {
+        if (ButtonStates.TryGetValue(element, out _)) return;
         // Match the card interaction envelope: buttons rest at 98% and grow
         // only to their allocated 100% layout size on hover. The layout margin
         // remains the inter-button gutter, so adjacent controls never collide.
         var scale = new ScaleTransform(ResponsiveMetrics.CardRestScale, ResponsiveMetrics.CardRestScale);
+        var state = new HoverState { Scale = scale };
+        ButtonStates.Add(element, state);
         element.RenderTransformOrigin = new Point(.5, .5);
         element.RenderTransform = scale;
-        element.MouseEnter += (_, _) => AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
-        element.MouseLeave += (_, _) => AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
+        element.MouseEnter += (_, _) => AnimateScale(scale, state.Hover, EnterDuration);
+        element.MouseLeave += (_, _) => AnimateScale(scale, state.Rest, LeaveDuration);
     }
 
     private static void AnimateScale(ScaleTransform transform, double target, TimeSpan duration)
@@ -188,6 +244,7 @@ internal static class InteractionEffects
         private double y;
         private double targetX;
         private double targetY;
+        private double strength = 1.0;
         private double velocityX;
         private double velocityY;
         private long previousTimestamp;
@@ -210,9 +267,14 @@ internal static class InteractionEffects
 
         internal void SetTarget(double newX, double newY)
         {
-            targetX = newX;
-            targetY = newY;
+            targetX = newX * strength;
+            targetY = newY * strength;
             StartRendering();
+        }
+
+        internal void SetStrength(double value)
+        {
+            strength = Math.Clamp(value, 0, 2.0);
         }
 
         internal void ReturnToRest()

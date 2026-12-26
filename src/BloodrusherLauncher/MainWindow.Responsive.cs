@@ -28,7 +28,53 @@ private UniformGrid ResponsiveGrid(int wideColumns, int compactColumns = 2, int 
         return new UniformGrid { Columns = wideColumns, Rows = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
     }
 
-private void MainScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleResponsiveRefresh();
+private Grid CreateStandardTabGrid(string[] labels, Action<string> onSelected, Func<string, string>? displayLabel = null)
+    {
+        // All categories stay on one row. The available width is divided equally
+        // by the actual number of tabs, so adding a fifth shop category never
+        // wraps it onto a second line or changes the vertical layout.
+        var columns = Math.Max(1, labels.Length);
+        var grid = new Grid
+        {
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 0, 2)
+        };
+
+        for (var i = 0; i < columns; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (var i = 0; i < labels.Length; i++)
+        {
+            var label = labels[i];
+            var button = B(displayLabel?.Invoke(label) ?? label,
+                (_, _) => onSelected(label));
+
+            button.Height = 38;
+            button.MinHeight = 38;
+            button.MaxHeight = 38;
+            button.MaxWidth = double.PositiveInfinity;
+            button.MinWidth = 0;
+            button.Margin = new Thickness(5, 0, 5, 8);
+            button.HorizontalAlignment = HorizontalAlignment.Stretch;
+            button.VerticalAlignment = VerticalAlignment.Stretch;
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            button.VerticalContentAlignment = VerticalAlignment.Center;
+
+            Grid.SetRow(button, 0);
+            Grid.SetColumn(button, i);
+            grid.Children.Add(button);
+        }
+
+        return grid;
+    }
+
+    private void MainScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e) => ScheduleResponsiveRefresh();
 
 private void ScheduleResponsiveRefresh()
     {
@@ -138,11 +184,23 @@ private void UpdateResponsiveLayout()
 
             if (homeStatusGrid != null)
             {
+                // All three dashboard panels share one measured height.
+                var statusHeight = Math.Clamp(availableHeight * .09, 68, 92);
+                homeStatusGrid.Height = statusHeight;
+                homeStatusGrid.MinHeight = statusHeight;
                 foreach (var child in homeStatusGrid.Children.OfType<FrameworkElement>())
-                    child.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
-                if (homeStatusGrid.Children.Count > 1 && homeStatusGrid.Children[1] is UniformGrid stats)
-                    foreach (var stat in stats.Children.OfType<FrameworkElement>())
-                        stat.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
+                {
+                    child.Height = statusHeight;
+                    child.MinHeight = statusHeight;
+                }
+
+                // Keep the dropdown's fixed layout slot and its visible header
+                // synchronized with the shared status-row height.
+                characterSelectorHeight = statusHeight;
+                if (characterDropdownOverlay != null)
+                    characterDropdownOverlay.Height = statusHeight;
+                if (characterDropdownButton != null)
+                    characterDropdownButton.Height = statusHeight;
             }
 
             foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())

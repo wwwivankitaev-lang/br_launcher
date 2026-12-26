@@ -294,11 +294,15 @@ public partial class MainWindow
         // live inside the same Border. There is no Popup or second dropdown card.
         characterDropdownPanel = new Border
         {
+            Tag = "CharacterDropdownHost",
+            Uid = "home-character-selector",
             Background = card,
             BorderBrush = line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(6, 0, 0, 0),
+            // The home dashboard supplies its own shared gutter; the profile
+            // selector keeps its original inset beside the skin-upload button.
+            Margin = characterDropdownColumn == 0 ? new Thickness(0) : new Thickness(6, 0, 0, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true
@@ -307,6 +311,7 @@ public partial class MainWindow
         var content = new StackPanel();
         characterDropdownButton = new Border
         {
+            Tag = "CharacterDropdownHeader",
             Height = characterSelectorHeight,
             Padding = characterSelectorHeight >= 60 ? new Thickness(12, 8, 12, 8) : new Thickness(10, 5, 10, 5),
             Background = Brushes.Transparent,

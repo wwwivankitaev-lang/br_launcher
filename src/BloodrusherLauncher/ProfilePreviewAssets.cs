@@ -6,8 +6,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 
 namespace BloodrusherLauncher;
 
@@ -90,21 +88,18 @@ internal sealed class ProfilePreviewAssets
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var stream = new MemoryStream(compressedBytes, writable: false);
-        using var image = Image.Load<Rgba32>(stream);
-        var pixels = new byte[checked(image.Width * image.Height * 4)];
-        image.CopyPixelDataTo(pixels);
-
-        // ImageSharp returns RGBA; WPF Bgra32 stores blue in the first byte.
-        for (var i = 0; i < pixels.Length; i += 4)
-        {
-            if ((i & 0xFFFF) == 0)
-                cancellationToken.ThrowIfCancellationRequested();
-            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-        }
-
-        var bitmap = BitmapSource.Create(
-            image.Width, image.Height, 96, 96,
-            PixelFormats.Bgra32, null, pixels, checked(image.Width * 4));
+        using var image = SkiaSharp.SKBitmap.Decode(stream)
+            ?? throw new InvalidDataException("Не удалось декодировать изображение профиля.");
+        cancellationToken.ThrowIfCancellationRequested();
+        using var skImage = SkiaSharp.SKImage.FromBitmap(image);
+        using var encoded = skImage.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidDataException("Не удалось преобразовать изображение профиля в PNG.");
+        using var pngStream = new MemoryStream(encoded.ToArray(), writable: false);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = pngStream;
+        bitmap.EndInit();
         bitmap.Freeze();
         return bitmap;
     }
