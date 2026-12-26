@@ -7,10 +7,11 @@ namespace Bloodrusher.Infrastructure.Logging;
 /// <summary>
 /// Small, dependency-free file logger. Logging failures are deliberately
 /// non-fatal: diagnostics must never be able to crash the launcher.
-/// Each process writes to its own daily log file.
+/// The active log is kept beside the launcher executable for easy access.
 /// </summary>
 public sealed class FileLoggerProvider : ILoggerProvider
 {
+    private const long MaximumLogBytes = 5 * 1024 * 1024;
     private readonly object syncRoot = new();
     private readonly StreamWriter? writer;
     private volatile bool disposed;
@@ -22,8 +23,15 @@ public sealed class FileLoggerProvider : ILoggerProvider
         try
         {
             Directory.CreateDirectory(paths.LogsDirectory);
-            var fileName = $"launcher-{DateTime.UtcNow:yyyyMMdd}-{Environment.ProcessId}.log";
-            var filePath = Path.Combine(paths.LogsDirectory, fileName);
+            var filePath = Path.Combine(paths.LogsDirectory, "launcher-crash.log");
+            if (File.Exists(filePath) && new FileInfo(filePath).Length >= MaximumLogBytes)
+            {
+                var previous = filePath + ".1";
+                if (File.Exists(previous))
+                    File.Delete(previous);
+                File.Move(filePath, previous);
+            }
+
             var stream = new FileStream(
                 filePath,
                 FileMode.Append,
