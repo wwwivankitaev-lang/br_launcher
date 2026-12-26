@@ -38,29 +38,64 @@ private void Home()
         homeDashboard.Children.Add(hero);
         Grid.SetRow(hero, 0);
 
-        var status = TwoColumns(.9, 2.1);
-        status.Margin = new Thickness(0);
+        var status = new Grid { Margin = new Thickness(0), ClipToBounds = false };
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.9, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.9, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.1, GridUnitType.Star) });
         var play = B("▶   Играть", (_, _) => HandlePlayClick());
         play.IsEnabled = true;
         play.ToolTip = "Проверить готовность к запуску Minecraft";
         play.Style = (Style)FindResource("PrimaryButtonStyle");
         play.MinHeight = 68; play.FontSize = 17; play.FontWeight = FontWeights.Bold;
-        play.Margin = new Thickness(0, 0, 9, 0);
+        play.Margin = new Thickness(0, 0, 8, 0);
         play.HorizontalAlignment = HorizontalAlignment.Stretch;
         play.VerticalAlignment = VerticalAlignment.Stretch;
         status.Children.Add(play);
-        var stats = ResponsiveGrid(3, 2, 1);
-        foreach (var item in new[] { ("Статус сервера", "● Онлайн"), ("Онлайн", "2 431"), ("Пинг", "34 мс") })
+
+        var homeCharacterSelector = BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68);
+        homeCharacterSelector.Margin = new Thickness(0, 0, 8, 0);
+        homeCharacterSelector.VerticalAlignment = VerticalAlignment.Stretch;
+        Grid.SetColumn(homeCharacterSelector, 1);
+        status.Children.Add(homeCharacterSelector);
+
+        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 7, 12, 7), MinHeight = 68, VerticalAlignment = VerticalAlignment.Stretch };
+        var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        for (var i = 0; i < 4; i++)
+            serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var metrics = new[]
         {
-            // Use the shared card interaction: 98% at rest, 100% on hover.
-            // The reserved 8px inter-card gutter keeps the full-size hover bounds separate.
-            var statCard = C(S(T(item.Item1, 9, false, "#FFB8ADB5"), T(item.Item2, 15, true)), new Thickness(9));
-            statCard.Margin = new Thickness(0, 0, 8, 0);
-            statCard.MinHeight = 68;
-            statCard.VerticalAlignment = VerticalAlignment.Stretch;
-            stats.Children.Add(statCard);
+            ("●", "СТАТУС СЕРВЕРА", "Онлайн", accent),
+            ("♟", "ИГРОКИ ОНЛАЙН", "2 431", Brushes.White),
+            ("⌁", "ПИНГ СЕРВЕРА", "34 мс", Brushes.White),
+            ("◆", "ВЕРСИЯ ЛАУНЧЕРА", GetLauncherVersionLabel(), Brushes.White)
+        };
+        for (var i = 0; i < metrics.Length; i++)
+        {
+            var metric = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(i == 0 ? 0 : 9, 0, 4, 0) };
+            var heading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            heading.Children.Add(T(metrics[i].Item1, 12, true, "#FFE33D48"));
+            var label = T(metrics[i].Item2, 8, true, "#FFB8ADB5");
+            label.Margin = new Thickness(5, 0, 0, 0);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            heading.Children.Add(label);
+            metric.Children.Add(heading);
+            var value = T(metrics[i].Item3, 13, true);
+            value.Margin = new Thickness(17, 2, 0, 0);
+            value.Foreground = metrics[i].Item4;
+            metric.Children.Add(value);
+            Grid.SetColumn(metric, i);
+            serverMetrics.Children.Add(metric);
+            if (i > 0)
+            {
+                var separator = new Border { Width = 1, Background = line, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-5, 5, 0, 5) };
+                Grid.SetColumn(separator, i);
+                serverMetrics.Children.Add(separator);
+            }
         }
-        Grid.SetColumn(stats, 1); status.Children.Add(stats);
+        serverInfo.Child = serverMetrics;
+        Grid.SetColumn(serverInfo, 2);
+        status.Children.Add(serverInfo);
+        Panel.SetZIndex(status, 100);
         homeStatusGrid = status;
         homeDashboard.Children.Add(status);
         Grid.SetRow(status, 1);
@@ -122,6 +157,12 @@ private void Home()
 
         PageContent.Children.Add(homeDashboard);
         UpdateResponsiveLayout();
+    }
+
+    private static string GetLauncherVersionLabel()
+    {
+        var version = typeof(MainWindow).Assembly.GetName().Version;
+        return version is null ? "v—" : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
     }
 
     private void HandlePlayClick()
