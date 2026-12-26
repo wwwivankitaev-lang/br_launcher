@@ -341,7 +341,9 @@ private static bool IsInsideButton(DependencyObject? source)
 
 private void ChangeHomeSlide(int direction, bool restartTimer)
     {
-        if (carouselEditingLocked || homeSlides.Length == 0 || carouselContent == null || carouselNextArtwork == null || carouselTransitioning)
+        var currentContent = carouselContent;
+        var nextArtwork = carouselNextArtwork;
+        if (carouselEditingLocked || homeSlides.Length == 0 || currentContent == null || nextArtwork == null || carouselTransitioning)
             return;
 
         if (restartTimer)
@@ -352,11 +354,11 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
 
         carouselTransitioning = true;
         var nextIndex = (homeSlideIndex + direction + homeSlides.Length) % homeSlides.Length;
-        var width = Math.Max(1, carouselPanel?.ActualWidth ?? carouselContent.ActualWidth);
+        var width = Math.Max(1, carouselPanel?.ActualWidth ?? currentContent.ActualWidth);
         var incomingArtwork = ArtworkBrush(nextIndex == 1 ? "home-winter" : nextIndex == 2 ? "home-laboratory" : "arena");
-        carouselNextArtwork.Background = Brushes.Transparent;
-        carouselNextArtwork.Children.Clear();
-        carouselNextArtworkImage = new Image
+        nextArtwork.Background = Brushes.Transparent;
+        nextArtwork.Children.Clear();
+        var nextArtworkImage = new Image
         {
             Source = (incomingArtwork as ImageBrush)?.ImageSource,
             Stretch = Stretch.UniformToFill,
@@ -367,7 +369,8 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
             Tag = "ResponsiveArtwork",
             SnapsToDevicePixels = true
         };
-        carouselNextArtwork.Children.Add(carouselNextArtworkImage);
+        carouselNextArtworkImage = nextArtworkImage;
+        nextArtwork.Children.Add(nextArtworkImage);
         var nextOverlay = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
         
         var nextCopy = new StackPanel { Margin = new Thickness(34, 18, 8, 12), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
@@ -381,10 +384,10 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         nextActions.Children.Add(T($"{nextIndex + 1} / {homeSlides.Length}", 9, true, "#FFB8ADB5"));
         nextCopy.Children.Add(nextActions);
         nextOverlay.Children.Add(nextCopy);
-        carouselNextArtwork.Children.Add(nextOverlay);
-        carouselNextArtwork.Visibility = Visibility.Visible;
-        var currentTransform = (TranslateTransform)carouselContent.RenderTransform;
-        var nextTransform = (TranslateTransform)carouselNextArtwork.RenderTransform;
+        nextArtwork.Children.Add(nextOverlay);
+        nextArtwork.Visibility = Visibility.Visible;
+        var currentTransform = (TranslateTransform)currentContent.RenderTransform;
+        var nextTransform = (TranslateTransform)nextArtwork.RenderTransform;
         currentTransform.X = 0;
         nextTransform.X = direction > 0 ? width : -width;
 
@@ -395,21 +398,21 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         incomingSlide.Completed += (_, _) =>
         {
             homeSlideIndex = nextIndex;
-            if (carouselArtworkImage != null && carouselNextArtworkImage != null)
-                carouselArtworkImage.Source = carouselNextArtworkImage.Source;
+            if (carouselArtworkImage is { } currentArtworkImage)
+                currentArtworkImage.Source = nextArtworkImage.Source;
             currentTransform.BeginAnimation(TranslateTransform.XProperty, null);
             nextTransform.BeginAnimation(TranslateTransform.XProperty, null);
             currentTransform.X = 0;
             nextTransform.X = 0;
-            carouselNextArtwork.Visibility = Visibility.Collapsed;
-            carouselNextArtwork.Background = Brushes.Transparent;
-            carouselNextArtwork.Children.Clear();
+            nextArtwork.Visibility = Visibility.Collapsed;
+            nextArtwork.Background = Brushes.Transparent;
+            nextArtwork.Children.Clear();
             carouselNextArtworkImage = null;
             UpdateHomeSlide();
             carouselTransitioning = false;
         };
-        carouselContent.BeginAnimation(OpacityProperty, null);
-        carouselNextArtwork.BeginAnimation(OpacityProperty, null);
+        currentContent.BeginAnimation(OpacityProperty, null);
+        nextArtwork.BeginAnimation(OpacityProperty, null);
         // Animate the TranslateTransform itself (XProperty belongs to that
         // transform, not to the Grid). Animating the Grid was a no-op.
         currentTransform.BeginAnimation(TranslateTransform.XProperty, currentSlide);
