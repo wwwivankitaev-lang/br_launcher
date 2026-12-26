@@ -44,6 +44,8 @@ public sealed class HomePageView : UserControl
         this.context = context ?? throw new ArgumentNullException(nameof(context));
         this.viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
+        Loaded += (_, _) => StartAutoplay();
+        Unloaded += (_, _) => StopAutoplay();
         Build();
     }
 
@@ -355,25 +357,6 @@ public sealed class HomePageView : UserControl
     {
         var version = typeof(MainWindow).Assembly.GetName().Version;
         return version is null ? "v—" : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
-    }
-
-    private void HandlePlayClick()
-    {
-        EnsureLocalCharactersLoaded();
-
-        if (localCharacters.Count == 0)
-        {
-            ToastMsg("Для начала игры необходимо создать персонажа.");
-            return;
-        }
-
-        if (ActiveLocalCharacter is null)
-        {
-            ToastMsg("Для начала игры необходимо выбрать персонажа.");
-            return;
-        }
-
-        ToastMsg("Запуск Minecraft пока не подключён.");
     }
 
 private UIElement BuildHomeCarousel()
