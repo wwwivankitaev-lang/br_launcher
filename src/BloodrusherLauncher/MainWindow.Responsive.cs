@@ -196,11 +196,11 @@ private void UpdateResponsiveLayout()
 
                 // Keep the dropdown's fixed layout slot and its visible header
                 // synchronized with the shared status-row height.
-                characterSelectorHeight = statusHeight;
-                if (characterDropdownOverlay != null)
-                    characterDropdownOverlay.Height = statusHeight;
-                if (characterDropdownButton != null)
-                    characterDropdownButton.Height = statusHeight;
+                homeCharacterSelector.SelectorHeight = statusHeight;
+                if (homeCharacterSelector.DropdownOverlay is { } homeOverlay)
+                    homeOverlay.Height = statusHeight;
+                if (homeCharacterSelector.DropdownButton is { } homeHeader)
+                    homeHeader.Height = statusHeight;
             }
 
             foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())

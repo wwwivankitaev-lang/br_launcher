@@ -370,23 +370,30 @@ public partial class MainWindow
         // Keep the layout slot fixed at the selector's closed height. Canvas does
         // not measure its child, so the expanded surface overlays the profile column
         // instead of increasing the shared Grid row and pushing the right column down.
-        characterDropdownOverlay = new Canvas
+        var selectorInstance = CurrentCharacterSelector;
+        var selectorPanel = selectorInstance.DropdownPanel
+            ?? throw new InvalidOperationException("Character dropdown panel was not created.");
+        var overlay = new Canvas
         {
-            Height = characterSelectorHeight,
+            Height = selectorInstance.SelectorHeight,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = false
         };
-        characterDropdownOverlay.SizeChanged += (_, _) =>
+        selectorInstance.DropdownOverlay = overlay;
+        overlay.SizeChanged += (_, _) =>
         {
-            if (characterDropdownPanel is not null && characterDropdownOverlay.ActualWidth > 0)
-                characterDropdownPanel.Width = characterDropdownOverlay.ActualWidth;
+            // Layout events can be delivered after navigation. Update only the
+            // panel owned by this exact selector instance, never the new page.
+            if (ReferenceEquals(selectorInstance.DropdownOverlay, overlay) &&
+                overlay.ActualWidth > 0)
+                selectorPanel.Width = overlay.ActualWidth;
         };
-        characterDropdownPanel.Width = characterDropdownOverlay.ActualWidth;
-        characterDropdownOverlay.Children.Add(characterDropdownPanel);
-        Panel.SetZIndex(characterDropdownOverlay, 100);
-        Grid.SetColumn(characterDropdownOverlay, characterDropdownColumn);
-        characterControlsRoot.Children.Add(characterDropdownOverlay);
+        selectorPanel.Width = overlay.ActualWidth;
+        overlay.Children.Add(selectorPanel);
+        Panel.SetZIndex(overlay, 100);
+        Grid.SetColumn(overlay, selectorInstance.DropdownColumn);
+        characterControlsRoot.Children.Add(overlay);
     }
 
     private void RebuildCharacterDropdown()
@@ -726,7 +733,9 @@ public partial class MainWindow
 
     private void CharacterDropdownPanel_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (!isCharacterDropdownOpen)
+        if (activeCharacterSelector is null ||
+            !ReferenceEquals(sender, activeCharacterSelector.DropdownPanel) ||
+            !isCharacterDropdownOpen)
             return;
 
         if (showCreateCharacterPanel && !string.IsNullOrWhiteSpace(newCharacterNameDraft))
