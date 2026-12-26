@@ -49,7 +49,7 @@ internal static class InteractionEffects
             }
 
             glow.BeginAnimation(DropShadowEffect.BlurRadiusProperty,
-                new DoubleAnimation(14, EnterDuration));
+                new DoubleAnimation(6, EnterDuration));
             glow.BeginAnimation(DropShadowEffect.OpacityProperty,
                 new DoubleAnimation(.38, EnterDuration));
         }
@@ -78,17 +78,11 @@ internal static class InteractionEffects
         var parallax = parallaxTargets.Count == 0
             ? null
             : new ParallaxController(parallaxTargets);
-        // Scale the artwork viewport's inner visual in lockstep with the card.
-        // The card transform scales the whole control; this explicit inner
-        // transform also zooms the artwork relative to its clipped viewport.
-        var artworkScales = FindArtworkScaleTransforms(border).ToArray();
 
         border.MouseEnter += (_, _) =>
         {
             border.BorderBrush = hoverBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardHoverScale, EnterDuration);
-            foreach (var artworkScale in artworkScales)
-                AnimateScale(artworkScale, ResponsiveMetrics.CardHoverScale, EnterDuration);
             ShowGlow();
         };
 
@@ -96,8 +90,6 @@ internal static class InteractionEffects
         {
             border.BorderBrush = idleBorder;
             if (scale != null) AnimateScale(scale, ResponsiveMetrics.CardRestScale, LeaveDuration);
-            foreach (var artworkScale in artworkScales)
-                AnimateScale(artworkScale, ResponsiveMetrics.CardRestScale, LeaveDuration);
             HideGlow();
             parallax?.ReturnToRest();
         };
@@ -115,23 +107,10 @@ internal static class InteractionEffects
             // by at most 4.5% of the viewport in either direction.
             var normalizedX = Math.Clamp(point.X / width, 0.0, 1.0);
             var normalizedY = Math.Clamp(point.Y / height, 0.0, 1.0);
-            var targetX = (.5 - normalizedX) * width * .09;
-            var targetY = (.5 - normalizedY) * height * .09;
+            var targetX = ResponsiveMetrics.GetParallaxOffset(normalizedX, width);
+            var targetY = ResponsiveMetrics.GetParallaxOffset(normalizedY, height);
             parallax.SetTarget(targetX, targetY);
         };
-    }
-
-    private static IEnumerable<ScaleTransform> FindArtworkScaleTransforms(DependencyObject root)
-    {
-        if (root is FrameworkElement element &&
-            string.Equals(element.Tag as string, "CardArtworkScale", StringComparison.Ordinal) &&
-            element.RenderTransform is ScaleTransform scale)
-            yield return scale;
-
-        var count = VisualTreeHelper.GetChildrenCount(root);
-        for (var i = 0; i < count; i++)
-            foreach (var transform in FindArtworkScaleTransforms(VisualTreeHelper.GetChild(root, i)))
-                yield return transform;
     }
 
     internal static void AttachScaleHover(FrameworkElement element)
