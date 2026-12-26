@@ -25,6 +25,7 @@ public partial class MainWindow
         public bool IsDetails { get; init; }
         public bool IsButtonHost { get; init; }
         public bool IsSelectorHost { get; init; }
+        public bool IsNewsCategoryCard { get; init; }
         public required List<TextBlock> Texts { get; set; }
         public required List<Image> Images { get; set; }
         public required List<Button> Buttons { get; set; }
@@ -159,6 +160,7 @@ public partial class MainWindow
             Card = card, Id = id, Index = index, IsCarousel = isCarousel, IsDetails = isDetails,
             IsButtonHost = card.Tag as string == "PlayButtonHost",
             IsSelectorHost = card.Tag as string == "CharacterDropdownHost",
+            IsNewsCategoryCard = card.Uid.StartsWith("news-card:", StringComparison.Ordinal),
             Texts = textBlocks, Images = images, Buttons = buttons,
             HasCardHover = card.RenderTransform is ScaleTransform ||
                 (card.RenderTransform is TransformGroup transformGroup && transformGroup.Children.OfType<ScaleTransform>().Any()),
@@ -389,21 +391,24 @@ public partial class MainWindow
 
         if (!panel.IsButtonHost)
         {
-            if (!panel.IsDetails && !panel.IsSelectorHost)
+            if (!panel.IsDetails && !panel.IsSelectorHost && !panel.IsNewsCategoryCard)
             {
                 AddSlider(body, "Положение панели · влево / вправо", -300, 300, settings.PanelX,
                     v => { settings.PanelX = v; ApplySettings(panel, settings); });
                 AddSlider(body, "Положение панели · вверх / вниз", -300, 300, settings.PanelY,
                     v => { settings.PanelY = v; ApplySettings(panel, settings); });
             }
-            var widthLabel = panel.IsSelectorHost ? "Ширина закрытого списка" : "Ширина панели (0 — авто)";
-            var heightLabel = panel.IsSelectorHost ? "Высота закрытого списка" : "Высота панели (0 — авто)";
-            AddSlider(body, widthLabel, 0, Math.Max(1600, panel.Card.ActualWidth * 2),
-                settings.PanelWidth > 0 ? settings.PanelWidth : panel.Card.ActualWidth,
-                v => { settings.PanelWidth = v; ApplySettings(panel, settings); });
-            AddSlider(body, heightLabel, 0, Math.Max(1000, panel.Card.ActualHeight * 2),
-                settings.PanelHeight > 0 ? settings.PanelHeight : panel.Card.ActualHeight,
-                v => { settings.PanelHeight = v; ApplySettings(panel, settings); });
+            if (!panel.IsNewsCategoryCard)
+            {
+                var widthLabel = panel.IsSelectorHost ? "Ширина закрытого списка" : "Ширина панели (0 — авто)";
+                var heightLabel = panel.IsSelectorHost ? "Высота закрытого списка" : "Высота панели (0 — авто)";
+                AddSlider(body, widthLabel, 0, Math.Max(1600, panel.Card.ActualWidth * 2),
+                    settings.PanelWidth > 0 ? settings.PanelWidth : panel.Card.ActualWidth,
+                    v => { settings.PanelWidth = v; ApplySettings(panel, settings); });
+                AddSlider(body, heightLabel, 0, Math.Max(1000, panel.Card.ActualHeight * 2),
+                    settings.PanelHeight > 0 ? settings.PanelHeight : panel.Card.ActualHeight,
+                    v => { settings.PanelHeight = v; ApplySettings(panel, settings); });
+            }
         }
 
         if (!panel.IsButtonHost && !panel.IsSelectorHost && panel.HasCardHover)
@@ -607,10 +612,13 @@ public partial class MainWindow
             }
             else if (!panel.IsButtonHost && !panel.IsSelectorHost)
             {
-                panel.Card.Width = settings.PanelWidth > 0 ? settings.PanelWidth : double.NaN;
-                panel.Card.Height = settings.PanelHeight > 0
-                    ? settings.PanelHeight
-                    : panel.Card.Name == "NewsHeroPanel" ? 312 : double.NaN;
+                panel.Card.Width = panel.IsNewsCategoryCard || settings.PanelWidth <= 0
+                    ? double.NaN : settings.PanelWidth;
+                panel.Card.Height = panel.IsNewsCategoryCard
+                    ? double.NaN
+                    : settings.PanelHeight > 0
+                        ? settings.PanelHeight
+                        : panel.Card.Name == "NewsHeroPanel" ? 312 : double.NaN;
             }
             if (panel.IsDetails)
             {
@@ -633,11 +641,14 @@ public partial class MainWindow
                 }
                 if (cardTransform.Children.OfType<TranslateTransform>().FirstOrDefault() is TranslateTransform panelOffset)
                 {
-                    panelOffset.X = settings.PanelX;
-                    panelOffset.Y = settings.PanelY;
+                    panelOffset.X = panel.IsNewsCategoryCard ? 0 : settings.PanelX;
+                    panelOffset.Y = panel.IsNewsCategoryCard ? 0 : settings.PanelY;
                 }
                 panel.Card.RenderTransformOrigin = new Point(.5, .5);
-                InteractionEffects.SetCardHoverScales(panel.Card, settings.CardRestScale, settings.CardHoverScale);
+                InteractionEffects.SetCardHoverScales(
+                    panel.Card,
+                    panel.IsNewsCategoryCard ? .98 : settings.CardRestScale,
+                    panel.IsNewsCategoryCard ? 1.0 : settings.CardHoverScale);
                 InteractionEffects.SetCardParallaxStrength(panel.Card, settings.ParallaxStrength / ResponsiveMetrics.ParallaxStrength);
                 InteractionEffects.SetCardArtworkScales(panel.Card, settings.ImageScale, settings.ImageHoverScale);
             }
