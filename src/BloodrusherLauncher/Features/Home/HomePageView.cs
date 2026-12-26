@@ -187,7 +187,7 @@ public sealed class HomePageView : UserControl
 #endif
         status.Children.Add(playPanel);
 
-        homeCharacterSelector = context.BuildHomeCharacterControls();
+        homeCharacterSelector = context.GetHomeCharacterSelector();
         homeCharacterSelector.Margin = new Thickness(0);
         homeCharacterSelector.HorizontalAlignment = HorizontalAlignment.Stretch;
         homeCharacterSelector.VerticalAlignment = VerticalAlignment.Stretch;
