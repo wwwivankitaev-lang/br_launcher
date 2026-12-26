@@ -10,7 +10,10 @@ namespace BloodrusherLauncher;
 public partial class MainWindow
 {
     private void Home()
-        => PageContent.Children.Add(new HomePageView(pageContext, homePageViewModel));
+    {
+        homePageView ??= new HomePageView(pageContext, homePageViewModel);
+        PageContent.Children.Add(homePageView);
+    }
 
     private void HandlePlayClick()
     {
