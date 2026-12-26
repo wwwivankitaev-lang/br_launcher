@@ -3,8 +3,9 @@ using Bloodrusher.Application.Abstractions;
 namespace Bloodrusher.Infrastructure.Storage;
 
 /// <summary>
-/// Resolves writable per-user folders. Existing character data stays at the
-/// same LocalApplicationData location used by the legacy profile implementation.
+/// Resolves writable application data. Character and settings data remain in
+/// LocalApplicationData for compatibility; diagnostic logs live beside the
+/// launcher executable so they are easy to find and attach to a bug report.
 /// </summary>
 public sealed class AppPaths : IAppPaths
 {
@@ -20,7 +21,7 @@ public sealed class AppPaths : IAppPaths
         RootDirectory = Path.Combine(localApplicationData, "Bloodrusher", "Launcher");
         CharactersDirectory = Path.Combine(RootDirectory, "Characters");
         SettingsDirectory = Path.Combine(RootDirectory, "Settings");
-        LogsDirectory = Path.Combine(RootDirectory, "Logs");
+        LogsDirectory = Path.Combine(AppContext.BaseDirectory, "Logs");
     }
 
     public string RootDirectory { get; }
