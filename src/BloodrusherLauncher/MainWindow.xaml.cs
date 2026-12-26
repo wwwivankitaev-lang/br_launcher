@@ -72,15 +72,25 @@ public partial class MainWindow : Window
     private Brush line = Brush("#FF4B3038");
     private Color interactionColor = Color.FromRgb(255, 41, 72);
     private readonly ICharacterService characterService;
+    private readonly CharacterSelectorView homeCharacterSelector;
+    private readonly CharacterSelectorView profileCharacterSelector;
 
     public MainWindow(ICharacterService characterService)
     {
         this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
-        homeCharacterSelector = new CharacterSelectorInstance(
-            new CharacterSelectorViewModel(this.characterService), selectorHeight: 68, dropdownColumn: 0);
-        profileCharacterSelector = new CharacterSelectorInstance(
-            new CharacterSelectorViewModel(this.characterService), selectorHeight: 44, dropdownColumn: 1);
+        homeCharacterSelector = new CharacterSelectorView(
+            this.characterService,
+            new CharacterSelectorViewModel(this.characterService),
+            DefaultSteveSkinBase64);
+        profileCharacterSelector = new CharacterSelectorView(
+            this.characterService,
+            new CharacterSelectorViewModel(this.characterService),
+            DefaultSteveSkinBase64);
         InitializeComponent();
+        homeCharacterSelector.NotificationRequested += ToastMsg;
+        profileCharacterSelector.NotificationRequested += ToastMsg;
+        profileCharacterSelector.SkinUploadRequested += (_, _) => UploadSkinForActiveCharacter();
+        this.characterService.StateChanged += OnCharacterServiceStateChanged;
         carouselEditingLocked = false;
 #if DEVELOPER_BUILD
         InitializeVisualEditor();
@@ -143,6 +153,9 @@ public partial class MainWindow : Window
             profileSkinViewerRefreshOperation = null;
             CancelProfilePreviewPreparation();
             DisposeProfileSkinPreviewCache();
+            characterService.StateChanged -= OnCharacterServiceStateChanged;
+            homeCharacterSelector.Dispose();
+            profileCharacterSelector.Dispose();
             SuspendAmbientEffects();
         };
         Navigate("Главная");
@@ -372,6 +385,8 @@ public partial class MainWindow : Window
                 detailsTop="#FF35101F"; detailsImage="#FF1D0B13"; detailsAccent="#FFFF536B"; break;
         }
         interactionColor=color(hover); card=brush(cardBg); muted=brush(secondary); accent=brush(accentColor); line=brush(border);
+        homeCharacterSelector.ApplyTheme(card, muted, accent, line);
+        profileCharacterSelector.ApplyTheme(card, muted, accent, line);
         Resources["ThemeScrollTrack"]=brush(scrollTrack);
         Resources["ThemeScrollThumb"]=brush(scrollThumb);
         Resources["ThemeScrollThumbHover"]=brush(scrollThumbHover);
