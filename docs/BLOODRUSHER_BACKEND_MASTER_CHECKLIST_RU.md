@@ -45,6 +45,8 @@
 - [x] JWT access tokens.
 - [x] Opaque refresh tokens, hash-only persistence.
 - [x] Refresh rotation и reuse family revocation.
+- [x] Logout-all / revoke all refresh sessions.
+- [x] Подавление HttpClient URL-логирования для защиты FlashCall query token.
 - [x] Базовые per-IP и per-phone ограничения.
 - [x] PostgreSQL migration/model mapping.
 - [x] Unit, provider и базовые PostgreSQL integration tests.
@@ -64,14 +66,14 @@
 - [ ] Утвердить пользовательские согласия и юридические условия FlashCall.
 
 ## Этап 2. Account и Profile
-- [ ] GET текущего профиля.
-- [ ] PATCH профиля с optimistic concurrency.
+- [x] GET текущего профиля.
+- [x] PUT профиля с optimistic concurrency (stale write → 409).
 - [ ] Уникальный display name и правила нормализации.
 - [ ] Привязка/подтверждение email.
 - [ ] Смена телефона через отдельную verification purpose.
 - [ ] Деактивация/удаление аккаунта и политика удаления данных.
 - [ ] Просмотр активных сессий/устройств и отзыв.
-- [ ] Тесты ownership, concurrency и enumeration.
+- [x] Тесты ownership/concurrency для profile update (PostgreSQL CI).\n- [ ] Тесты enumeration и полного lifecycle email/phone.
 
 ## Этап 3. Characters и Skins
 - [ ] Character CRUD и лимиты персонажей.
