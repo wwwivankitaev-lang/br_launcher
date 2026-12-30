@@ -47,6 +47,16 @@ public sealed class PhoneVerificationSessionTests
     }
 
     [Fact]
+    public void ExpireFromProvider_BeforeLocalDeadline_MarksSessionExpired()
+    {
+        var session = CreateSession();
+
+        session.ExpireFromProvider(CreatedAt.AddSeconds(10));
+
+        Assert.Equal(PhoneVerificationState.Expired, session.State);
+    }
+
+    [Fact]
     public void AttachAccount_CannotRebindToAnotherAccount()
     {
         var session = CreateSession();
