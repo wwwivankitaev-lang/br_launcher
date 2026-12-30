@@ -11,7 +11,7 @@ public sealed class BloodrusherDbContextModelSnapshot : ModelSnapshot
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("public");
-        modelBuilder.HasAnnotation("ProductVersion", "8.0.11");
+        modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
         modelBuilder.HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         modelBuilder.Entity("Bloodrusher.Api.Domain.Accounts.Account", entity =>
