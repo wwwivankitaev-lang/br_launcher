@@ -44,9 +44,21 @@ jobs:
       - name: Restore
         run: dotnet restore tests/Bloodrusher.Api.Tests/Bloodrusher.Api.Tests.csproj
       - name: Check vulnerable dependencies
+        shell: bash
         run: |
-          dotnet list src/Bloodrusher.Api/Bloodrusher.Api.csproj package --vulnerable --include-transitive
-          dotnet list tests/Bloodrusher.Api.Tests/Bloodrusher.Api.Tests.csproj package --vulnerable --include-transitive
+          set -euo pipefail
+          audit_project() {
+            local project="$1"
+            local report
+            report="$(dotnet list "$project" package --vulnerable --include-transitive)"
+            printf '%s\\n' "$report"
+            if grep -Eiq 'has the following vulnerable packages|Severity[[:space:]]+(Critical|High)' <<<"$report"; then
+              echo "Vulnerable NuGet dependencies detected in $project" >&2
+              exit 1
+            fi
+          }
+          audit_project src/Bloodrusher.Api/Bloodrusher.Api.csproj
+          audit_project tests/Bloodrusher.Api.Tests/Bloodrusher.Api.Tests.csproj
       - name: Build API
         run: dotnet build src/Bloodrusher.Api/Bloodrusher.Api.csproj --configuration Release --no-restore
       - name: Run unit tests
