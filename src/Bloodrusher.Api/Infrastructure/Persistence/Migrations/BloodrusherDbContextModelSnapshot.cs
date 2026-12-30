@@ -22,12 +22,14 @@ public sealed class BloodrusherDbContextModelSnapshot : ModelSnapshot
             entity.Property<string>("EmailNormalized").HasMaxLength(254).HasColumnType("character varying(254)").HasColumnName("email_normalized");
             entity.Property<DateTimeOffset?>("EmailVerifiedAt").HasColumnType("timestamp with time zone").HasColumnName("email_verified_at");
             entity.Property<string>("DisplayName").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("display_name");
+            entity.Property<string>("DisplayNameNormalized").HasMaxLength(32).HasColumnType("character varying(32)").HasColumnName("display_name_normalized");
             entity.Property<bool>("IsActive").HasColumnType("boolean").HasColumnName("is_active");
             entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
             entity.Property<DateTimeOffset>("UpdatedAt").IsConcurrencyToken().HasColumnType("timestamp with time zone").HasColumnName("updated_at");
             entity.HasKey("Id");
             entity.HasIndex("PhoneE164").IsUnique().HasDatabaseName("ix_accounts_phone_e164").HasFilter("\"phone_e164\" IS NOT NULL");
             entity.HasIndex("EmailNormalized").IsUnique().HasDatabaseName("ix_accounts_email_normalized").HasFilter("\"email_normalized\" IS NOT NULL");
+            entity.HasIndex("DisplayNameNormalized").IsUnique().HasDatabaseName("ix_accounts_display_name_normalized").HasFilter("\"display_name_normalized\" IS NOT NULL");
             entity.ToTable("accounts", "public");
         });
 
