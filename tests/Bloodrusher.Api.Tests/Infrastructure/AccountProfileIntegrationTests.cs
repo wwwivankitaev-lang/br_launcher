@@ -14,17 +14,14 @@ public sealed class AccountProfileIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(connectionString));
         var options = new DbContextOptionsBuilder<BloodrusherDbContext>().UseNpgsql(connectionString).Options;
         var now = DateTimeOffset.UtcNow;
+        var accountId = Guid.NewGuid();
 
         await using (var setup = new BloodrusherDbContext(options))
         {
             await setup.Database.MigrateAsync();
-            setup.Accounts.Add(new Account(Guid.NewGuid(), now));
+            setup.Accounts.Add(new Account(accountId, now));
             await setup.SaveChangesAsync();
         }
-
-        Guid accountId;
-        await using (var lookup = new BloodrusherDbContext(options))
-            accountId = await lookup.Accounts.OrderByDescending(x => x.CreatedAt).Select(x => x.Id).FirstAsync();
 
         ProfileResponse initial;
         await using (var read = new BloodrusherDbContext(options))
