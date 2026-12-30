@@ -1,13 +1,14 @@
-# Build stage
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
-COPY ["src/Bloodrusher.Api/Bloodrusher.Api.csproj", "src/Bloodrusher.Api/"]
-RUN dotnet restore "src/Bloodrusher.Api/Bloodrusher.Api.csproj"
-COPY . .
-RUN dotnet publish "src/Bloodrusher.Api/Bloodrusher.Api.csproj" -c Release -o /app/publish --no-restore
 
-# Runtime stage: non-root user, minimal ASP.NET runtime
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+COPY src/Bloodrusher.Api/Bloodrusher.Api.csproj src/Bloodrusher.Api/
+RUN dotnet restore src/Bloodrusher.Api/Bloodrusher.Api.csproj
+
+COPY src/Bloodrusher.Api/ src/Bloodrusher.Api/
+WORKDIR /src/src/Bloodrusher.Api
+RUN dotnet publish Bloodrusher.Api.csproj --configuration Release --no-restore --output /app/publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
 WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
