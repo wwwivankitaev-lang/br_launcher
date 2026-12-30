@@ -31,7 +31,7 @@ public sealed class AuthenticationService(
         var provider = await phoneProvider.StartAsync(normalizedPhone, cancellationToken);
         var expiresAt = now.AddSeconds(provider.ExpiresIn);
         var session = new PhoneVerificationSession(Guid.NewGuid(), normalizedPhone,
-            PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(sessionSecret));
+            PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(sessionSecret)!);
         session.AttachProvider(provider.ProviderVerificationId, provider.CallTo);
         db.PhoneVerificationSessions.Add(session);
         try
