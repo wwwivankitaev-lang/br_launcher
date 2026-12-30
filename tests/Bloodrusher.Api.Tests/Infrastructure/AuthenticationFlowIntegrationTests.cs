@@ -130,6 +130,60 @@ public sealed class AuthenticationFlowIntegrationTests
                 CreateService(context, provider, issuer, now).RefreshAsync(tokens.RefreshToken, CancellationToken.None));
     }
 
+
+    [Fact]
+    public async Task ConcurrentRefreshReplay_RevokesEntireTokenFamily()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("BLOODRUSHER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+        var options = new DbContextOptionsBuilder<BloodrusherDbContext>().UseNpgsql(connectionString).Options;
+        var now = DateTimeOffset.UtcNow;
+        var provider = new StubPhoneProvider();
+        var issuer = new TokenIssuer(Options.Create(new TokenOptions
+        {
+            Issuer = "Bloodrusher.Tests",
+            Audience = "Bloodrusher.Launcher.Tests",
+            SigningKey = new string('T', 64),
+            AccessTokenLifetimeMinutes = 10,
+            RefreshTokenLifetimeDays = 30
+        }));
+        var phone = "+1" + Random.Shared.Next(1000000000, 1999999999).ToString();
+
+        AuthTokenResponse tokens;
+        await using (var context = new BloodrusherDbContext(options))
+        {
+            await context.Database.MigrateAsync();
+            var service = CreateService(context, provider, issuer, now);
+            var started = await service.StartAsync(phone, CancellationToken.None);
+            tokens = (await service.PollAsync(started.VerificationId, started.SessionSecret, CancellationToken.None))!;
+        }
+
+        async Task<bool> AttemptRefreshAsync()
+        {
+            await using var context = new BloodrusherDbContext(options);
+            try
+            {
+                await CreateService(context, provider, issuer, now)
+                    .RefreshAsync(tokens.RefreshToken, CancellationToken.None);
+                return true;
+            }
+            catch (AuthenticationFlowException)
+            {
+                return false;
+            }
+        }
+
+        var results = await Task.WhenAll(AttemptRefreshAsync(), AttemptRefreshAsync());
+        Assert.Contains(true, results);
+
+        var initialHash = issuer.HashRefreshToken(tokens.RefreshToken);
+        await using var verify = new BloodrusherDbContext(options);
+        var original = await verify.RefreshSessions.AsNoTracking().SingleAsync(x => x.TokenHash == initialHash);
+        var activeFamilySessions = await verify.RefreshSessions.AsNoTracking()
+            .CountAsync(x => x.AccountId == original.AccountId && x.FamilyId == original.FamilyId && x.RevokedAt == null);
+        Assert.Equal(0, activeFamilySessions);
+    }
+
     private static AuthenticationService CreateService(
         BloodrusherDbContext db, IPhoneVerificationProvider provider, ITokenIssuer issuer, DateTimeOffset now) =>
         new(db, provider, issuer, new FixedTimeProvider(now));
