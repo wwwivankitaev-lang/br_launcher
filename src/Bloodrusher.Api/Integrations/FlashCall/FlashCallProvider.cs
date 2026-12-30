@@ -27,13 +27,13 @@ public sealed class FlashCallProvider : IPhoneVerificationProvider
             cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw await CreateProviderExceptionAsync(response, cancellationToken);
+            throw CreateProviderException(response.StatusCode);
 
         var payload = await response.Content.ReadFromJsonAsync<FlashCallCreateResponse>(
             cancellationToken: cancellationToken);
 
         if (payload is null || string.IsNullOrWhiteSpace(payload.Id) ||
-            string.IsNullOrWhiteSpace(payload.CallTo) || payload.ExpiresIn is < 1 or > 180)
+            string.IsNullOrWhiteSpace(payload.CallTo) || payload.ExpiresIn is < 60 or > 180)
             throw new FlashCallProviderException("FlashCall returned an invalid create-verification response.");
 
         return new PhoneVerificationStart(payload.Id, payload.CallTo, payload.ExpiresIn);
@@ -48,19 +48,19 @@ public sealed class FlashCallProvider : IPhoneVerificationProvider
         if (string.IsNullOrWhiteSpace(providerVerificationId) || providerVerificationId.Length > 128)
             throw new ArgumentException("Invalid provider verification ID.", nameof(providerVerificationId));
 
-        // FlashCall currently accepts the project token in the query string.
-        // Never log this URI or enable HTTP body/URL logging for this client.
+        // FlashCall requires the project token in the query string. HTTP URL logging
+        // must be disabled/redacted for this client to prevent credential disclosure.
         var uri = $"status?token={Uri.EscapeDataString(_options.Token!)}&id={Uri.EscapeDataString(providerVerificationId)}";
         using var response = await _httpClient.GetAsync(uri, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
-            throw await CreateProviderExceptionAsync(response, cancellationToken);
+            throw CreateProviderException(response.StatusCode);
 
         var payload = await response.Content.ReadFromJsonAsync<FlashCallStatusResponse>(
             cancellationToken: cancellationToken);
 
-        if (payload is null)
-            throw new FlashCallProviderException("FlashCall returned an empty status response.");
+        if (payload is null || !string.Equals(payload.Id, providerVerificationId, StringComparison.Ordinal))
+            throw new FlashCallProviderException("FlashCall returned an invalid status response.");
 
         var status = payload.Status switch
         {
@@ -76,24 +76,21 @@ public sealed class FlashCallProvider : IPhoneVerificationProvider
     private void EnsureConfigured()
     {
         if (string.IsNullOrWhiteSpace(_options.Token))
-            throw new InvalidOperationException("FlashCall is not configured. Set the FLASHCALL_TOKEN environment variable.");
+            throw new InvalidOperationException("FlashCall is not configured. Set FLASHCALL_TOKEN in the server environment.");
     }
 
-    private static async Task<FlashCallProviderException> CreateProviderExceptionAsync(
-        HttpResponseMessage response,
-        CancellationToken cancellationToken)
+    private static FlashCallProviderException CreateProviderException(HttpStatusCode statusCode)
     {
-        // Do not include provider response bodies: they may contain sensitive data.
-        var statusCode = (int)response.StatusCode;
-        var message = response.StatusCode switch
+        var code = (int)statusCode;
+        var message = statusCode switch
         {
-            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => "FlashCall rejected the project credentials.",
+            HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound =>
+                "FlashCall rejected the project credentials or project is unavailable.",
             HttpStatusCode.TooManyRequests => "FlashCall rate limit was reached.",
             HttpStatusCode.BadRequest => "FlashCall rejected the verification request.",
-            _ => $"FlashCall request failed with HTTP {statusCode}."
+            HttpStatusCode.ServiceUnavailable => "FlashCall has no available verification numbers.",
+            _ => $"FlashCall request failed with HTTP {code}."
         };
-
-        await Task.CompletedTask;
-        return new FlashCallProviderException(message, statusCode);
+        return new FlashCallProviderException(message, code);
     }
 }
