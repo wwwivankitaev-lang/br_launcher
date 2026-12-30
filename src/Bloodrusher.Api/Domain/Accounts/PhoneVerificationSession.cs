@@ -32,13 +32,15 @@ public sealed class PhoneVerificationSession
         if (id == Guid.Empty) throw new ArgumentException("Session ID cannot be empty.", nameof(id));
         PhoneE164 = PhoneNumber.Parse(phoneE164).Value;
         if (expiresAt <= createdAt) throw new ArgumentException("Expiry must be after creation.", nameof(expiresAt));
+        if (string.IsNullOrWhiteSpace(sessionSecretHash) || sessionSecretHash.Length != 64)
+            throw new ArgumentException("A SHA-256 session secret hash is required.", nameof(sessionSecretHash));
 
         Id = id;
         Purpose = purpose;
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
         State = PhoneVerificationState.Pending;
-        RequesterFingerprint = requesterFingerprint;
+        SessionSecretHash = requesterFingerprint;
     }
 
     public Guid Id { get; private set; }
@@ -48,7 +50,7 @@ public sealed class PhoneVerificationSession
     public PhoneVerificationState State { get; private set; }
     public string? ProviderVerificationId { get; private set; }
     public string? ProviderCallTo { get; private set; }
-    public string? RequesterFingerprint { get; private set; }
+    public string? SessionSecretHash { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? ConfirmedAt { get; private set; }
