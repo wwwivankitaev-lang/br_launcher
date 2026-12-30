@@ -76,9 +76,9 @@
 - [x] Тесты ownership/concurrency и конфликтов уникальности display name (PostgreSQL CI).\n- [ ] Тесты enumeration и полного lifecycle email/phone.
 
 ## Этап 3. Characters и Skins
-- [ ] Character CRUD и лимиты персонажей.
-- [ ] Единственный active character на аккаунт.
-- [ ] Конкурентно-безопасное переключение active character.
+- [x] Character CRUD и лимит 10 персонажей на аккаунт.
+- [x] Единственный active character на аккаунт через PostgreSQL partial unique index.
+- [x] Переключение active character в транзакции с DB uniqueness guard.
 - [ ] PNG parser validation, 64x64/64x32, лимит байтов, decompression safeguards.
 - [ ] Проверка допустимых форматов Minecraft skin и slim/classic model.
 - [ ] SHA-256 deduplication.
