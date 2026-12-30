@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,14 +10,18 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Bloodrusher.Application.Characters;
+using Bloodrusher.Application.Features;
+using Bloodrusher.Application.Navigation;
+using Bloodrusher.Application.Settings;
 
 namespace BloodrusherLauncher;
 
 public partial class MainWindow : Window
 {
     private string activePage = "Главная";
-    private string shopCategory = "Главная";
-    private string newsCategory = "Новости";
+    private string shopCategory { get => shopPageViewModel.SelectedCategory; set => shopPageViewModel.SelectedCategory = value; }
+    private string newsCategory { get => newsPageViewModel.SelectedCategory; set => newsPageViewModel.SelectedCategory = value; }
     private string selectedTheme = "Кровавая";
     private string selectedLanguage = "Русский";
     private int selectedRam = 6;
@@ -24,8 +29,13 @@ public partial class MainWindow : Window
     private bool detailsOpen;
     private bool detailsClosing;
     private int detailsTransitionVersion;
-    private int homeSlideIndex;
-    private bool carouselTransitioning;
+    private double detailsColumnExpandedWidth = 312;
+    private string detailsItemKey = "";
+#if DEVELOPER_BUILD
+    private bool detailsOpening;
+#endif
+    private bool carouselEditingLocked;
+    private int homeSlideIndex { get => homePageViewModel.SlideIndex; set => homePageViewModel.SlideIndex = value; }
     private bool disableCardHover;
     private bool isClosing;
     private bool windowWasMinimized;
@@ -38,36 +48,67 @@ public partial class MainWindow : Window
     private readonly Dictionary<Border, DispatcherTimer> activeToastTimers = new();
     private readonly HashSet<Border> closingToastCards = new();
     private bool isUpdatingResponsiveLayout;
-    private Grid? homeDashboard;
-    private Grid? shopLayoutGrid;
-    private ScrollViewer? shopProductsScroll;
-    private UniformGrid? homeNewsGrid;
-    private UniformGrid? homeModesGrid;
-    private Grid? homeStatusGrid;
-    private readonly DispatcherTimer carouselTimer = new() { Interval = TimeSpan.FromSeconds(10) };
-    private TextBlock? carouselTitle;
-    private TextBlock? carouselSubtitle;
-    private TextBlock? carouselDescription;
-    private TextBlock? carouselCounter;
-    private Grid? carouselPanel;
-    private Grid? carouselContent;
-    private Grid? carouselNextArtwork;
-    private readonly (string eyebrow, string title, string subtitle, string description)[] homeSlides =
-    {
-        ("СЕЗОН I • BATTLE ROYALE", "BATTLE ROYALE", "БАГРОВЫЕ РАССВЕТЫ", "Новый сезон, испытания и награды уже ждут тебя."),
-        ("СОБЫТИЕ • ЗИМА", "ЗИМНИЙ ФЕСТИВАЛЬ", "ПРАЗДНИК BLOODRUSHER", "События, задания и тематические награды."),
-        ("ОБНОВЛЕНИЕ • 1.4.0", "НОВЫЕ ВОЗМОЖНОСТИ", "ОБНОВЛЕНИЕ СЕРВЕРА", "Новые механики и улучшения игрового мира.")
-    };
     private Brush card = Brush("#EF17141B");
     private Brush muted = Brush("#FFB8ADB5");
     private Brush accent = Brush("#FFE33D48");
     private Brush line = Brush("#FF4B3038");
     private Color interactionColor = Color.FromRgb(255, 41, 72);
+    private readonly ICharacterService characterService;
+    private readonly ILauncherSettingsService settingsService;
+    private readonly LauncherSettingsViewModel settingsViewModel;
+    private readonly LauncherPageContext pageContext;
+    private readonly HomePageViewModel homePageViewModel;
+    private readonly ProfilePageViewModel profilePageViewModel;
+    private readonly ShopPageViewModel shopPageViewModel;
+    private readonly NewsPageViewModel newsPageViewModel;
+    private readonly AboutPageViewModel aboutPageViewModel;
+    private readonly PageLifecycleCoordinator pageLifecycleCoordinator = new();
+    private readonly IReadOnlyDictionary<string, FeaturePageRegistration> featurePages;
+    private readonly CharacterSelectorView homeCharacterSelector;
+    private readonly ProfileCharacterWorkspace profileWorkspace;
 
-    public MainWindow()
+    public MainWindow(
+        ICharacterService characterService,
+        ILauncherSettingsService settingsService,
+        LauncherSettingsViewModel settingsViewModel)
     {
+        this.characterService = characterService ?? throw new ArgumentNullException(nameof(characterService));
+        this.settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+        this.settingsViewModel = settingsViewModel ?? throw new ArgumentNullException(nameof(settingsViewModel));
+        homePageViewModel = new HomePageViewModel(this.characterService);
+        profilePageViewModel = new ProfilePageViewModel(this.characterService);
+        shopPageViewModel = new ShopPageViewModel();
+        newsPageViewModel = new NewsPageViewModel();
+        aboutPageViewModel = new AboutPageViewModel();
+
+        var savedSettings = this.settingsService.Current;
+        selectedTheme = savedSettings.Theme;
+        selectedLanguage = savedSettings.Language;
+        selectedRam = savedSettings.RamGigabytes;
+        notifications = savedSettings.NotificationsEnabled;
+
+        homeCharacterSelector = new CharacterSelectorView(
+            this.characterService,
+            homePageViewModel.CharacterSelector,
+            DefaultSteveSkinBase64);
         InitializeComponent();
-        carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
+        profileWorkspace = new ProfileCharacterWorkspace(
+            this,
+            this.characterService,
+            profilePageViewModel,
+            DefaultSteveSkinBase64,
+            (Style)FindResource("SecondaryButtonStyle"),
+            ToastMsg);
+        pageContext = CreatePageContext();
+        featurePages = CreateFeatureRegistry();
+        homeCharacterSelector.NotificationRequested += ToastMsg;
+        this.settingsService.Changed += OnLauncherSettingsChanged;
+        this.settingsViewModel.ThemePreviewRequested += OnSettingsThemePreviewRequested;
+        this.settingsViewModel.NotificationRequested += ToastMsg;
+        carouselEditingLocked = false;
+#if DEVELOPER_BUILD
+        InitializeVisualEditor();
+#endif
         Loaded += (_, _) =>
         {
             ScheduleResponsiveRefresh();
@@ -75,6 +116,8 @@ public partial class MainWindow : Window
             StartAmbientBackground();
             QueueScrollBarThemeRefresh();
             QueueProfilePreviewPreparation();
+            if (activePage == "Главная" && !ambientSuspended)
+                ActiveHomePageView()?.StartAutoplay();
         };
         Deactivated += (_, _) =>
         {
@@ -117,19 +160,157 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             isClosing = true;
-            carouselTimer.Stop();
+            ActiveHomePageView()?.StopAutoplay();
             foreach (var timer in activeToastTimers.Values) timer.Stop();
             activeToastTimers.Clear();
             responsiveRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation?.Abort();
             profileSkinViewerRefreshOperation = null;
-            CancelProfilePreviewPreparation();
-            DisposeProfileSkinPreviewCache();
+            settingsService.Changed -= OnLauncherSettingsChanged;
+            settingsViewModel.ThemePreviewRequested -= OnSettingsThemePreviewRequested;
+            settingsViewModel.NotificationRequested -= ToastMsg;
+            _ = pageLifecycleCoordinator.DisposeAsync();
+            profileWorkspace.Dispose();
+            homeCharacterSelector.Dispose();
             SuspendAmbientEffects();
         };
         Navigate("Главная");
     }
 
+
+
+    private LauncherPageContext CreatePageContext()
+    {
+        return new LauncherPageContext
+        {
+            Text = (text, size, bold, color, shadow, lineHeight) =>
+                T(text, size, bold, color, shadow, lineHeight),
+            Stack = children => S(children),
+            Card = (content, padding, hover, idleBorder, hoverBorder, scaleOnHover) =>
+                C(content, padding, hover, idleBorder, hoverBorder, scaleOnHover),
+            Button = (text, action, compact) => B(text, action, compact),
+            PrimaryButtonStyle = () => (Style)FindResource("PrimaryButtonStyle"),
+            Placeholder = (label, height) => Placeholder(label, height),
+            TwoColumns = (left, right) => TwoColumns(left, right),
+            ArtworkBrush = kind => ArtworkBrush(kind),
+            ArtworkCard = (art, category, title, description, action) =>
+                CreateArtworkCard(art, category, title, description, action),
+            Tabs = (labels, onSelected, displayLabel) => CreateStandardTabGrid(labels, onSelected, displayLabel),
+            ResponsiveGrid = (wide, compact, narrow) => ResponsiveGrid(wide, compact, narrow),
+            ArtworkViewport = (art, overlay, radius) =>
+            {
+                var viewport = CreateArtworkViewport(art, overlay, out var shade, radius);
+                return (viewport, shade);
+            },
+            CardBrush = () => card,
+            MutedBrush = () => muted,
+            AccentBrush = () => accent,
+            LineBrush = () => line,
+            InteractionColor = () => interactionColor,
+            ApplySixteenByNine = element => ApplySixteenByNine(element),
+#if DEVELOPER_BUILD
+            RegisterEditablePanel = element => RegisterEditablePanel(element),
+#else
+            RegisterEditablePanel = _ => { },
+#endif
+            ScheduleResponsiveRefresh = () => ScheduleResponsiveRefresh(),
+            MainViewportHeight = () => MainScrollViewer.ViewportHeight,
+            MainContentHeight = () => MainScrollViewer.ActualHeight,
+            Brush = value => Brush(value),
+            OpenDetails = (title, body, key) => OpenDetails(title, body, key),
+            Notify = message => ToastMsg(message),
+            ShowModal = (title, message) => ShowModal(title, message),
+            GetHomeCharacterSelector = () => GetHomeCharacterSelector(),
+            EnsureLocalCharactersLoaded = () => EnsureLocalCharactersLoaded(),
+            HandlePlayClick = () => HandlePlayClick(),
+            LauncherVersionLabel = GetLauncherVersionLabel,
+            IsCarouselEditingLocked = () => carouselEditingLocked,
+#if DEVELOPER_BUILD
+            UpdateHomeSlideEditor = () => { if (editing?.IsCarousel == true) CloseEditor(false); },
+            ApplyCarouselSlideSettings = (_, _) => ApplySavedCarouselSlideSettings(),
+#else
+            UpdateHomeSlideEditor = () => { },
+            ApplyCarouselSlideSettings = (hero, index) => PanelLayoutRuntime.ApplyCarouselSlide(hero, index),
+#endif
+            AmbientSuspended = () => ambientSuspended,
+#if DEVELOPER_BUILD
+            RefreshPageLayout = RegisterPagePanels
+#else
+            RefreshPageLayout = () => PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex)
+#endif
+        };
+    }
+
+    private HomePageView? ActiveHomePageView()
+        => PageContent.Children.OfType<HomePageView>().FirstOrDefault();
+
+    private void ActivatePageResources(string page)
+    {
+        switch (page)
+        {
+            case "Главная":
+                if (IsLoaded && !ambientSuspended)
+                    ActiveHomePageView()?.StartAutoplay();
+                break;
+            case "Профиль":
+                if (IsLoaded)
+                    profileWorkspace.Warmup();
+                break;
+        }
+    }
+
+    /// <summary>Release page-owned WPF objects; durable state remains in feature view models.</summary>
+    private void ReleasePageResources(string page)
+    {
+        switch (page)
+        {
+            case "Главная":
+                ActiveHomePageView()?.StopAutoplay();
+                break;
+            case "Профиль":
+                if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
+                    profileSkinViewerRefreshOperation.Abort();
+                profileSkinViewerRefreshOperation = null;
+                profileWorkspace.Deactivate();
+                break;
+            case "Новости":
+                break;
+        }
+    }
+
+    private void OnLauncherSettingsChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(
+                DispatcherPriority.DataBind,
+                new Action(() => OnLauncherSettingsChanged(sender, e)));
+            return;
+        }
+
+        var current = settingsService.Current;
+        var themeChanged = !string.Equals(selectedTheme, current.Theme, StringComparison.Ordinal);
+        selectedTheme = current.Theme;
+        selectedLanguage = current.Language;
+        selectedRam = current.RamGigabytes;
+        notifications = current.NotificationsEnabled;
+        if (themeChanged)
+            ApplyBackgroundPreset();
+    }
+
+    private void OnSettingsThemePreviewRequested(string theme)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.BeginInvoke(
+                DispatcherPriority.DataBind,
+                new Action(() => OnSettingsThemePreviewRequested(theme)));
+            return;
+        }
+
+        selectedTheme = theme;
+        ApplyBackgroundPreset();
+    }
 
     private void QueueScrollBarThemeRefresh()
     {
@@ -161,16 +342,13 @@ public partial class MainWindow : Window
     private void RefreshProfileSkinViewer()
     {
         if (!IsLoaded || isClosing || WindowState == WindowState.Minimized ||
-            activePage != "Профиль" || profileSkinPreviewHost is null ||
-            !profileSkinPreviewHost.IsLoaded || !profileSkinPreviewHost.IsVisible)
+            !profilePageViewModel.IsPreviewActive || !profileWorkspace.CanRefresh)
             return;
 
         try
         {
-            // Recreate the WPF viewer from frozen cached geometry after a real
-            // minimize/restore cycle. Never revive the old Viewport3D instance.
-            SynchronizeCharacterPreview(recreateViewer: true);
-            ProfilePreviewDiagnostics.Write("window-restore-completed", "new viewer attached from prepared geometry");
+            profileWorkspace.Refresh();
+            ProfilePreviewDiagnostics.Write("window-restore-completed", "viewer recreated from immutable prepared skin data");
         }
         catch (Exception ex)
         {
@@ -216,7 +394,7 @@ public partial class MainWindow : Window
             return;
 
         ambientSuspended = true;
-        carouselTimer.Stop();
+        ActiveHomePageView()?.StopAutoplay();
 
         AmbientParticles.Children.Clear();
         AmbientParticles.Visibility = Visibility.Collapsed;
@@ -247,8 +425,8 @@ public partial class MainWindow : Window
         ApplyBackgroundPreset();
         StartAmbientBackground();
 
-        if (activePage == "Главная" && carouselPanel != null)
-            carouselTimer.Start();
+        if (activePage == "Главная")
+            ActiveHomePageView()?.StartAutoplay();
     }
 
     private void ApplyBackgroundPreset()
@@ -354,6 +532,8 @@ public partial class MainWindow : Window
                 detailsTop="#FF35101F"; detailsImage="#FF1D0B13"; detailsAccent="#FFFF536B"; break;
         }
         interactionColor=color(hover); card=brush(cardBg); muted=brush(secondary); accent=brush(accentColor); line=brush(border);
+        homeCharacterSelector.ApplyTheme(card, muted, accent, line);
+        profileWorkspace.ApplyTheme(card, muted, accent, line);
         Resources["ThemeScrollTrack"]=brush(scrollTrack);
         Resources["ThemeScrollThumb"]=brush(scrollThumb);
         Resources["ThemeScrollThumbHover"]=brush(scrollThumbHover);
@@ -576,10 +756,8 @@ public partial class MainWindow : Window
     // PROFILE — character stage on left, stats and security on right.
 
     // SHOP — hero and tabs remain visible; content + account column update by category.
-    private StackPanel? shopContent;
 
     // NEWS — wide seasonal feature, category tabs and two-column article grid.
-    private UniformGrid? newsContent;
 
     // SETTINGS — two-column card layout similar to the supplied screen.
 
@@ -614,17 +792,18 @@ private static ImageBrush PhotoBrush(string fileName)
         var resource = Application.GetResourceStream(resourceUri)
             ?? throw new InvalidOperationException($"Не найдено изображение: {fileName}");
 
-        using var image = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(resource.Stream);
-        var pixels = new byte[image.Width * image.Height * 4];
-        image.CopyPixelDataTo(pixels);
-
-        // ImageSharp returns RGBA; WPF's Bgra32 expects blue in the first byte.
-        for (var i = 0; i < pixels.Length; i += 4)
-            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-
-        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
-            image.Width, image.Height, 96, 96,
-            System.Windows.Media.PixelFormats.Bgra32, null, pixels, image.Width * 4);
+        using var resourceStream = resource.Stream;
+        using var image = SkiaSharp.SKBitmap.Decode(resourceStream)
+            ?? throw new InvalidDataException($"Не удалось декодировать изображение: {fileName}");
+        using var skImage = SkiaSharp.SKImage.FromBitmap(image);
+        using var encoded = skImage.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidDataException($"Не удалось преобразовать изображение: {fileName}");
+        using var pngStream = new MemoryStream(encoded.ToArray(), writable: false);
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = pngStream;
+        bitmap.EndInit();
         bitmap.Freeze();
 
         var brush = new ImageBrush(bitmap)
@@ -712,10 +891,16 @@ private static ImageBrush PhotoBrush(string fileName)
         const double radius = 12;
 
         var copy = S();
+        TextBlock? categoryText = null;
         if (!string.IsNullOrWhiteSpace(category))
-            copy.Children.Add(T(category, 9, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.15));
-        copy.Children.Add(T(title, 15, true, shadow: true, lineHeightMultiplier: 1.18));
-        copy.Children.Add(T(description, 10, false, "#FFF1E9ED", shadow: true, lineHeightMultiplier: 1.2));
+        {
+            categoryText = T(category, 9, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.15);
+            copy.Children.Add(categoryText);
+        }
+        var titleText = T(title, 15, true, shadow: true, lineHeightMultiplier: 1.18);
+        var descriptionText = T(description, 10, false, "#FFF1E9ED", shadow: true, lineHeightMultiplier: 1.2);
+        copy.Children.Add(titleText);
+        copy.Children.Add(descriptionText);
         copy.Children.Add(B("Подробнее  →", (s,e) => action(), compact: true));
         copy.Margin = new Thickness(20, 16, 16, 14);
         copy.VerticalAlignment = VerticalAlignment.Top;
@@ -801,38 +986,48 @@ private void Navigate_Click(object s, RoutedEventArgs e)
         if (s is Button b && b.Tag is string page) Navigate(page);
     }
 
-private void Navigate(string page)
+private async void Navigate(string page)
     {
+        // Reject unknown routes before touching the current visual tree.
+        if (!featurePages.TryGetValue(page, out var registration))
+            return;
+
+        try
+        {
+            if (!await pageLifecycleCoordinator.NavigateAsync(registration.ViewModel))
+                return;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            ToastMsg("Не удалось переключить страницу: " + ex.Message);
+            return;
+        }
+
+#if DEVELOPER_BUILD
+        CloseEditor(false);
+        if (detailsEditablePanel?.EditButton?.Parent is Panel detailsEditHost)
+            detailsEditHost.Children.Remove(detailsEditablePanel.EditButton);
+        detailsEditablePanel = null;
+        editablePanels.Clear();
+        nextPanelIndex = 0;
+#endif
+        // Every navigation rebuilds PageContent, even when the destination is
+        // not Home or Profile. Release selector control references before the
+        // old visual tree is detached, so the next page cannot reuse stale WPF
+        // controls that are no longer connected to its layout.
+        ReleaseProfileCharacterControls();
+        ReleasePageResources(activePage);
+
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
-        carouselTimer.Stop();
-
-        // A page owns only its live WPF viewer. Keep immutable prepared skin
-        // data in the shared cache, but always release the Viewport3D on navigation.
-        if (activePage == "Профиль" && page != "Профиль")
-        {
-            if (profileSkinViewerRefreshOperation?.Status == DispatcherOperationStatus.Pending)
-                profileSkinViewerRefreshOperation.Abort();
-            profileSkinViewerRefreshOperation = null;
-            ReleaseProfileSkinViewer();
-            ReleaseProfileCharacterControls();
-        }
-
-        // Home and Profile each build their own character-selector visual tree.
-        // Clear the previous page's visual references on BOTH navigation directions;
-        // otherwise Home -> Profile reuses a selector still attached to the old page.
-        if (activePage == "Главная" && page == "Профиль")
-        {
-            ReleaseProfileCharacterControls();
-        }
+        ActiveHomePageView()?.StopAutoplay();
 
         activePage = page;
         // Keep a deliberate gutter between the sidebar and every page,
         // including the shop, without reintroducing a clipping footer row.
         MainContentFrame.Margin = new Thickness(12, 10, 12, 10);
-        shopLayoutGrid = null;
-        shopProductsScroll = null;
         // The shop owns its product-list scrolling; the season pass and account panel stay fixed.
         MainScrollViewer.VerticalScrollBarVisibility = page == "Магазин"
             ? ScrollBarVisibility.Disabled
@@ -841,15 +1036,13 @@ private void Navigate(string page)
         UpdateNavigationState();
         PageContent.Children.Clear();
         CloseDetails();
-        switch (page)
-        {
-            case "Главная": Home(); break;
-            case "Профиль": Profile(); break;
-            case "Магазин": Shop(); break;
-            case "Новости": News(); break;
-            case "Настройки": disableCardHover = true; try { Settings(); } finally { disableCardHover = false; } break;
-            case "О проекте": About(); break;
-        }
+        registration.Render();
+        ActivatePageResources(page);
+#if DEVELOPER_BUILD
+        RegisterPagePanels();
+#else
+        PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex);
+#endif
         ApplyPageTheme();
         ScheduleResponsiveRefresh();
         if (profileNavigationTimer is not null)
@@ -857,7 +1050,7 @@ private void Navigate(string page)
             profileNavigationTimer.Stop();
             ProfilePreviewDiagnostics.Write(
                 "profile-page-built",
-                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; viewerAttached={profileSkinViewer is not null}; preparationPending={(profilePreviewAssetsTask?.IsCompleted == false)}");
+                $"buildMs={profileNavigationTimer.ElapsedMilliseconds}; previewControlLoaded={profileWorkspace.IsPreviewLoaded}; viewerAttached={profileWorkspace.HasViewer}");
         }
     }
 
@@ -893,6 +1086,7 @@ private StackPanel S(params UIElement[] children)
 
 private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true)
     {
+        PanelLayoutRuntime.MaterializeBackgroundImages(content);
         var hoverEnabled = hover && !disableCardHover;
         var border = new Border
         {
@@ -900,6 +1094,7 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
             BorderBrush = idleBorder ?? line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
+            Tag = "EditablePanel",
             Padding = padding ?? new Thickness(12),
             Margin = new Thickness(0, 0, 10, 10),
             Child = content,
@@ -1176,18 +1371,34 @@ private void ToastMsg(string message)
 
 private void ComingSoon_Click(object s, RoutedEventArgs e) => ToastMsg("Функция будет подключена на следующем этапе");
 
-private const double DetailsColumnExpandedWidth = 312;
+private const double DefaultDetailsColumnExpandedWidth = 312;
 
-private void OpenDetails(string title, string body)
+private void OpenDetails(string title, string body, string? itemKey = null)
     {
-        // Selecting another item while Details is open replaces the text only.
+#if DEVELOPER_BUILD
+        if (editing?.IsDetails == true)
+            CloseEditor(false);
+#endif
+        detailsItemKey = string.IsNullOrWhiteSpace(itemKey) ? title : itemKey;
         DetailTitle.Text = title;
         DetailBody.Text = body;
-        if (detailsOpen && !detailsClosing && DetailsPane.Visibility == Visibility.Visible)
+
+        var wasVisible = DetailsPane.Visibility == Visibility.Visible;
+        if (detailsOpen && !detailsClosing && wasVisible)
+        {
+#if DEVELOPER_BUILD
+            RegisterDetailsPanel();
+#else
+            PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
+            detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
+                ? DefaultDetailsColumnExpandedWidth
+                : DetailsPane.Width + DetailsPane.Margin.Left;
+            DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
+#endif
             return;
+        }
 
         var transition = ++detailsTransitionVersion;
-        var wasVisible = DetailsPane.Visibility == Visibility.Visible;
         var paneTransform = DetailsPane.RenderTransform as TranslateTransform;
         if (paneTransform == null)
         {
@@ -1195,7 +1406,6 @@ private void OpenDetails(string title, string body)
             DetailsPane.RenderTransform = paneTransform;
         }
 
-        // Capture live values when reversing a close transition.
         var startX = wasVisible ? paneTransform.X : 28;
         var startOpacity = wasVisible ? DetailsPane.Opacity : 0;
         var startWidth = wasVisible ? DetailsColumn.ActualWidth : 0;
@@ -1211,12 +1421,24 @@ private void OpenDetails(string title, string body)
         DetailsPane.IsHitTestVisible = true;
         detailsOpen = true;
         detailsClosing = false;
+#if DEVELOPER_BUILD
+        detailsOpening = true;
+        RegisterDetailsPanel();
+#else
+        PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
+        detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
+            ? DefaultDetailsColumnExpandedWidth
+            : DetailsPane.Width + DetailsPane.Margin.Left;
+#endif
+#if DEVELOPER_BUILD
+        detailsOpening = false;
+#endif
 
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
         var expandColumn = new GridLengthAnimation
         {
             From = new GridLength(startWidth, GridUnitType.Pixel),
-            To = new GridLength(DetailsColumnExpandedWidth, GridUnitType.Pixel),
+            To = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel),
             Duration = TimeSpan.FromMilliseconds(270),
             EasingFunction = easing
         };
@@ -1226,11 +1448,9 @@ private void OpenDetails(string title, string body)
                 return;
 
             DetailsColumn.BeginAnimation(ColumnDefinition.WidthProperty, null);
-            DetailsColumn.Width = new GridLength(DetailsColumnExpandedWidth, GridUnitType.Pixel);
+            DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
         };
 
-        // The viewport narrows with the Details column, so the existing cards
-        // and controls reflow instead of remaining underneath a floating overlay.
         DetailsColumn.BeginAnimation(ColumnDefinition.WidthProperty, expandColumn);
         paneTransform.BeginAnimation(TranslateTransform.XProperty,
             new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(250)) { EasingFunction = easing });
@@ -1242,6 +1462,10 @@ private void CloseDetails_Click(object s, RoutedEventArgs e) => CloseDetails();
 
 private void CloseDetails()
     {
+#if DEVELOPER_BUILD
+        if (editing?.IsDetails == true)
+            CloseEditor(false);
+#endif
         if (DetailsPane.Visibility != Visibility.Visible || detailsClosing)
             return;
 
@@ -1299,6 +1523,13 @@ private void CloseDetails()
 private void Notifications_Click(object s, RoutedEventArgs e)
     {
         notifications = !notifications;
-        ToastMsg(notifications ? "Уведомления включены" : "Уведомления выключены");
+        var result = settingsService.Save(settingsService.Current with
+        {
+            NotificationsEnabled = notifications
+        });
+        if (!result.Succeeded)
+            ToastMsg(result.Message ?? "Не удалось сохранить настройки уведомлений.");
+        else
+            ToastMsg(notifications ? "Уведомления включены" : "Уведомления выключены");
     }
 }
