@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Bloodrusher.Api.Application.Authentication;
+using Bloodrusher.Api.Integrations.FlashCall;
 
 namespace Bloodrusher.Api.Application.Accounts;
 
