@@ -43,6 +43,10 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Restore
         run: dotnet restore tests/Bloodrusher.Api.Tests/Bloodrusher.Api.Tests.csproj
+      - name: Check vulnerable dependencies
+        run: |
+          dotnet list src/Bloodrusher.Api/Bloodrusher.Api.csproj package --vulnerable --include-transitive
+          dotnet list tests/Bloodrusher.Api.Tests/Bloodrusher.Api.Tests.csproj package --vulnerable --include-transitive
       - name: Build API
         run: dotnet build src/Bloodrusher.Api/Bloodrusher.Api.csproj --configuration Release --no-restore
       - name: Run unit tests
