@@ -35,6 +35,7 @@ public static class AuthenticationEndpoints
                 return result is null ? Results.Accepted(value: new { status = "pending" }) : Results.Ok(result);
             }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
+            catch (FlashCallProviderException) { return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502); }
             catch (InvalidOperationException) { return Results.Problem("Phone verification is temporarily unavailable.", statusCode: 503); }
         }).RequireRateLimiting("auth-poll");
 
@@ -43,7 +44,7 @@ public static class AuthenticationEndpoints
         {
             try { return Results.Ok(await service.RefreshAsync(request.RefreshToken, cancellationToken)); }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
-        });
+        }).RequireRateLimiting("auth-refresh");
 
         group.MapPost("/revoke", async (
             RefreshTokenRequest request, ClaimsPrincipal principal,
