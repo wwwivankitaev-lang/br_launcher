@@ -1,4 +1,5 @@
 using Bloodrusher.Api.Application.Authentication;
+using Bloodrusher.Api.Domain.Accounts;
 using Bloodrusher.Api.Infrastructure.Persistence;
 using Bloodrusher.Api.Infrastructure.Security;
 using Bloodrusher.Api.Integrations.FlashCall;
