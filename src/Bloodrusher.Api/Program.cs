@@ -1,6 +1,25 @@
+using Bloodrusher.Api.Infrastructure.Persistence;
 using Bloodrusher.Api.Integrations.FlashCall;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddDbContext<BloodrusherDbContext>(options =>
+        options.UseNpgsql(connectionString, npgsql =>
+            npgsql.EnableRetryOnFailure(maxRetryCount: 3)));
+    builder.Services.AddHealthChecks()
+        .AddCheck<DatabaseHealthCheck>("postgresql", failureStatus: HealthStatus.Unhealthy);
+}
+else
+{
+    builder.Services.AddHealthChecks()
+        .AddCheck("postgresql_configuration", () =>
+            HealthCheckResult.Unhealthy("Database connection is not configured."));
+}
 
 builder.Services
     .AddOptions<FlashCallOptions>()
@@ -17,11 +36,7 @@ builder.Services.AddHttpClient<IPhoneVerificationProvider, FlashCallProvider>((s
 var app = builder.Build();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
-
-app.MapGet("/health/ready", () => Results.Problem(
-    title: "Not ready",
-    detail: "Database readiness has not been implemented yet.",
-    statusCode: StatusCodes.Status503ServiceUnavailable));
+app.MapHealthChecks("/health/ready");
 
 app.MapGet("/", () => Results.Ok(new
 {
@@ -31,3 +46,5 @@ app.MapGet("/", () => Results.Ok(new
 }));
 
 app.Run();
+
+public partial class Program;
