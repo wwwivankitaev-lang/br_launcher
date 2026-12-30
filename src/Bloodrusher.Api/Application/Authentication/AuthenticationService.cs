@@ -40,7 +40,7 @@ public sealed class AuthenticationService(
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            throw new AuthenticationFlowException("A verification for this phone is already active. Continue the existing attempt.", 409);
+            throw new AuthenticationFlowException("A verification attempt for this phone is already active. Wait for it to expire before retrying.", 409);
         }
 
         return new StartPhoneVerificationResponse(session.Id, sessionSecret, provider.CallTo, expiresAt);
