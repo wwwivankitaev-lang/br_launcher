@@ -31,3 +31,5 @@ jobs:
         run: dotnet build src/Bloodrusher.Api/Bloodrusher.Api.csproj --configuration Release --no-restore
       - name: Run unit tests
         run: dotnet test tests/Bloodrusher.Api.Tests/Bloodrusher.Api.Tests.csproj --configuration Release --no-restore --logger "trx;LogFileName=backend-tests.trx"
+      - name: Build production container
+        run: docker build --file src/Bloodrusher.Api/Dockerfile --tag bloodrusher-api:ci .
