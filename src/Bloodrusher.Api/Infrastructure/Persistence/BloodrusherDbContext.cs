@@ -28,8 +28,6 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.IsActive).HasColumnName("is_active");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-            entity.Property(x => x.EmailNormalized).HasMaxLength(254);
-            entity.Property(x => x.DisplayName).HasMaxLength(32);
             entity.HasIndex(x => x.PhoneE164).IsUnique().HasFilter("\"phone_e164\" IS NOT NULL");
             entity.HasIndex(x => x.EmailNormalized).IsUnique().HasFilter("\"email_normalized\" IS NOT NULL");
         });
@@ -61,6 +59,7 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
         {
             entity.ToTable("refresh_sessions");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
             entity.Property(x => x.AccountId).HasColumnName("account_id");
             entity.Property(x => x.TokenHash).HasColumnName("token_hash").HasMaxLength(128).IsRequired();
             entity.Property(x => x.FamilyId).HasColumnName("family_id").HasMaxLength(64).IsRequired();
