@@ -19,17 +19,13 @@ builder.Services
     .AddOptions<TokenOptions>()
     .Bind(builder.Configuration.GetSection(TokenOptions.SectionName))
     .Configure(options => options.SigningKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty)
-    .Validate(options =>
-    {
-        try { options.Validate(); return true; }
-        catch (InvalidOperationException) { return false; }
-    }, "Authentication token configuration is invalid.")
-    .ValidateOnStart();
+    ;
 
 builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
 
 var tokenOptions = builder.Configuration.GetSection(TokenOptions.SectionName).Get<TokenOptions>() ?? new TokenOptions();
 var signingKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty;
+builder.Services.AddAuthentication();
 if (!string.IsNullOrWhiteSpace(signingKey))
 {
     builder.Services
