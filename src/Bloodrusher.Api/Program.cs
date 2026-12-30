@@ -105,6 +105,13 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<AuthenticationService>();
 
 var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
+if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("ConnectionStrings:Bloodrusher must be configured outside Development.");
+if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Configuration["FLASHCALL_TOKEN"]))
+    throw new InvalidOperationException("FLASHCALL_TOKEN must be configured outside Development.");
+
+builder.Services.AddProblemDetails();
+
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddDbContext<BloodrusherDbContext>(options =>
@@ -130,6 +137,7 @@ builder.Services.AddHttpClient<IPhoneVerificationProvider, FlashCallProvider>((s
 
 var app = builder.Build();
 
+app.UseExceptionHandler();
 app.UseForwardedHeaders();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -141,8 +149,7 @@ app.MapHealthChecks("/health/ready");
 app.MapGet("/", () => Results.Ok(new
 {
     service = "Bloodrusher API",
-    apiVersion = "v1",
-    state = "development"
+    apiVersion = "v1"
 }));
 
 app.Run();
