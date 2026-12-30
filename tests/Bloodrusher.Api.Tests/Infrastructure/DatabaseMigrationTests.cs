@@ -22,10 +22,12 @@ public sealed class DatabaseMigrationTests
         var applied = await context.Database.GetAppliedMigrationsAsync();
         Assert.Contains("20261230190000_InitialIdentity", applied);
         Assert.Contains("20261230220000_AddUniqueDisplayName", applied);
+        Assert.Contains("20261230230000_AddCharacters", applied);
 
         Assert.True(await context.Database.CanConnectAsync());
         Assert.NotNull(context.Model.FindEntityType("Bloodrusher.Api.Domain.Accounts.Account"));
         Assert.NotNull(context.Model.FindEntityType("Bloodrusher.Api.Domain.Accounts.PhoneVerificationSession"));
         Assert.NotNull(context.Model.FindEntityType("Bloodrusher.Api.Domain.Accounts.RefreshSession"));
+        Assert.NotNull(context.Model.FindEntityType("Bloodrusher.Api.Domain.Characters.Character"));
     }
 }
