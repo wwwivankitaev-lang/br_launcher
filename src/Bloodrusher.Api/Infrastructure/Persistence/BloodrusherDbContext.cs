@@ -47,6 +47,7 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.HasKey(x => x.Id);
             entity.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
             entity.Property(x => x.FamilyId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.RevokedAt).IsConcurrencyToken();
             entity.HasIndex(x => x.TokenHash).IsUnique();
             entity.HasIndex(x => new { x.AccountId, x.FamilyId });
             entity.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId)
