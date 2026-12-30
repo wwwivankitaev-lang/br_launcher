@@ -130,7 +130,14 @@ public sealed class AuthenticationService(
             current.FamilyId, now, issued.RefreshTokenExpiresAt);
         current.Revoke(now, replacement.Id);
         db.RefreshSessions.Add(replacement);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new AuthenticationFlowException("Refresh token was already used. Please sign in again.", 401);
+        }
         await transaction.CommitAsync(cancellationToken);
 
         return new AuthTokenResponse(account.Id, issued.AccessToken, issued.AccessTokenExpiresAt,
