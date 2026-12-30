@@ -36,7 +36,7 @@ public sealed class AccountTests
         var account = new Account(Guid.NewGuid(), now);
 
         Assert.Throws<ArgumentException>(() =>
-            account.SetDisplayName("Player\\nAdmin", now.AddSeconds(1)));
+            account.SetDisplayName("Player\nAdmin", now.AddSeconds(1)));
     }
 
     [Fact]
