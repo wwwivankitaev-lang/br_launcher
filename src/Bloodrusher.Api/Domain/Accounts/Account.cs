@@ -47,6 +47,8 @@ public sealed class Account
     {
         var normalized = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
         if (normalized?.Length > 32) throw new ArgumentOutOfRangeException(nameof(displayName));
+        if (normalized is not null && normalized.Any(char.IsControl))
+            throw new ArgumentException("Display name cannot contain control characters.", nameof(displayName));
         DisplayName = normalized;
         UpdatedAt = updatedAt;
     }
