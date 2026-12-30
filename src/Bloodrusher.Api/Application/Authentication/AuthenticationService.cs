@@ -15,8 +15,21 @@ public sealed class AuthenticationService(
     ITokenIssuer tokenIssuer,
     TimeProvider timeProvider)
 {
-    public async Task<StartPhoneVerificationResponse> StartAsync(
-        string phone, CancellationToken cancellationToken)
+    public Task<StartPhoneVerificationResponse> StartAsync(
+        string phone, CancellationToken cancellationToken) =>
+        StartVerificationAsync(phone, PhoneVerificationPurpose.Registration, null, cancellationToken);
+
+    public async Task<StartPhoneVerificationResponse> StartPhoneChangeAsync(
+        Guid accountId, string phone, CancellationToken cancellationToken)
+    {
+        if (accountId == Guid.Empty) throw new AuthenticationFlowException("Invalid account.", 401);
+        var accountExists = await db.Accounts.AnyAsync(x => x.Id == accountId && x.IsActive, cancellationToken);
+        if (!accountExists) throw new AuthenticationFlowException("Account is unavailable.", 401);
+        return await StartVerificationAsync(phone, PhoneVerificationPurpose.ChangePhone, accountId, cancellationToken);
+    }
+
+    private async Task<StartPhoneVerificationResponse> StartVerificationAsync(
+        string phone, PhoneVerificationPurpose purpose, Guid? accountId, CancellationToken cancellationToken)
     {
         var normalizedPhone = PhoneNumber.Parse(phone).Value;
         var now = timeProvider.GetUtcNow();
@@ -31,7 +44,8 @@ public sealed class AuthenticationService(
         var provider = await phoneProvider.StartAsync(normalizedPhone, cancellationToken);
         var expiresAt = now.AddSeconds(provider.ExpiresIn);
         var session = new PhoneVerificationSession(Guid.NewGuid(), normalizedPhone,
-            PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(sessionSecret)!);
+            purpose, now, expiresAt, HashFingerprint(sessionSecret)!);
+        if (accountId is not null) session.AttachAccount(accountId.Value);
         session.AttachProvider(provider.ProviderVerificationId, provider.CallTo);
         db.PhoneVerificationSessions.Add(session);
         try
@@ -92,19 +106,37 @@ public sealed class AuthenticationService(
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var account = await db.Accounts.SingleOrDefaultAsync(x => x.PhoneE164 == session.PhoneE164, cancellationToken);
-        if (account is null)
+        Account? account;
+        if (session.Purpose == PhoneVerificationPurpose.ChangePhone)
         {
-            account = new Account(Guid.NewGuid(), now);
-            account.SetVerifiedPhone(session.PhoneE164, now);
-            db.Accounts.Add(account);
-        }
-        else if (!account.IsActive)
-        {
-            throw new AuthenticationFlowException("Account is unavailable.", 403);
-        }
+            account = await db.Accounts.SingleOrDefaultAsync(
+                x => x.Id == session.AccountId && x.IsActive, cancellationToken);
+            if (account is null)
+                throw new AuthenticationFlowException("Account is unavailable.", 401);
 
-        session.AttachAccount(account.Id);
+            var phoneInUse = await db.Accounts.AnyAsync(
+                x => x.PhoneE164 == session.PhoneE164 && x.Id != account.Id, cancellationToken);
+            if (phoneInUse)
+                throw new AuthenticationFlowException("This phone number cannot be used.", 409);
+
+            account.SetVerifiedPhone(session.PhoneE164, now);
+        }
+        else
+        {
+            account = await db.Accounts.SingleOrDefaultAsync(
+                x => x.PhoneE164 == session.PhoneE164, cancellationToken);
+            if (account is null)
+            {
+                account = new Account(Guid.NewGuid(), now);
+                account.SetVerifiedPhone(session.PhoneE164, now);
+                db.Accounts.Add(account);
+            }
+            else if (!account.IsActive)
+            {
+                throw new AuthenticationFlowException("Account is unavailable.", 403);
+            }
+            session.AttachAccount(account.Id);
+        }
         session.Confirm(now);
         var issued = tokenIssuer.Issue(account, now);
         db.RefreshSessions.Add(new RefreshSession(Guid.NewGuid(), account.Id, issued.RefreshTokenHash,
