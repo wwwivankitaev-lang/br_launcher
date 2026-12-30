@@ -19,6 +19,7 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
         {
             entity.ToTable("accounts");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
             entity.Property(x => x.PhoneE164).HasColumnName("phone_e164").HasMaxLength(16);
             entity.Property(x => x.PhoneVerifiedAt).HasColumnName("phone_verified_at");
             entity.Property(x => x.EmailNormalized).HasColumnName("email_normalized").HasMaxLength(254);
@@ -37,6 +38,7 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
         {
             entity.ToTable("phone_verification_sessions");
             entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
             entity.Property(x => x.AccountId).HasColumnName("account_id");
             entity.Property(x => x.PhoneE164).HasColumnName("phone_e164").HasMaxLength(16).IsRequired();
             entity.Property(x => x.Purpose).HasColumnName("purpose");
