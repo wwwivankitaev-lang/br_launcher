@@ -101,6 +101,13 @@ public sealed class PhoneVerificationSession
         State = PhoneVerificationState.Expired;
     }
 
+    public void ExpireFromProvider(DateTimeOffset at)
+    {
+        EnsurePending();
+        if (at < CreatedAt) throw new ArgumentOutOfRangeException(nameof(at));
+        State = PhoneVerificationState.Expired;
+    }
+
     public void Cancel()
     {
         EnsurePending();
