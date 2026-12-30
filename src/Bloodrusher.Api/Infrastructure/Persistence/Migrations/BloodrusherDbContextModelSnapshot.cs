@@ -55,6 +55,23 @@ public sealed class BloodrusherDbContextModelSnapshot : ModelSnapshot
             entity.ToTable("phone_verification_sessions", "public");
         });
 
+        modelBuilder.Entity("Bloodrusher.Api.Domain.Characters.Character", entity =>
+        {
+            entity.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
+            entity.Property<Guid>("AccountId").HasColumnType("uuid").HasColumnName("account_id");
+            entity.Property<string>("Name").IsRequired().HasMaxLength(24).HasColumnType("character varying(24)").HasColumnName("name");
+            entity.Property<string>("NameNormalized").IsRequired().HasMaxLength(24).HasColumnType("character varying(24)").HasColumnName("name_normalized");
+            entity.Property<Guid?>("SkinId").HasColumnType("uuid").HasColumnName("skin_id");
+            entity.Property<bool>("IsActive").HasColumnType("boolean").HasColumnName("is_active");
+            entity.Property<DateTimeOffset>("CreatedAt").HasColumnType("timestamp with time zone").HasColumnName("created_at");
+            entity.Property<DateTimeOffset>("UpdatedAt").IsConcurrencyToken().HasColumnType("timestamp with time zone").HasColumnName("updated_at");
+            entity.HasKey("Id");
+            entity.HasIndex("AccountId", "NameNormalized").IsUnique().HasDatabaseName("ix_characters_account_id_name_normalized");
+            entity.HasIndex("AccountId").IsUnique().HasDatabaseName("ix_characters_one_active_per_account").HasFilter("\"is_active\" = TRUE");
+            entity.HasOne("Bloodrusher.Api.Domain.Accounts.Account", null).WithMany().HasForeignKey("AccountId").OnDelete(DeleteBehavior.Cascade);
+            entity.ToTable("characters", "public");
+        });
+
         modelBuilder.Entity("Bloodrusher.Api.Domain.Accounts.RefreshSession", entity =>
         {
             entity.Property<Guid>("Id").HasColumnType("uuid").HasColumnName("id");
