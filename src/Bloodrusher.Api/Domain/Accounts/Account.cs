@@ -25,17 +25,29 @@ public sealed class Account
 
     public void SetVerifiedPhone(string phoneE164, DateTimeOffset verifiedAt)
     {
-        if (string.IsNullOrWhiteSpace(phoneE164) || phoneE164.Length > 16 || phoneE164[0] != '+')
-            throw new ArgumentException("Phone must be a normalized E.164 value.", nameof(phoneE164));
-        PhoneE164 = phoneE164;
+        PhoneE164 = PhoneNumber.Parse(phoneE164).Value;
         PhoneVerifiedAt = verifiedAt;
+        UpdatedAt = verifiedAt;
+    }
+
+    public void SetVerifiedEmail(string email, DateTimeOffset verifiedAt)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        var trimmed = email.Trim();
+        if (trimmed.Length > 254 || !System.Net.Mail.MailAddress.TryCreate(trimmed, out var parsed) ||
+            !string.Equals(parsed.Address, trimmed, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("A valid email address is required.", nameof(email));
+
+        EmailNormalized = trimmed.ToUpperInvariant();
+        EmailVerifiedAt = verifiedAt;
         UpdatedAt = verifiedAt;
     }
 
     public void SetDisplayName(string? displayName, DateTimeOffset updatedAt)
     {
-        if (displayName?.Length > 32) throw new ArgumentOutOfRangeException(nameof(displayName));
-        DisplayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
+        var normalized = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
+        if (normalized?.Length > 32) throw new ArgumentOutOfRangeException(nameof(displayName));
+        DisplayName = normalized;
         UpdatedAt = updatedAt;
     }
 
