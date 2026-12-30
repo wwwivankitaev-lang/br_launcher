@@ -5,6 +5,7 @@ using Bloodrusher.Api.Infrastructure.Persistence;
 using Bloodrusher.Api.Infrastructure.Security;
 using Bloodrusher.Api.Integrations.FlashCall;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Bloodrusher.Api.Application.Authentication;
 
@@ -33,7 +34,14 @@ public sealed class AuthenticationService(
             PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(sessionSecret));
         session.AttachProvider(provider.ProviderVerificationId, provider.CallTo);
         db.PhoneVerificationSessions.Add(session);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new AuthenticationFlowException("A verification for this phone is already active. Continue the existing attempt.", 409);
+        }
 
         return new StartPhoneVerificationResponse(session.Id, sessionSecret, provider.CallTo, expiresAt);
     }
@@ -101,7 +109,18 @@ public sealed class AuthenticationService(
         var issued = tokenIssuer.Issue(account, now);
         db.RefreshSessions.Add(new RefreshSession(Guid.NewGuid(), account.Id, issued.RefreshTokenHash,
             issued.RefreshFamilyId, now, issued.RefreshTokenExpiresAt));
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new AuthenticationFlowException("Verification session was already processed.", 409);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new AuthenticationFlowException("Account or verification session already exists. Retry sign-in.", 409);
+        }
         await transaction.CommitAsync(cancellationToken);
         return new AuthTokenResponse(account.Id, issued.AccessToken, issued.AccessTokenExpiresAt,
             issued.RefreshToken, issued.RefreshTokenExpiresAt);
