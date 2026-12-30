@@ -42,12 +42,17 @@ public sealed class AccountProfileIntegrationTests
             await setupSecond.SaveChangesAsync();
         }
 
+        ProfileResponse secondProfile;
+        await using (var readSecond = new BloodrusherDbContext(options))
+            secondProfile = await new AccountService(readSecond, TimeProvider.System)
+                .GetProfileAsync(secondAccountId, CancellationToken.None);
+
         await using (var duplicate = new BloodrusherDbContext(options))
         {
             var service = new AccountService(duplicate, TimeProvider.System);
             var error = await Assert.ThrowsAsync<AccountFlowException>(() =>
                 service.UpdateProfileAsync(secondAccountId,
-                    new UpdateProfileRequest("bloodrusherplayer", now), CancellationToken.None));
+                    new UpdateProfileRequest("bloodrusherplayer", secondProfile.UpdatedAt), CancellationToken.None));
             Assert.Equal(409, error.StatusCode);
         }
 
