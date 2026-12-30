@@ -15,7 +15,7 @@ public sealed class AuthenticationService(
     TimeProvider timeProvider)
 {
     public async Task<StartPhoneVerificationResponse> StartAsync(
-        string phone, string? requesterFingerprint, CancellationToken cancellationToken)
+        string phone, CancellationToken cancellationToken)
     {
         var normalizedPhone = PhoneNumber.Parse(phone).Value;
         var now = timeProvider.GetUtcNow();
