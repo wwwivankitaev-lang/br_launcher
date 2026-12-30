@@ -5,6 +5,12 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Secrets are injected at runtime. Never store provider credentials in appsettings or source control.
+builder.Services
+    .AddOptions<FlashCallOptions>()
+    .Bind(builder.Configuration.GetSection(FlashCallOptions.SectionName))
+    .Configure(options => options.Token = builder.Configuration["FLASHCALL_TOKEN"]);
+
 var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
@@ -20,10 +26,6 @@ else
         .AddCheck("postgresql_configuration", () =>
             HealthCheckResult.Unhealthy("Database connection is not configured."));
 }
-
-builder.Services
-    .AddOptions<FlashCallOptions>()
-    .Bind(builder.Configuration.GetSection(FlashCallOptions.SectionName));
 
 builder.Services.AddHttpClient<IPhoneVerificationProvider, FlashCallProvider>((serviceProvider, client) =>
 {
