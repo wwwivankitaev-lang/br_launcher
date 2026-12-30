@@ -24,7 +24,9 @@ public sealed class FlashCallProviderTests
         Assert.Equal(HttpMethod.Post, captured!.Method);
         Assert.Equal("get-phone", captured.RequestUri!.AbsolutePath.Split('/').Last());
         var body = await captured.Content!.ReadAsStringAsync();
-        Assert.Contains("\"phone\":\"+79161234567\"", body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        Assert.Equal("test-secret", json.RootElement.GetProperty("token").GetString());
+        Assert.Equal("+79161234567", json.RootElement.GetProperty("phone").GetString());
         Assert.Equal("provider-123", result.ProviderVerificationId);
         Assert.Equal("+79990001122", result.CallTo);
         Assert.Equal(120, result.ExpiresIn);
