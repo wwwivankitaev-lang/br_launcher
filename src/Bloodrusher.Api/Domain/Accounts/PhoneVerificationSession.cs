@@ -27,7 +27,7 @@ public sealed class PhoneVerificationSession
         PhoneVerificationPurpose purpose,
         DateTimeOffset createdAt,
         DateTimeOffset expiresAt,
-        string? requesterFingerprint)
+        string sessionSecretHash)
     {
         if (id == Guid.Empty) throw new ArgumentException("Session ID cannot be empty.", nameof(id));
         PhoneE164 = PhoneNumber.Parse(phoneE164).Value;
@@ -40,7 +40,7 @@ public sealed class PhoneVerificationSession
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
         State = PhoneVerificationState.Pending;
-        SessionSecretHash = requesterFingerprint;
+        SessionSecretHash = sessionSecretHash;
     }
 
     public Guid Id { get; private set; }
