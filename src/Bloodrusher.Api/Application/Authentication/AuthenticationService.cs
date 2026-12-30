@@ -1,0 +1,166 @@
+using System.Security.Cryptography;
+using System.Text;
+using Bloodrusher.Api.Domain.Accounts;
+using Bloodrusher.Api.Infrastructure.Persistence;
+using Bloodrusher.Api.Infrastructure.Security;
+using Bloodrusher.Api.Integrations.FlashCall;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bloodrusher.Api.Application.Authentication;
+
+public sealed class AuthenticationService(
+    BloodrusherDbContext db,
+    IPhoneVerificationProvider phoneProvider,
+    ITokenIssuer tokenIssuer,
+    TimeProvider timeProvider)
+{
+    public async Task<StartPhoneVerificationResponse> StartAsync(
+        string phone, string? requesterFingerprint, CancellationToken cancellationToken)
+    {
+        var normalizedPhone = PhoneNumber.Parse(phone).Value;
+        var now = timeProvider.GetUtcNow();
+
+        var recentCount = await db.PhoneVerificationSessions.CountAsync(
+            x => x.PhoneE164 == normalizedPhone && x.CreatedAt > now.AddHours(-1),
+            cancellationToken);
+        if (recentCount >= 5)
+            throw new AuthenticationFlowException("Too many verification attempts. Try again later.", 429);
+
+        var provider = await phoneProvider.StartAsync(normalizedPhone, cancellationToken);
+        var expiresAt = now.AddSeconds(provider.ExpiresIn);
+        var session = new PhoneVerificationSession(Guid.NewGuid(), normalizedPhone,
+            PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(requesterFingerprint));
+        session.AttachProvider(provider.ProviderVerificationId, provider.CallTo);
+        db.PhoneVerificationSessions.Add(session);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return new StartPhoneVerificationResponse(session.Id, provider.CallTo, expiresAt);
+    }
+
+    public async Task<AuthTokenResponse?> PollAsync(
+        Guid verificationId, string? requesterFingerprint, CancellationToken cancellationToken)
+    {
+        if (verificationId == Guid.Empty) throw new AuthenticationFlowException("Invalid verification session.", 400);
+        var session = await db.PhoneVerificationSessions.SingleOrDefaultAsync(
+            x => x.Id == verificationId, cancellationToken);
+        if (session is null || !FingerprintMatches(session.RequesterFingerprint, requesterFingerprint))
+            throw new AuthenticationFlowException("Verification session was not found.", 404);
+
+        var now = timeProvider.GetUtcNow();
+        if (session.State == PhoneVerificationState.Confirmed)
+            throw new AuthenticationFlowException("Verification session has already been completed.", 409);
+        if (session.State != PhoneVerificationState.Pending)
+            throw new AuthenticationFlowException("Verification session is no longer active.", 410);
+        if (now >= session.ExpiresAt)
+        {
+            session.Expire(now);
+            await db.SaveChangesAsync(cancellationToken);
+            throw new AuthenticationFlowException("Verification session has expired.", 410);
+        }
+
+        try { session.MarkPolled(now); }
+        catch (InvalidOperationException)
+        {
+            throw new AuthenticationFlowException("Please wait before checking verification status again.", 429);
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        var status = await phoneProvider.GetStatusAsync(session.ProviderVerificationId!, cancellationToken);
+        if (status.Status == PhoneVerificationStatus.Pending) return null;
+
+        if (status.Status == PhoneVerificationStatus.Expired)
+        {
+            session.Expire(session.ExpiresAt);
+            await db.SaveChangesAsync(cancellationToken);
+            throw new AuthenticationFlowException("Verification session has expired.", 410);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var account = await db.Accounts.SingleOrDefaultAsync(x => x.PhoneE164 == session.PhoneE164, cancellationToken);
+        if (account is null)
+        {
+            account = new Account(Guid.NewGuid(), now);
+            account.SetVerifiedPhone(session.PhoneE164, now);
+            db.Accounts.Add(account);
+        }
+        else if (!account.IsActive)
+        {
+            throw new AuthenticationFlowException("Account is unavailable.", 403);
+        }
+
+        session.AttachAccount(account.Id);
+        session.Confirm(now);
+        var issued = tokenIssuer.Issue(account, now);
+        db.RefreshSessions.Add(new RefreshSession(Guid.NewGuid(), account.Id, issued.RefreshTokenHash,
+            issued.RefreshFamilyId, now, issued.RefreshTokenExpiresAt));
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new AuthTokenResponse(account.Id, issued.AccessToken, issued.AccessTokenExpiresAt,
+            issued.RefreshToken, issued.RefreshTokenExpiresAt);
+    }
+
+    public async Task<AuthTokenResponse> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken) || refreshToken.Length > 256)
+            throw new AuthenticationFlowException("Invalid refresh token.", 401);
+
+        var now = timeProvider.GetUtcNow();
+        var hash = tokenIssuer.HashRefreshToken(refreshToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var current = await db.RefreshSessions.SingleOrDefaultAsync(x => x.TokenHash == hash, cancellationToken);
+        if (current is null)
+            throw new AuthenticationFlowException("Invalid refresh token.", 401);
+
+        if (!current.IsActive(now))
+        {
+            if (current.RevokedAt is not null)
+            {
+                await db.RefreshSessions.Where(x => x.AccountId == current.AccountId && x.FamilyId == current.FamilyId && x.RevokedAt == null)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+            throw new AuthenticationFlowException("Refresh token is no longer active.", 401);
+        }
+
+        var account = await db.Accounts.SingleOrDefaultAsync(x => x.Id == current.AccountId && x.IsActive, cancellationToken);
+        if (account is null) throw new AuthenticationFlowException("Account is unavailable.", 401);
+
+        var issued = tokenIssuer.Issue(account, now, current.FamilyId);
+        var replacement = new RefreshSession(Guid.NewGuid(), account.Id, issued.RefreshTokenHash,
+            current.FamilyId, now, issued.RefreshTokenExpiresAt);
+        current.Revoke(now, replacement.Id);
+        db.RefreshSessions.Add(replacement);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        return new AuthTokenResponse(account.Id, issued.AccessToken, issued.AccessTokenExpiresAt,
+            issued.RefreshToken, issued.RefreshTokenExpiresAt);
+    }
+
+    public async Task RevokeAsync(Guid accountId, string refreshToken, CancellationToken cancellationToken)
+    {
+        var hash = tokenIssuer.HashRefreshToken(refreshToken);
+        var session = await db.RefreshSessions.SingleOrDefaultAsync(
+            x => x.TokenHash == hash && x.AccountId == accountId, cancellationToken);
+        if (session is null || session.RevokedAt is not null) return;
+        session.Revoke(timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    private static string? HashFingerprint(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null :
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static bool FingerprintMatches(string? storedHash, string? supplied)
+    {
+        if (storedHash is null) return supplied is null || string.IsNullOrWhiteSpace(supplied);
+        var suppliedHash = HashFingerprint(supplied);
+        return suppliedHash is not null &&
+            CryptographicOperations.FixedTimeEquals(Convert.FromHexString(storedHash), Convert.FromHexString(suppliedHash));
+    }
+}
+
+public sealed class AuthenticationFlowException(string message, int statusCode) : Exception(message)
+{
+    public int StatusCode { get; } = statusCode;
+}
