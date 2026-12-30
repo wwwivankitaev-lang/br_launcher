@@ -86,7 +86,7 @@ public sealed class AuthenticationService(
 
         if (status.Status == PhoneVerificationStatus.Expired)
         {
-            session.Expire(session.ExpiresAt);
+            session.ExpireFromProvider(now);
             await db.SaveChangesAsync(cancellationToken);
             throw new AuthenticationFlowException("Verification session has expired.", 410);
         }
