@@ -37,20 +37,20 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
-// Secrets are injected at runtime. Never store provider credentials or signing keys in source control.
+// Provider credentials and signing keys are injected at runtime, never committed.
 builder.Services
     .AddOptions<FlashCallOptions>()
     .Bind(builder.Configuration.GetSection(FlashCallOptions.SectionName))
     .Configure(options => options.Token = builder.Configuration["FLASHCALL_TOKEN"]);
 
-var configuredSigningKey = builder.Configuration["AUTH_SIGNING_KEY"];
-if (string.IsNullOrWhiteSpace(configuredSigningKey) && builder.Environment.IsDevelopment())
-    configuredSigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+var signingKey = builder.Configuration["AUTH_SIGNING_KEY"];
+if (string.IsNullOrWhiteSpace(signingKey) && builder.Environment.IsDevelopment())
+    signingKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
 
 builder.Services
     .AddOptions<TokenOptions>()
     .Bind(builder.Configuration.GetSection(TokenOptions.SectionName))
-    .Configure(options => options.SigningKey = configuredSigningKey ?? string.Empty)
+    .Configure(options => options.SigningKey = signingKey ?? string.Empty)
     .Validate(options =>
     {
         try { options.Validate(); return true; }
@@ -58,33 +58,28 @@ builder.Services
     }, "Authentication token configuration is invalid.")
     .ValidateOnStart();
 
-builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<AuthenticationService>();
-
 var tokenOptions = builder.Configuration.GetSection(TokenOptions.SectionName).Get<TokenOptions>() ?? new TokenOptions();
-var signingKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty;
-builder.Services.AddAuthentication();
-if (!string.IsNullOrWhiteSpace(signingKey))
-{
-    builder.Services
-        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(options =>
+if (string.IsNullOrWhiteSpace(signingKey))
+    throw new InvalidOperationException("AUTH_SIGNING_KEY must be configured outside Development.");
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
         {
-            options.MapInboundClaims = false;
-            options.TokenValidationParameters = new TokenValidationParameters
-            {
-                ValidateIssuer = true,
-                ValidIssuer = tokenOptions.Issuer,
-                ValidateAudience = true,
-                ValidAudience = tokenOptions.Audience,
-                ValidateIssuerSigningKey = true,
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
-                ValidateLifetime = true,
-                RequireExpirationTime = true,
-                RequireSignedTokens = true,
-                ClockSkew = TimeSpan.FromSeconds(30)
-            };
+            ValidateIssuer = true,
+            ValidIssuer = tokenOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = tokenOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+            ValidateLifetime = true,
+            RequireExpirationTime = true,
+            RequireSignedTokens = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -94,6 +89,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.KnownProxies.Add(System.Net.IPAddress.Loopback);
     options.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
 });
+
+builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<AuthenticationService>();
 
 var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -127,10 +126,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapAuthenticationEndpoints();
-
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapHealthChecks("/health/ready");
-
 app.MapGet("/", () => Results.Ok(new
 {
     service = "Bloodrusher API",
