@@ -173,6 +173,8 @@ public sealed class AuthenticationService(
 
     public async Task RevokeAsync(Guid accountId, string refreshToken, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(refreshToken) || refreshToken.Length > 256)
+            throw new AuthenticationFlowException("Invalid refresh token.", 401);
         var hash = tokenIssuer.HashRefreshToken(refreshToken);
         var session = await db.RefreshSessions.SingleOrDefaultAsync(
             x => x.TokenHash == hash && x.AccountId == accountId, cancellationToken);
