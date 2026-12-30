@@ -9,12 +9,12 @@ public static class AuthenticationEndpoints
         var group = endpoints.MapGroup("/api/v1/auth").WithTags("Authentication");
 
         group.MapPost("/phone/start", async (
-            StartPhoneVerificationRequest request, HttpContext context,
+            StartPhoneVerificationRequest request,
             AuthenticationService service, CancellationToken cancellationToken) =>
         {
             try
             {
-                var result = await service.StartAsync(request.Phone, null, cancellationToken);
+                var result = await service.StartAsync(request.Phone, cancellationToken);
                 return Results.Ok(result);
             }
             catch (ArgumentException) { return Results.BadRequest(new { error = "Invalid phone number." }); }
