@@ -19,6 +19,7 @@ public sealed class Account
     public string? EmailNormalized { get; private set; }
     public DateTimeOffset? EmailVerifiedAt { get; private set; }
     public string? DisplayName { get; private set; }
+    public string? DisplayNameNormalized { get; private set; }
     public bool IsActive { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -50,6 +51,7 @@ public sealed class Account
         if (normalized is not null && normalized.Any(char.IsControl))
             throw new ArgumentException("Display name cannot contain control characters.", nameof(displayName));
         DisplayName = normalized;
+        DisplayNameNormalized = normalized?.ToUpperInvariant();
         UpdatedAt = updatedAt;
     }
 
