@@ -1,15 +1,63 @@
+using System.Text;
 using Bloodrusher.Api.Infrastructure.Persistence;
+using Bloodrusher.Api.Infrastructure.Security;
 using Bloodrusher.Api.Integrations.FlashCall;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Secrets are injected at runtime. Never store provider credentials in appsettings or source control.
+// Secrets are injected at runtime. Never store provider credentials or signing keys in source control.
 builder.Services
     .AddOptions<FlashCallOptions>()
     .Bind(builder.Configuration.GetSection(FlashCallOptions.SectionName))
     .Configure(options => options.Token = builder.Configuration["FLASHCALL_TOKEN"]);
+
+builder.Services
+    .AddOptions<TokenOptions>()
+    .Bind(builder.Configuration.GetSection(TokenOptions.SectionName))
+    .Configure(options => options.SigningKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty)
+    .Validate(options =>
+    {
+        try { options.Validate(); return true; }
+        catch (InvalidOperationException) { return false; }
+    }, "Authentication token configuration is invalid.")
+    .ValidateOnStart();
+
+builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
+
+var tokenOptions = builder.Configuration.GetSection(TokenOptions.SectionName).Get<TokenOptions>() ?? new TokenOptions();
+var signingKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty;
+if (!string.IsNullOrWhiteSpace(signingKey))
+{
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.MapInboundClaims = false;
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = tokenOptions.Issuer,
+                ValidateAudience = true,
+                ValidAudience = tokenOptions.Audience,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+                RequireSignedTokens = true,
+                ClockSkew = TimeSpan.FromSeconds(30)
+            };
+        });
+    builder.Services.AddAuthorization();
+}
+else
+{
+    // Development can start without auth secrets, but no authenticated routes are enabled.
+    builder.Services.AddAuthorization();
+}
 
 var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -36,6 +84,9 @@ builder.Services.AddHttpClient<IPhoneVerificationProvider, FlashCallProvider>((s
 });
 
 var app = builder.Build();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapHealthChecks("/health/ready");
