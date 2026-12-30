@@ -28,8 +28,8 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.IsActive).HasColumnName("is_active");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.UpdatedAt).HasColumnName("updated_at");
-            entity.HasIndex(x => x.PhoneE164).IsUnique().HasFilter("\"phone_e164\" IS NOT NULL");
-            entity.HasIndex(x => x.EmailNormalized).IsUnique().HasFilter("\"email_normalized\" IS NOT NULL");
+            entity.HasIndex(x => x.PhoneE164).HasDatabaseName("ix_accounts_phone_e164").IsUnique().HasFilter("\"phone_e164\" IS NOT NULL");
+            entity.HasIndex(x => x.EmailNormalized).HasDatabaseName("ix_accounts_email_normalized").IsUnique().HasFilter("\"email_normalized\" IS NOT NULL");
         });
 
         modelBuilder.Entity<PhoneVerificationSession>(entity =>
@@ -48,9 +48,10 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             entity.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
             entity.Property(x => x.LastPolledAt).HasColumnName("last_polled_at").IsConcurrencyToken();
-            entity.HasIndex(x => new { x.PhoneE164, x.CreatedAt });
-            entity.HasIndex(x => x.ProviderVerificationId).IsUnique()
+            entity.HasIndex(x => new { x.PhoneE164, x.CreatedAt }).HasDatabaseName("ix_phone_verification_sessions_phone_e164_created_at");
+            entity.HasIndex(x => x.ProviderVerificationId).HasDatabaseName("ix_phone_verification_sessions_provider_verification_id").IsUnique()
                 .HasFilter("\"provider_verification_id\" IS NOT NULL");
+            entity.HasIndex(x => x.AccountId).HasDatabaseName("ix_phone_verification_sessions_account_id");
             entity.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
@@ -67,8 +68,8 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             entity.Property(x => x.RevokedAt).HasColumnName("revoked_at").IsConcurrencyToken();
             entity.Property(x => x.ReplacedBySessionId).HasColumnName("replaced_by_session_id");
-            entity.HasIndex(x => x.TokenHash).IsUnique();
-            entity.HasIndex(x => new { x.AccountId, x.FamilyId });
+            entity.HasIndex(x => x.TokenHash).HasDatabaseName("ix_refresh_sessions_token_hash").IsUnique();
+            entity.HasIndex(x => new { x.AccountId, x.FamilyId }).HasDatabaseName("ix_refresh_sessions_account_id_family_id");
             entity.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
