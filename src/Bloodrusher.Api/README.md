@@ -1,6 +1,6 @@
 # Bloodrusher API
 
-Standalone ASP.NET Core 8 API for the Bloodrusher platform. The API is under active development and is not deployed to the production VPS.
+Standalone ASP.NET Core 10 API for the Bloodrusher platform. The API is under active development and is not deployed to the production VPS.
 
 ## Build and test
 
