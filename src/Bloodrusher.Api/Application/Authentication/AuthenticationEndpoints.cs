@@ -20,7 +20,7 @@ public static class AuthenticationEndpoints
             catch (ArgumentException) { return Results.BadRequest(new { error = "Invalid phone number." }); }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
             catch (InvalidOperationException) { return Results.Problem("Phone verification is temporarily unavailable.", statusCode: 503); }
-        });
+        }).RequireRateLimiting("auth-start");
 
         group.MapPost("/phone/poll", async (
             PollPhoneVerificationRequest request, HttpContext context,
@@ -34,7 +34,7 @@ public static class AuthenticationEndpoints
             }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
             catch (InvalidOperationException) { return Results.Problem("Phone verification is temporarily unavailable.", statusCode: 503); }
-        });
+        }).RequireRateLimiting("auth-poll");
 
         group.MapPost("/refresh", async (
             RefreshTokenRequest request, AuthenticationService service, CancellationToken cancellationToken) =>
