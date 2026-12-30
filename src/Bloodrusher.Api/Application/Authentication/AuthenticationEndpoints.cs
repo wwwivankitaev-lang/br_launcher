@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Bloodrusher.Api.Integrations.FlashCall;
 
 namespace Bloodrusher.Api.Application.Authentication;
 
@@ -24,7 +25,7 @@ public static class AuthenticationEndpoints
         }).RequireRateLimiting("auth-start");
 
         group.MapPost("/phone/poll", async (
-            PollPhoneVerificationRequest request, HttpContext context,
+            PollPhoneVerificationRequest request,
             AuthenticationService service, CancellationToken cancellationToken) =>
         {
             try
