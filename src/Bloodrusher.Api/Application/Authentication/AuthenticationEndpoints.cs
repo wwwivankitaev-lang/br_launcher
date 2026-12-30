@@ -65,6 +65,17 @@ public static class AuthenticationEndpoints
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
         }).RequireAuthorization();
 
+        group.MapPost("/revoke-all", async (
+            ClaimsPrincipal principal,
+            AuthenticationService service,
+            CancellationToken cancellationToken) =>
+        {
+            var subject = principal.FindFirstValue("sub");
+            if (!Guid.TryParse(subject, out var accountId)) return Results.Unauthorized();
+            await service.RevokeAllAsync(accountId, cancellationToken);
+            return Results.NoContent();
+        }).RequireAuthorization();
+
         return endpoints;
     }
 }
