@@ -4,8 +4,8 @@ public sealed class FlashCallOptions
 {
     public const string SectionName = "FlashCall";
 
-    public string BaseUrl { get; init; } = "https://flashcall.ru/api/v1/";
-    public string? Token { get; init; }
-    public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(10);
-    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
+    public string BaseUrl { get; set; } = "https://flashcall.ru/api/v1/";
+    public string? Token { get; set; }
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
+    public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
 }
