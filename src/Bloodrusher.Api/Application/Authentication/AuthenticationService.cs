@@ -181,14 +181,16 @@ public sealed class AuthenticationService(
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    private static string? HashFingerprint(string? value) =>
-        string.IsNullOrWhiteSpace(value) ? null :
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
-
-    private static bool FingerprintMatches(string? storedHash, string? supplied)
+    private static string HashFingerprint(string value)
     {
-        if (storedHash is null || string.IsNullOrWhiteSpace(supplied)) return false;
-        var suppliedHash = HashFingerprint(supplied)!;
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    }
+
+    private static bool FingerprintMatches(string storedHash, string supplied)
+    {
+        if (string.IsNullOrWhiteSpace(storedHash) || string.IsNullOrWhiteSpace(supplied)) return false;
+        var suppliedHash = HashFingerprint(supplied);
         return CryptographicOperations.FixedTimeEquals(Convert.FromHexString(storedHash), Convert.FromHexString(suppliedHash));
     }
 }
