@@ -39,6 +39,8 @@ public static class AuthenticationEndpoints
             }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
             catch (FlashCallProviderException) { return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502); }
+            catch (HttpRequestException) { return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502); }
+            catch (TaskCanceledException) { return Results.Problem("Phone verification provider timed out.", statusCode: 504); }
             catch (InvalidOperationException) { return Results.Problem("Phone verification is temporarily unavailable.", statusCode: 503); }
         }).RequireRateLimiting("auth-poll");
 
@@ -55,8 +57,12 @@ public static class AuthenticationEndpoints
         {
             var subject = principal.FindFirstValue("sub");
             if (!Guid.TryParse(subject, out var accountId)) return Results.Unauthorized();
-            await service.RevokeAsync(accountId, request.RefreshToken, cancellationToken);
-            return Results.NoContent();
+            try
+            {
+                await service.RevokeAsync(accountId, request.RefreshToken, cancellationToken);
+                return Results.NoContent();
+            }
+            catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
         }).RequireAuthorization();
 
         return endpoints;
