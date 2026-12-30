@@ -37,7 +37,7 @@ public sealed class InitialIdentity : Migration
                 state = table.Column<int>(type: "integer", nullable: false),
                 provider_verification_id = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: true),
                 provider_call_to = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
-                requester_fingerprint = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                session_secret_hash = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
