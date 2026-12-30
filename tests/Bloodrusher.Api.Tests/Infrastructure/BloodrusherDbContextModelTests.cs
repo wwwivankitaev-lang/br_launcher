@@ -1,4 +1,5 @@
 using Bloodrusher.Api.Domain.Accounts;
+using Bloodrusher.Api.Domain.Characters;
 using Bloodrusher.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -25,6 +26,8 @@ public sealed class BloodrusherDbContextModelTests
         AssertColumn<PhoneVerificationSession>(model, "phone_verification_sessions",
             nameof(PhoneVerificationSession.LastPolledAt), "last_polled_at");
         AssertColumn<RefreshSession>(model, "refresh_sessions", nameof(RefreshSession.TokenHash), "token_hash");
+        AssertColumn<Character>(model, "characters", nameof(Character.NameNormalized), "name_normalized");
+        AssertColumn<Character>(model, "characters", nameof(Character.IsActive), "is_active");
         AssertColumn<RefreshSession>(model, "refresh_sessions",
             nameof(RefreshSession.ReplacedBySessionId), "replaced_by_session_id");
     }
