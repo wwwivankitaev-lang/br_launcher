@@ -33,7 +33,9 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.PhoneE164).HasMaxLength(16).IsRequired();
             entity.Property(x => x.ProviderVerificationId).HasMaxLength(128);
             entity.Property(x => x.ProviderCallTo).HasMaxLength(32);
-            entity.Property(x => x.RequesterFingerprint).HasMaxLength(128);
+            entity.Property(x => x.RequesterFingerprint).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.State).IsConcurrencyToken();
+            entity.Property(x => x.LastPolledAt).IsConcurrencyToken();
             entity.HasIndex(x => new { x.PhoneE164, x.CreatedAt });
             entity.HasIndex(x => x.ProviderVerificationId).IsUnique()
                 .HasFilter("\"provider_verification_id\" IS NOT NULL");
