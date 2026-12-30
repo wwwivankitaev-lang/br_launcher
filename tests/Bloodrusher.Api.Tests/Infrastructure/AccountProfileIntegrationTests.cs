@@ -35,6 +35,22 @@ public sealed class AccountProfileIntegrationTests
         Assert.Equal("BloodrusherPlayer", updated.DisplayName);
         Assert.True(updated.UpdatedAt >= initial.UpdatedAt);
 
+        var secondAccountId = Guid.NewGuid();
+        await using (var setupSecond = new BloodrusherDbContext(options))
+        {
+            setupSecond.Accounts.Add(new Account(secondAccountId, now));
+            await setupSecond.SaveChangesAsync();
+        }
+
+        await using (var duplicate = new BloodrusherDbContext(options))
+        {
+            var service = new AccountService(duplicate, TimeProvider.System);
+            var error = await Assert.ThrowsAsync<AccountFlowException>(() =>
+                service.UpdateProfileAsync(secondAccountId,
+                    new UpdateProfileRequest("bloodrusherplayer", now), CancellationToken.None));
+            Assert.Equal(409, error.StatusCode);
+        }
+
         await using (var stale = new BloodrusherDbContext(options))
         {
             var service = new AccountService(stale, TimeProvider.System);
