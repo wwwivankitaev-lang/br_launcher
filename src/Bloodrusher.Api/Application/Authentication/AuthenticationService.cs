@@ -52,7 +52,7 @@ public sealed class AuthenticationService(
         if (verificationId == Guid.Empty) throw new AuthenticationFlowException("Invalid verification session.", 400);
         var session = await db.PhoneVerificationSessions.SingleOrDefaultAsync(
             x => x.Id == verificationId, cancellationToken);
-        if (session is null || !FingerprintMatches(session.RequesterFingerprint, sessionSecret))
+        if (session is null || !FingerprintMatches(session.SessionSecretHash, sessionSecret))
             throw new AuthenticationFlowException("Verification session was not found.", 404);
 
         var now = timeProvider.GetUtcNow();
