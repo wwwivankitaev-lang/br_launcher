@@ -32,6 +32,12 @@ The API creates an ephemeral signing key in Development only. Never use that beh
 
 FlashCall requires the token in the status query string. HTTP request URL logging for the FlashCall client must remain disabled or redact the token-bearing query.
 
+## Account profile API
+
+- `GET /api/v1/account/profile` — returns the authenticated account profile.
+- `PUT /api/v1/account/profile` — updates the display name. The request must include the `expectedUpdatedAt` value returned by the latest profile read; stale writes return HTTP 409.
+- `POST /api/v1/auth/revoke-all` — revokes all refresh sessions for the authenticated account.
+
 ## Current authentication API
 
 - `POST /api/v1/auth/phone/start` — starts phone verification; request body: `{ "phone": "+79161234567" }`.
@@ -41,7 +47,7 @@ FlashCall requires the token in the status query string. HTTP request URL loggin
 
 The provider verification ID is never returned to the launcher. The session secret is generated from 256 bits of randomness; only its SHA-256 hash is persisted. Access tokens are short-lived JWTs. Refresh tokens are opaque, random, rotated on use, and stored as hashes.
 
-Authentication start and poll routes have per-IP in-process rate limits. A database-backed per-phone hourly attempt limit is also applied. These limits are useful for a single API instance; production multi-instance deployments need a shared distributed limiter and additional abuse controls.
+Authentication start, poll and refresh routes have per-IP in-process rate limits. A database-backed per-phone hourly attempt limit is also applied. These limits are useful for a single API instance; production multi-instance deployments need a shared distributed limiter and additional abuse controls.
 
 ## Persistence
 
