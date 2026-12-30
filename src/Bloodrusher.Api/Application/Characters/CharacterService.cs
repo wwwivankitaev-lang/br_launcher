@@ -13,6 +13,7 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
     public async Task<IReadOnlyList<CharacterResponse>> ListAsync(Guid accountId, CancellationToken cancellationToken)
     {
         EnsureAccountId(accountId);
+        await EnsureActiveAccountAsync(accountId, cancellationToken);
         return await db.Characters.AsNoTracking()
             .Where(x => x.AccountId == accountId)
             .OrderByDescending(x => x.IsActive)
@@ -60,6 +61,7 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
         Guid accountId, Guid characterId, RenameCharacterRequest request, CancellationToken cancellationToken)
     {
         EnsureAccountId(accountId);
+        await EnsureActiveAccountAsync(accountId, cancellationToken);
         if (request.ExpectedUpdatedAt == default)
             throw new CharacterFlowException("ExpectedUpdatedAt is required.", 400);
 
@@ -89,6 +91,7 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
         Guid accountId, Guid characterId, CancellationToken cancellationToken)
     {
         EnsureAccountId(accountId);
+        await EnsureActiveAccountAsync(accountId, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var character = await db.Characters.SingleOrDefaultAsync(
             x => x.Id == characterId && x.AccountId == accountId, cancellationToken);
@@ -126,6 +129,7 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
     public async Task DeleteAsync(Guid accountId, Guid characterId, CancellationToken cancellationToken)
     {
         EnsureAccountId(accountId);
+        await EnsureActiveAccountAsync(accountId, cancellationToken);
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var character = await db.Characters.SingleOrDefaultAsync(
             x => x.Id == characterId && x.AccountId == accountId, cancellationToken);
@@ -148,6 +152,12 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
         db.Characters.Remove(character);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task EnsureActiveAccountAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        if (!await db.Accounts.AnyAsync(x => x.Id == accountId && x.IsActive, cancellationToken))
+            throw new CharacterFlowException("Account was not found.", 404);
     }
 
     private static void EnsureAccountId(Guid accountId)
