@@ -39,6 +39,18 @@ FlashCall requires the token in the status query string. HTTP request URL loggin
 - `POST /api/v1/auth/revoke-all` — revokes all refresh sessions for the authenticated account.
 - `POST /api/v1/account/phone/change/start` — starts a verified phone-number change for the authenticated account. Complete it using the existing `POST /api/v1/auth/phone/poll` flow and its returned session secret.
 
+## Characters API
+
+All character endpoints require an authenticated account. A maximum of 10 characters is allowed per account.
+
+- `GET /api/v1/characters` — list the current account's characters.
+- `POST /api/v1/characters` — create a character; the first character becomes active.
+- `PUT /api/v1/characters/{characterId}/name` — rename with an `expectedUpdatedAt` concurrency value.
+- `POST /api/v1/characters/{characterId}/activate` — switch the active character.
+- `DELETE /api/v1/characters/{characterId}` — delete; deleting the active character activates the oldest remaining character.
+
+Character names are unique per account without regard to case. A partial unique index guarantees at most one active character per account.
+
 ## Current authentication API
 
 - `POST /api/v1/auth/phone/start` — starts phone verification; request body: `{ "phone": "+79161234567" }`.
