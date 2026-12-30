@@ -1,5 +1,7 @@
 using Bloodrusher.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Update;
+using Npgsql;
 
 namespace Bloodrusher.Api.Application.Accounts;
 
@@ -35,6 +37,10 @@ public sealed class AccountService(BloodrusherDbContext db, TimeProvider timePro
         catch (DbUpdateConcurrencyException)
         {
             throw new AccountFlowException("Profile was changed by another request. Reload and retry.", 409);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            throw new AccountFlowException("Display name is already in use.", 409);
         }
 
         return Map(account);
