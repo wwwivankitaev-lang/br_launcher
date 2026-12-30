@@ -19,8 +19,11 @@ public static class AuthenticationEndpoints
                 return Results.Ok(result);
             }
             catch (ArgumentException) { return Results.BadRequest(new { error = "Invalid phone number." }); }
+            catch (FormatException) { return Results.BadRequest(new { error = "Invalid phone number." }); }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
             catch (FlashCallProviderException) { return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502); }
+            catch (HttpRequestException) { return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502); }
+            catch (TaskCanceledException) { return Results.Problem("Phone verification provider timed out.", statusCode: 504); }
             catch (InvalidOperationException) { return Results.Problem("Phone verification is temporarily unavailable.", statusCode: 503); }
         }).RequireRateLimiting("auth-start");
 
