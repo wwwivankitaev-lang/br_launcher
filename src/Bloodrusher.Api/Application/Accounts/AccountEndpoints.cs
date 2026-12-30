@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Bloodrusher.Api.Application.Authentication;
 
 namespace Bloodrusher.Api.Application.Accounts;
 
@@ -9,6 +10,39 @@ public static class AccountEndpoints
         var group = endpoints.MapGroup("/api/v1/account")
             .WithTags("Account")
             .RequireAuthorization();
+
+        group.MapPost("/phone/change/start", async (
+            StartPhoneVerificationRequest request,
+            ClaimsPrincipal principal,
+            AuthenticationService authentication,
+            CancellationToken cancellationToken) =>
+        {
+            if (!TryGetAccountId(principal, out var accountId)) return Results.Unauthorized();
+            try
+            {
+                return Results.Ok(await authentication.StartPhoneChangeAsync(accountId, request.Phone, cancellationToken));
+            }
+            catch (ArgumentException)
+            {
+                return Results.BadRequest(new { error = "Invalid phone number." });
+            }
+            catch (AuthenticationFlowException ex)
+            {
+                return Results.Problem(ex.Message, statusCode: ex.StatusCode);
+            }
+            catch (FlashCallProviderException)
+            {
+                return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502);
+            }
+            catch (HttpRequestException)
+            {
+                return Results.Problem("Phone verification provider is temporarily unavailable.", statusCode: 502);
+            }
+            catch (TaskCanceledException)
+            {
+                return Results.Problem("Phone verification provider timed out.", statusCode: 504);
+            }
+        }).RequireRateLimiting("auth-start");
 
         group.MapGet("/profile", async (
             ClaimsPrincipal principal,
