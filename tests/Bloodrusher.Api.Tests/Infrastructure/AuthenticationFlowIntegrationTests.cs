@@ -184,6 +184,52 @@ public sealed class AuthenticationFlowIntegrationTests
         Assert.Equal(0, activeFamilySessions);
     }
 
+
+    [Fact]
+    public async Task PhoneChange_RequiresVerificationAndUpdatesExistingAccount()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("BLOODRUSHER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+        var options = new DbContextOptionsBuilder<BloodrusherDbContext>().UseNpgsql(connectionString).Options;
+        var now = DateTimeOffset.UtcNow;
+        var accountId = Guid.NewGuid();
+        var oldPhone = "+1" + Random.Shared.Next(1000000000, 1999999999).ToString();
+        var newPhone = "+1" + Random.Shared.Next(1000000000, 1999999999).ToString();
+
+        await using (var setup = new BloodrusherDbContext(options))
+        {
+            await setup.Database.MigrateAsync();
+            var account = new Account(accountId, now);
+            account.SetVerifiedPhone(oldPhone, now);
+            setup.Accounts.Add(account);
+            await setup.SaveChangesAsync();
+        }
+
+        var provider = new StubPhoneProvider();
+        var issuer = new TokenIssuer(Options.Create(new TokenOptions
+        {
+            Issuer = "Bloodrusher.Tests",
+            Audience = "Bloodrusher.Launcher.Tests",
+            SigningKey = new string('T', 64),
+            AccessTokenLifetimeMinutes = 10,
+            RefreshTokenLifetimeDays = 30
+        }));
+
+        AuthTokenResponse tokens;
+        await using (var context = new BloodrusherDbContext(options))
+        {
+            var service = CreateService(context, provider, issuer, now);
+            var started = await service.StartPhoneChangeAsync(accountId, newPhone, CancellationToken.None);
+            tokens = (await service.PollAsync(started.VerificationId, started.SessionSecret, CancellationToken.None))!;
+        }
+
+        Assert.Equal(accountId, tokens.AccountId);
+        await using var verify = new BloodrusherDbContext(options);
+        var accountAfter = await verify.Accounts.AsNoTracking().SingleAsync(x => x.Id == accountId);
+        Assert.Equal(newPhone, accountAfter.PhoneE164);
+        Assert.NotEqual(oldPhone, accountAfter.PhoneE164);
+    }
+
     private static AuthenticationService CreateService(
         BloodrusherDbContext db, IPhoneVerificationProvider provider, ITokenIssuer issuer, DateTimeOffset now) =>
         new(db, provider, issuer, new FixedTimeProvider(now));
