@@ -1,4 +1,5 @@
 using System.Text;
+using Bloodrusher.Api.Application.Authentication;
 using Bloodrusher.Api.Infrastructure.Persistence;
 using Bloodrusher.Api.Infrastructure.Security;
 using Bloodrusher.Api.Integrations.FlashCall;
@@ -22,6 +23,8 @@ builder.Services
     ;
 
 builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<AuthenticationService>();
 
 var tokenOptions = builder.Configuration.GetSection(TokenOptions.SectionName).Get<TokenOptions>() ?? new TokenOptions();
 var signingKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty;
@@ -83,6 +86,8 @@ var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapAuthenticationEndpoints();
 
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapHealthChecks("/health/ready");
