@@ -30,12 +30,10 @@ public sealed class PhoneVerificationSession
         string? requesterFingerprint)
     {
         if (id == Guid.Empty) throw new ArgumentException("Session ID cannot be empty.", nameof(id));
-        if (string.IsNullOrWhiteSpace(phoneE164) || phoneE164.Length > 16 || phoneE164[0] != '+')
-            throw new ArgumentException("Phone must be a normalized E.164 value.", nameof(phoneE164));
+        PhoneE164 = PhoneNumber.Parse(phoneE164).Value;
         if (expiresAt <= createdAt) throw new ArgumentException("Expiry must be after creation.", nameof(expiresAt));
 
         Id = id;
-        PhoneE164 = phoneE164;
         Purpose = purpose;
         CreatedAt = createdAt;
         ExpiresAt = expiresAt;
@@ -71,6 +69,8 @@ public sealed class PhoneVerificationSession
             throw new ArgumentException("Invalid provider verification ID.", nameof(providerId));
         if (string.IsNullOrWhiteSpace(callTo) || callTo.Length > 32)
             throw new ArgumentException("Invalid provider call destination.", nameof(callTo));
+        if (ProviderVerificationId is not null && !string.Equals(ProviderVerificationId, providerId, StringComparison.Ordinal))
+            throw new InvalidOperationException("A provider verification is already attached.");
         ProviderVerificationId = providerId;
         ProviderCallTo = callTo;
     }
@@ -78,7 +78,8 @@ public sealed class PhoneVerificationSession
     public void MarkPolled(DateTimeOffset at)
     {
         EnsurePending();
-        if (LastPolledAt is not null && at - LastPolledAt < TimeSpan.FromSeconds(1))
+        if (at < CreatedAt) throw new ArgumentOutOfRangeException(nameof(at));
+        if (LastPolledAt is not null && at - LastPolledAt < TimeSpan.FromSeconds(2))
             throw new InvalidOperationException("Status polling is too frequent.");
         LastPolledAt = at;
     }
