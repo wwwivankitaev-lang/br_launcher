@@ -30,6 +30,16 @@ public sealed class AccountTests
     }
 
     [Fact]
+    public void SetDisplayName_RejectsControlCharacters()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var account = new Account(Guid.NewGuid(), now);
+
+        Assert.Throws<ArgumentException>(() =>
+            account.SetDisplayName("Player\\nAdmin", now.AddSeconds(1)));
+    }
+
+    [Fact]
     public void SetDisplayName_RejectsMoreThan32Characters()
     {
         var now = DateTimeOffset.UtcNow;
