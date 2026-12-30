@@ -26,24 +26,25 @@ public sealed class AuthenticationService(
         if (recentCount >= 5)
             throw new AuthenticationFlowException("Too many verification attempts. Try again later.", 429);
 
+        var sessionSecret = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
         var provider = await phoneProvider.StartAsync(normalizedPhone, cancellationToken);
         var expiresAt = now.AddSeconds(provider.ExpiresIn);
         var session = new PhoneVerificationSession(Guid.NewGuid(), normalizedPhone,
-            PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(requesterFingerprint));
+            PhoneVerificationPurpose.Registration, now, expiresAt, HashFingerprint(sessionSecret));
         session.AttachProvider(provider.ProviderVerificationId, provider.CallTo);
         db.PhoneVerificationSessions.Add(session);
         await db.SaveChangesAsync(cancellationToken);
 
-        return new StartPhoneVerificationResponse(session.Id, provider.CallTo, expiresAt);
+        return new StartPhoneVerificationResponse(session.Id, sessionSecret, provider.CallTo, expiresAt);
     }
 
     public async Task<AuthTokenResponse?> PollAsync(
-        Guid verificationId, string? requesterFingerprint, CancellationToken cancellationToken)
+        Guid verificationId, string sessionSecret, CancellationToken cancellationToken)
     {
         if (verificationId == Guid.Empty) throw new AuthenticationFlowException("Invalid verification session.", 400);
         var session = await db.PhoneVerificationSessions.SingleOrDefaultAsync(
             x => x.Id == verificationId, cancellationToken);
-        if (session is null || !FingerprintMatches(session.RequesterFingerprint, requesterFingerprint))
+        if (session is null || !FingerprintMatches(session.RequesterFingerprint, sessionSecret))
             throw new AuthenticationFlowException("Verification session was not found.", 404);
 
         var now = timeProvider.GetUtcNow();
@@ -58,12 +59,19 @@ public sealed class AuthenticationService(
             throw new AuthenticationFlowException("Verification session has expired.", 410);
         }
 
-        try { session.MarkPolled(now); }
+        try
+        {
+            session.MarkPolled(now);
+            await db.SaveChangesAsync(cancellationToken);
+        }
         catch (InvalidOperationException)
         {
             throw new AuthenticationFlowException("Please wait before checking verification status again.", 429);
         }
-        await db.SaveChangesAsync(cancellationToken);
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new AuthenticationFlowException("Please wait before checking verification status again.", 429);
+        }
 
         var status = await phoneProvider.GetStatusAsync(session.ProviderVerificationId!, cancellationToken);
         if (status.Status == PhoneVerificationStatus.Pending) return null;
@@ -160,10 +168,9 @@ public sealed class AuthenticationService(
 
     private static bool FingerprintMatches(string? storedHash, string? supplied)
     {
-        if (storedHash is null) return supplied is null || string.IsNullOrWhiteSpace(supplied);
-        var suppliedHash = HashFingerprint(supplied);
-        return suppliedHash is not null &&
-            CryptographicOperations.FixedTimeEquals(Convert.FromHexString(storedHash), Convert.FromHexString(suppliedHash));
+        if (storedHash is null || string.IsNullOrWhiteSpace(supplied)) return false;
+        var suppliedHash = HashFingerprint(supplied)!;
+        return CryptographicOperations.FixedTimeEquals(Convert.FromHexString(storedHash), Convert.FromHexString(suppliedHash));
     }
 }
 
