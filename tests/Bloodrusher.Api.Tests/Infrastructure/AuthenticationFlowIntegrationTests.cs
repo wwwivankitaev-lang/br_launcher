@@ -94,6 +94,42 @@ public sealed class AuthenticationFlowIntegrationTests
             Assert.Equal(1, await assertionContext.Accounts.CountAsync(x => x.PhoneE164 == phone));
     }
 
+
+    [Fact]
+    public async Task RevokeAll_InvalidatesEveryRefreshSessionForAccount()
+    {
+        var connectionString = Environment.GetEnvironmentVariable("BLOODRUSHER_TEST_CONNECTION_STRING");
+        Assert.False(string.IsNullOrWhiteSpace(connectionString));
+        var options = new DbContextOptionsBuilder<BloodrusherDbContext>().UseNpgsql(connectionString).Options;
+        var now = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
+        var provider = new StubPhoneProvider();
+        var issuer = new TokenIssuer(Options.Create(new TokenOptions
+        {
+            Issuer = "Bloodrusher.Tests",
+            Audience = "Bloodrusher.Launcher.Tests",
+            SigningKey = new string('T', 64),
+            AccessTokenLifetimeMinutes = 10,
+            RefreshTokenLifetimeDays = 30
+        }));
+        var phone = "+1" + Random.Shared.Next(1000000000, 1999999999).ToString();
+
+        AuthTokenResponse tokens;
+        await using (var context = new BloodrusherDbContext(options))
+        {
+            await context.Database.MigrateAsync();
+            var service = CreateService(context, provider, issuer, now);
+            var started = await service.StartAsync(phone, CancellationToken.None);
+            tokens = (await service.PollAsync(started.VerificationId, started.SessionSecret, CancellationToken.None))!;
+        }
+
+        await using (var context = new BloodrusherDbContext(options))
+            await CreateService(context, provider, issuer, now).RevokeAllAsync(tokens.AccountId, CancellationToken.None);
+
+        await using (var context = new BloodrusherDbContext(options))
+            await Assert.ThrowsAsync<AuthenticationFlowException>(() =>
+                CreateService(context, provider, issuer, now).RefreshAsync(tokens.RefreshToken, CancellationToken.None));
+    }
+
     private static AuthenticationService CreateService(
         BloodrusherDbContext db, IPhoneVerificationProvider provider, ITokenIssuer issuer, DateTimeOffset now) =>
         new(db, provider, issuer, new FixedTimeProvider(now));
