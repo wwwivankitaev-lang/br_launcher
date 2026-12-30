@@ -20,6 +20,22 @@ permissions:
 jobs:
   build-and-test-api:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: bloodrusher_test
+          POSTGRES_USER: bloodrusher_test
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bloodrusher_test -d bloodrusher_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      BLOODRUSHER_TEST_CONNECTION_STRING: Host=localhost;Port=5432;Database=bloodrusher_test;Username=bloodrusher_test;Password=ci-only-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
