@@ -14,7 +14,7 @@ public static class AuthenticationEndpoints
         {
             try
             {
-                var result = await service.StartAsync(request.Phone, context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+                var result = await service.StartAsync(request.Phone, null, cancellationToken);
                 return Results.Ok(result);
             }
             catch (ArgumentException) { return Results.BadRequest(new { error = "Invalid phone number." }); }
@@ -29,7 +29,7 @@ public static class AuthenticationEndpoints
             try
             {
                 var result = await service.PollAsync(request.VerificationId,
-                    context.Connection.RemoteIpAddress?.ToString(), cancellationToken);
+                    request.SessionSecret, cancellationToken);
                 return result is null ? Results.Accepted(value: new { status = "pending" }) : Results.Ok(result);
             }
             catch (AuthenticationFlowException ex) { return Results.Problem(ex.Message, statusCode: ex.StatusCode); }
