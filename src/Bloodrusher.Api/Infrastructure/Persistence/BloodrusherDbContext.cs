@@ -25,6 +25,9 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.EmailNormalized).HasColumnName("email_normalized").HasMaxLength(254);
             entity.Property(x => x.EmailVerifiedAt).HasColumnName("email_verified_at");
             entity.Property(x => x.DisplayName).HasColumnName("display_name").HasMaxLength(32);
+            entity.Property(x => x.DisplayNameNormalized).HasColumnName("display_name_normalized").HasMaxLength(32);
+            entity.HasIndex(x => x.DisplayNameNormalized).HasDatabaseName("ix_accounts_display_name_normalized").IsUnique()
+                .HasFilter("\"display_name_normalized\" IS NOT NULL");
             entity.Property(x => x.IsActive).HasColumnName("is_active");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsConcurrencyToken();
