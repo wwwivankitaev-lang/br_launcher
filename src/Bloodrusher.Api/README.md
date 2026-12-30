@@ -2,27 +2,38 @@
 
 Initial .NET 8 backend scaffold. This project is intentionally not deployed and does not expose phone-verification endpoints yet.
 
-## FlashCall integration
+## Build
 
-The provider adapter implements the documented FlashCall REST contract:
-
-- `POST /api/v1/get-phone` with `token` and an E.164 phone number.
-- `GET /api/v1/status` with `token` and provider verification ID.
-- Provider statuses map to `Pending`, `Confirmed`, and `Expired`.
-
-Configure the project token only through the server environment variable `FLASHCALL_TOKEN`. Never commit it, return it to the launcher, or log outbound request URLs. FlashCall requires the token in the status query string, so HTTP request/URL logging for this named client must be disabled or redacted.
-
-## Important implementation boundary
-
-Before adding public verification endpoints, implement persistent verification-session ownership, rate limits, resend cooldowns, abuse controls, and an authenticated account flow. Do not trust a provider verification ID supplied by an arbitrary client. The API must look up the provider ID through a server-owned session record and only confirm the phone bound to that session.
-
-The current FlashCall contract has no webhook; status is polled. The adapter does not poll in a background loop: polling cadence and deadline belong to an application service so abandoned sessions can be stopped and provider load remains bounded.
-
-## Local development
+From repository root:
 
 ```bash
 dotnet restore src/Bloodrusher.Api/Bloodrusher.Api.csproj
-dotnet build src/Bloodrusher.Api/Bloodrusher.Api.csproj --no-restore
+dotnet build src/Bloodrusher.Api/Bloodrusher.Api.csproj --configuration Release --no-restore
 ```
 
-Set `FLASHCALL_TOKEN` in the local process environment only when performing a controlled integration test. The repository intentionally contains no real credentials.
+Docker build from repository root:
+
+```bash
+docker build -f src/Bloodrusher.Api/Dockerfile -t bloodrusher-api:local .
+```
+
+## Configuration
+
+- `ConnectionStrings__Bloodrusher`: PostgreSQL connection string, supplied only at runtime.
+- `FLASHCALL_TOKEN`: FlashCall project key, supplied only at runtime.
+- FlashCall base URL and timeout are non-secret values in appsettings.
+
+Never commit credentials, place them in the launcher, or print them in logs. FlashCall requires the token in the status query string; therefore HTTP request URL logging for this named client must remain disabled or redact the token-bearing query.
+
+## FlashCall adapter contract
+
+- `POST /api/v1/get-phone` with `token` and an E.164 phone number.
+- `GET /api/v1/status` with `token` and provider verification ID.
+- The create response's destination number is the JSON `phone` property.
+- Provider statuses map to `Pending`, `Confirmed`, and `Expired`.
+
+## Security boundary
+
+No public verification endpoints are enabled yet. Before enabling them, implement server-owned verification-session records, owner/purpose binding, per-IP/per-number/per-account rate limits, resend cooldowns, expiry enforcement, abuse controls, and an authenticated account flow. Never accept a raw provider verification ID from a client. The client must use an opaque Bloodrusher session ID and the server must resolve it to the provider record.
+
+FlashCall has no webhook at present; status is polled. Polling cadence and deadline belong to an application service so abandoned sessions can be stopped and provider load remains bounded.
