@@ -5,6 +5,7 @@ using Bloodrusher.Api.Infrastructure.Persistence;
 using Bloodrusher.Api.Infrastructure.Security;
 using Bloodrusher.Api.Integrations.FlashCall;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
@@ -42,11 +43,20 @@ builder.Services
     .Bind(builder.Configuration.GetSection(FlashCallOptions.SectionName))
     .Configure(options => options.Token = builder.Configuration["FLASHCALL_TOKEN"]);
 
+var configuredSigningKey = builder.Configuration["AUTH_SIGNING_KEY"];
+if (string.IsNullOrWhiteSpace(configuredSigningKey) && builder.Environment.IsDevelopment())
+    configuredSigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+
 builder.Services
     .AddOptions<TokenOptions>()
     .Bind(builder.Configuration.GetSection(TokenOptions.SectionName))
-    .Configure(options => options.SigningKey = builder.Configuration["AUTH_SIGNING_KEY"] ?? string.Empty)
-    ;
+    .Configure(options => options.SigningKey = configuredSigningKey ?? string.Empty)
+    .Validate(options =>
+    {
+        try { options.Validate(); return true; }
+        catch (InvalidOperationException) { return false; }
+    }, "Authentication token configuration is invalid.")
+    .ValidateOnStart();
 
 builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -75,14 +85,15 @@ if (!string.IsNullOrWhiteSpace(signingKey))
                 RequireSignedTokens = true,
                 ClockSkew = TimeSpan.FromSeconds(30)
             };
-        });
-    builder.Services.AddAuthorization();
-}
-else
+    });
+builder.Services.AddAuthorization();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
-    // Development can start without auth secrets, but no authenticated routes are enabled.
-    builder.Services.AddAuthorization();
-}
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownProxies.Add(System.Net.IPAddress.Loopback);
+    options.KnownProxies.Add(System.Net.IPAddress.IPv6Loopback);
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
 if (!string.IsNullOrWhiteSpace(connectionString))
@@ -110,6 +121,7 @@ builder.Services.AddHttpClient<IPhoneVerificationProvider, FlashCallProvider>((s
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
