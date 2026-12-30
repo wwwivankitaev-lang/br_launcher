@@ -68,12 +68,12 @@
 ## Этап 2. Account и Profile
 - [x] GET текущего профиля.
 - [x] PUT профиля с optimistic concurrency (stale write → 409).
-- [ ] Уникальный display name и правила нормализации.
+- [x] Уникальный display name без учёта регистра через DB unique index и миграцию.
 - [ ] Привязка/подтверждение email.
 - [ ] Смена телефона через отдельную verification purpose.
 - [ ] Деактивация/удаление аккаунта и политика удаления данных.
 - [ ] Просмотр активных сессий/устройств и отзыв.
-- [x] Тесты ownership/concurrency для profile update (PostgreSQL CI).\n- [ ] Тесты enumeration и полного lifecycle email/phone.
+- [x] Тесты ownership/concurrency и конфликтов уникальности display name (PostgreSQL CI).\n- [ ] Тесты enumeration и полного lifecycle email/phone.
 
 ## Этап 3. Characters и Skins
 - [ ] Character CRUD и лимиты персонажей.
