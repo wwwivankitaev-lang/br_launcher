@@ -50,7 +50,7 @@ public sealed class PhoneVerificationSession
     public PhoneVerificationState State { get; private set; }
     public string? ProviderVerificationId { get; private set; }
     public string? ProviderCallTo { get; private set; }
-    public string? SessionSecretHash { get; private set; }
+    public string SessionSecretHash { get; private set; } = null!;
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public DateTimeOffset? ConfirmedAt { get; private set; }
