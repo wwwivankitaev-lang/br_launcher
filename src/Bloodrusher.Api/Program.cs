@@ -1,6 +1,7 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Bloodrusher.Api.Application.Authentication;
+using Bloodrusher.Api.Application.Accounts;
 using Bloodrusher.Api.Infrastructure.Persistence;
 using Bloodrusher.Api.Infrastructure.Security;
 using Bloodrusher.Api.Integrations.FlashCall;
@@ -103,6 +104,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddSingleton<ITokenIssuer, TokenIssuer>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<AuthenticationService>();
+builder.Services.AddScoped<AccountService>();
 
 var connectionString = builder.Configuration.GetConnectionString("Bloodrusher");
 if (!builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(connectionString))
@@ -144,6 +146,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapAuthenticationEndpoints();
+app.MapAccountEndpoints();
 app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
 app.MapHealthChecks("/health/ready");
 app.MapGet("/", () => Results.Ok(new
