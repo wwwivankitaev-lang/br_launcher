@@ -68,5 +68,5 @@ public sealed class PhoneVerificationSessionTests
 
     private static PhoneVerificationSession CreateSession() =>
         new(Guid.NewGuid(), "+79161234567", PhoneVerificationPurpose.Registration,
-            CreatedAt, CreatedAt.AddMinutes(1), "test-fingerprint");
+            CreatedAt, CreatedAt.AddMinutes(1), new string('A', 64));
 }
