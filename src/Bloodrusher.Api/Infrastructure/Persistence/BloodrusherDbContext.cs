@@ -43,7 +43,7 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.Property(x => x.State).HasColumnName("state").IsConcurrencyToken();
             entity.Property(x => x.ProviderVerificationId).HasColumnName("provider_verification_id").HasMaxLength(128);
             entity.Property(x => x.ProviderCallTo).HasColumnName("provider_call_to").HasMaxLength(32);
-            entity.Property(x => x.RequesterFingerprint).HasColumnName("requester_fingerprint").HasMaxLength(128).IsRequired();
+            entity.Property(x => x.SessionSecretHash).HasColumnName("session_secret_hash").HasMaxLength(128).IsRequired();
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.ExpiresAt).HasColumnName("expires_at");
             entity.Property(x => x.ConfirmedAt).HasColumnName("confirmed_at");
