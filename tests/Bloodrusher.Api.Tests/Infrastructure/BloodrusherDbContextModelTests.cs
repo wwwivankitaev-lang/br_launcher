@@ -19,6 +19,7 @@ public sealed class BloodrusherDbContextModelTests
         AssertColumn<Account>(model, "accounts", nameof(Account.Id), "id");
         AssertColumn<Account>(model, "accounts", nameof(Account.PhoneE164), "phone_e164");
         AssertColumn<Account>(model, "accounts", nameof(Account.CreatedAt), "created_at");
+        AssertColumn<Account>(model, "accounts", nameof(Account.DisplayNameNormalized), "display_name_normalized");
         AssertColumn<PhoneVerificationSession>(model, "phone_verification_sessions",
             nameof(PhoneVerificationSession.SessionSecretHash), "session_secret_hash");
         AssertColumn<PhoneVerificationSession>(model, "phone_verification_sessions",
