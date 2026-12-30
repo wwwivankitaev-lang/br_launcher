@@ -35,8 +35,9 @@ FlashCall requires the token in the status query string. HTTP request URL loggin
 ## Account profile API
 
 - `GET /api/v1/account/profile` — returns the authenticated account profile.
-- `PUT /api/v1/account/profile` — updates the display name. The request must include the `expectedUpdatedAt` value returned by the latest profile read; stale writes return HTTP 409.
+- `PUT /api/v1/account/profile` — updates the display name; display names are unique without regard to case. The request must include the `expectedUpdatedAt` value returned by the latest profile read; stale writes return HTTP 409.
 - `POST /api/v1/auth/revoke-all` — revokes all refresh sessions for the authenticated account.
+- `POST /api/v1/account/phone/change/start` — starts a verified phone-number change for the authenticated account. Complete it using the existing `POST /api/v1/auth/phone/poll` flow and its returned session secret.
 
 ## Current authentication API
 
