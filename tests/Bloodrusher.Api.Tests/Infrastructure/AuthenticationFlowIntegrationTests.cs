@@ -10,7 +10,7 @@ namespace Bloodrusher.Api.Tests.Infrastructure;
 public sealed class AuthenticationFlowIntegrationTests
 {
     [Fact]
-    public async Task ConfirmedPhone_CreatesAccount_RotatesRefresh_AndDetectsReplay()
+    public async Task ConfirmedPhone_CreatesAccount_RotatesRefresh_AndDetectsReplayAcrossRequests()
     {
         var connectionString = Environment.GetEnvironmentVariable("BLOODRUSHER_TEST_CONNECTION_STRING");
         Assert.False(string.IsNullOrWhiteSpace(connectionString));
@@ -18,8 +18,8 @@ public sealed class AuthenticationFlowIntegrationTests
         var options = new DbContextOptionsBuilder<BloodrusherDbContext>()
             .UseNpgsql(connectionString)
             .Options;
-        await using var db = new BloodrusherDbContext(options);
-        await db.Database.MigrateAsync();
+        await using (var migrationContext = new BloodrusherDbContext(options))
+            await migrationContext.Database.MigrateAsync();
 
         var now = new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero);
         var provider = new StubPhoneProvider();
@@ -31,29 +31,72 @@ public sealed class AuthenticationFlowIntegrationTests
             AccessTokenLifetimeMinutes = 10,
             RefreshTokenLifetimeDays = 30
         }));
-        var service = new AuthenticationService(db, provider, issuer, new FixedTimeProvider(now));
 
         var phone = "+1" + Random.Shared.Next(1000000000, 1999999999).ToString();
-        var started = await service.StartAsync(phone, CancellationToken.None);
+        StartPhoneVerificationResponse started;
+        await using (var startContext = new BloodrusherDbContext(options))
+            started = await CreateService(startContext, provider, issuer, now)
+                .StartAsync(phone, CancellationToken.None);
+
         Assert.NotEqual(Guid.Empty, started.VerificationId);
         Assert.False(string.IsNullOrWhiteSpace(started.SessionSecret));
 
-        var authenticated = await service.PollAsync(started.VerificationId, started.SessionSecret, CancellationToken.None);
-        Assert.NotNull(authenticated);
-        Assert.NotEqual(Guid.Empty, authenticated!.AccountId);
+        await using (var wrongSecretContext = new BloodrusherDbContext(options))
+        {
+            var wrongSecretService = CreateService(wrongSecretContext, provider, issuer, now);
+            await Assert.ThrowsAsync<AuthenticationFlowException>(() =>
+                wrongSecretService.PollAsync(started.VerificationId, "wrong-secret", CancellationToken.None));
+        }
 
-        var rotated = await service.RefreshAsync(authenticated.RefreshToken, CancellationToken.None);
+        AuthTokenResponse authenticated;
+        await using (var pollContext = new BloodrusherDbContext(options))
+        {
+            authenticated = (await CreateService(pollContext, provider, issuer, now)
+                .PollAsync(started.VerificationId, started.SessionSecret, CancellationToken.None))!;
+        }
+
+        Assert.NotNull(authenticated);
+        Assert.NotEqual(Guid.Empty, authenticated.AccountId);
+
+        AuthTokenResponse rotated;
+        await using (var refreshContext = new BloodrusherDbContext(options))
+        {
+            rotated = await CreateService(refreshContext, provider, issuer, now)
+                .RefreshAsync(authenticated.RefreshToken, CancellationToken.None);
+        }
+
         Assert.Equal(authenticated.AccountId, rotated.AccountId);
         Assert.NotEqual(authenticated.RefreshToken, rotated.RefreshToken);
 
-        await Assert.ThrowsAsync<AuthenticationFlowException>(() =>
-            service.RefreshAsync(authenticated.RefreshToken, CancellationToken.None));
+        await using (var replayContext = new BloodrusherDbContext(options))
+        {
+            await Assert.ThrowsAsync<AuthenticationFlowException>(() =>
+                CreateService(replayContext, provider, issuer, now)
+                    .RefreshAsync(authenticated.RefreshToken, CancellationToken.None));
+        }
 
-        await Assert.ThrowsAsync<AuthenticationFlowException>(() =>
-            service.RefreshAsync(rotated.RefreshToken, CancellationToken.None));
+        await using (var verificationContext = new BloodrusherDbContext(options))
+        {
+            var rotatedHash = issuer.HashRefreshToken(rotated.RefreshToken);
+            var storedReplacement = await verificationContext.RefreshSessions.AsNoTracking()
+                .SingleAsync(x => x.TokenHash == rotatedHash);
+            Assert.NotNull(storedReplacement.RevokedAt);
+        }
 
-        Assert.Equal(1, await db.Accounts.CountAsync(x => x.PhoneE164 == phone));
+        await using (var revokedContext = new BloodrusherDbContext(options))
+        {
+            await Assert.ThrowsAsync<AuthenticationFlowException>(() =>
+                CreateService(revokedContext, provider, issuer, now)
+                    .RefreshAsync(rotated.RefreshToken, CancellationToken.None));
+        }
+
+        await using (var assertionContext = new BloodrusherDbContext(options))
+            Assert.Equal(1, await assertionContext.Accounts.CountAsync(x => x.PhoneE164 == phone));
     }
+
+    private static AuthenticationService CreateService(
+        BloodrusherDbContext db, IPhoneVerificationProvider provider, ITokenIssuer issuer, DateTimeOffset now) =>
+        new(db, provider, issuer, new FixedTimeProvider(now));
 
     private sealed class StubPhoneProvider : IPhoneVerificationProvider
     {
