@@ -45,6 +45,10 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
         {
             throw new CharacterFlowException("A character with this name already exists.", 409);
         }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.SerializationFailure })
+        {
+            throw new CharacterFlowException("Character list changed concurrently. Retry the request.", 409);
+        }
         catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.SerializationFailure)
         {
             throw new CharacterFlowException("Character list changed concurrently. Retry the request.", 409);
@@ -134,9 +138,11 @@ public sealed class CharacterService(BloodrusherDbContext db, TimeProvider timeP
                 .Where(x => x.AccountId == accountId && x.Id != characterId)
                 .OrderBy(x => x.CreatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
+            await db.Characters
+                .Where(x => x.Id == characterId && x.AccountId == accountId && x.IsActive)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.IsActive, false), cancellationToken);
             if (replacement is not null)
                 replacement.SetActive(true, timeProvider.GetUtcNow());
-            character.SetActive(false, timeProvider.GetUtcNow());
         }
 
         db.Characters.Remove(character);
