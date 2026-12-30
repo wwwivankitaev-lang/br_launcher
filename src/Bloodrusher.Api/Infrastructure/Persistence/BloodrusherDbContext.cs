@@ -1,4 +1,5 @@
 using Bloodrusher.Api.Domain.Accounts;
+using Bloodrusher.Api.Domain.Characters;
 using Microsoft.EntityFrameworkCore;
 
 namespace Bloodrusher.Api.Infrastructure.Persistence;
@@ -9,6 +10,7 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<PhoneVerificationSession> PhoneVerificationSessions => Set<PhoneVerificationSession>();
     public DbSet<RefreshSession> RefreshSessions => Set<RefreshSession>();
+    public DbSet<Character> Characters => Set<Character>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -57,6 +59,27 @@ public sealed class BloodrusherDbContext(DbContextOptions<BloodrusherDbContext> 
             entity.HasIndex(x => x.AccountId).HasDatabaseName("ix_phone_verification_sessions_account_id");
             entity.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Character>(entity =>
+        {
+            entity.ToTable("characters");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.AccountId).HasColumnName("account_id");
+            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(24).IsRequired();
+            entity.Property(x => x.NameNormalized).HasColumnName("name_normalized").HasMaxLength(24).IsRequired();
+            entity.Property(x => x.SkinId).HasColumnName("skin_id");
+            entity.Property(x => x.IsActive).HasColumnName("is_active");
+            entity.Property(x => x.CreatedAt).HasColumnName("created_at");
+            entity.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsConcurrencyToken();
+            entity.HasIndex(x => new { x.AccountId, x.NameNormalized })
+                .HasDatabaseName("ix_characters_account_id_name_normalized").IsUnique();
+            entity.HasIndex(x => x.AccountId)
+                .HasDatabaseName("ix_characters_one_active_per_account").IsUnique()
+                .HasFilter("\"is_active\" = TRUE");
+            entity.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RefreshSession>(entity =>
