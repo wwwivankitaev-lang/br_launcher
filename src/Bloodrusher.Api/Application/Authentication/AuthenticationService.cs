@@ -163,6 +163,23 @@ public sealed class AuthenticationService(
         }
         catch (DbUpdateConcurrencyException)
         {
+            await transaction.RollbackAsync(cancellationToken);
+            db.ChangeTracker.Clear();
+
+            // A concurrent request may have won the rotation. Re-read the committed
+            // state in a fresh transaction and revoke every still-active descendant.
+            await using var replayTransaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var replayed = await db.RefreshSessions.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.TokenHash == hash, cancellationToken);
+            if (replayed?.RevokedAt is not null)
+            {
+                await db.RefreshSessions
+                    .Where(x => x.AccountId == replayed.AccountId &&
+                                x.FamilyId == replayed.FamilyId &&
+                                x.RevokedAt == null)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), cancellationToken);
+            }
+            await replayTransaction.CommitAsync(cancellationToken);
             throw new AuthenticationFlowException("Refresh token was already used. Please sign in again.", 401);
         }
         await transaction.CommitAsync(cancellationToken);
@@ -181,6 +198,17 @@ public sealed class AuthenticationService(
         if (session is null || session.RevokedAt is not null) return;
         session.Revoke(timeProvider.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task RevokeAllAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        if (accountId == Guid.Empty)
+            throw new AuthenticationFlowException("Invalid account.", 401);
+
+        var now = timeProvider.GetUtcNow();
+        await db.RefreshSessions
+            .Where(x => x.AccountId == accountId && x.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.RevokedAt, now), cancellationToken);
     }
 
     private static string HashFingerprint(string value)
