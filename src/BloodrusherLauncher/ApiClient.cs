@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 namespace BloodrusherLauncher;
 
 public sealed record AuthTokens(string AccessToken, string RefreshToken, int ExpiresIn, string? RecoveryKey = null);
+internal sealed record FlashCallRequest(string VerificationId, string CallNumber, int ExpiresIn);
 internal sealed record AccountInfo(int Id, string Username, string? Phone);
 
 internal sealed class BloodrusherApiClient : IDisposable
@@ -16,33 +17,35 @@ internal sealed class BloodrusherApiClient : IDisposable
     private readonly HttpClient http = new() { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(20) };
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public async Task<(bool Ok, string Message, string? VerificationId)> RequestPhoneVerificationAsync(string phone, string purpose = "registration", CancellationToken ct = default)
+    public async Task<(FlashCallRequest? Request, string Message)> RequestPhoneVerificationAsync(string phone, string purpose = "registration", CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/phone-verification/request",
             new { phone, purpose }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
         var json = Parse(body);
-        var id = FindString(json, "verification_id", "verificationId", "id");
-        return id is null
-            ? (false, "Сервер принял запрос, но не вернул идентификатор проверки. Нужна проверка ответа API.", null)
-            : (true, "Запрос FlashCall отправлен. Дождитесь звонка и нажмите «Проверить подтверждение».", id);
+        var id = FindString(json, "verification_id", "verificationId");
+        var callNumber = FindString(json, "call_number", "callNumber");
+        var expiresIn = FindInt(json, "expires_in", "expiresIn");
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(callNumber) || expiresIn is null or <= 0)
+            return (null, "API вернул неполные данные FlashCall. Регистрация остановлена: сервер должен вернуть verification_id, call_number и expires_in.");
+        return (new FlashCallRequest(id, callNumber, expiresIn.Value), "Ожидаем звонок для подтверждения номера.");
     }
 
-    public async Task<(bool Verified, string Message)> CheckPhoneVerificationAsync(string verificationId, CancellationToken ct = default)
+    public async Task<bool> CheckPhoneVerificationAsync(string verificationId, CancellationToken ct = default)
     {
-        using var response = await PostAsync("api/v1/auth/phone-verification/status", new { verification_id = verificationId }, null, ct);
+        using var response = await PostAsync("api/v1/auth/phone-verification/status",
+            new { verification_id = verificationId }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode));
+        if (!response.IsSuccessStatusCode) return false;
         var json = Parse(body);
-        var verified = FindBool(json, "verified", "is_verified", "confirmed", "success");
-        var state = FindString(json, "status", "state", "result");
-        if (verified == true || (state?.Equals("verified", StringComparison.OrdinalIgnoreCase) == true) ||
-            (state?.Equals("confirmed", StringComparison.OrdinalIgnoreCase) == true))
-            return (true, "Номер подтверждён.");
-        if (verified == false || state is not null)
-            return (false, "Подтверждение пока не получено. Если звонок уже был, повторите проверку.");
-        return (false, "Сервер вернул неизвестный формат статуса проверки. Нужна сверка контракта ответа.");
+        var responseId = FindString(json, "verification_id", "verificationId");
+        if (!string.Equals(responseId, verificationId, StringComparison.Ordinal))
+            return false;
+        var verified = FindBool(json, "verified", "is_verified", "confirmed");
+        var state = FindString(json, "status", "state");
+        return verified == true || state?.Equals("verified", StringComparison.OrdinalIgnoreCase) == true ||
+            state?.Equals("confirmed", StringComparison.OrdinalIgnoreCase) == true;
     }
 
     public async Task<(AuthTokens? Tokens, string Message)> RegisterAsync(string phone, string username, string password, string verificationId, CancellationToken ct = default)
@@ -199,7 +202,7 @@ internal sealed class BloodrusherApiClient : IDisposable
         return null;
     }
 
-    private static bool? FindBool(JsonNode? node, params string[] names)
+    private static int? FindInt(JsonNode? node, params string[] names)\n    {\n        if (node is not JsonObject obj) return null;\n        foreach (var name in names)\n            if (obj[name] is JsonValue value && value.TryGetValue<int>(out var number)) return number;\n        return null;\n    }\n\n    private static bool? FindBool(JsonNode? node, params string[] names)
     {
         if (node is not JsonObject obj) return null;
         foreach (var name in names)
