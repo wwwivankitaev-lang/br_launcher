@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 
 namespace BloodrusherLauncher;
 
-internal sealed record AuthTokens(string AccessToken, string RefreshToken, int ExpiresIn, string? RecoveryKey = null);
+public sealed record AuthTokens(string AccessToken, string RefreshToken, int ExpiresIn, string? RecoveryKey = null);
 internal sealed record AccountInfo(int Id, string Username, string? Phone);
 
 internal sealed class BloodrusherApiClient : IDisposable
@@ -159,7 +159,7 @@ internal sealed class BloodrusherApiClient : IDisposable
         var access = FindString(json, "access_token");
         var refresh = FindString(json, "refresh_token");
         if (string.IsNullOrWhiteSpace(access) || string.IsNullOrWhiteSpace(refresh)) return null;
-        return new AuthTokens(access, refresh, (int?)json["expires_in"] ?? 900);
+        return new AuthTokens(access, refresh, (int?)json["expires_in"] ?? 900, FindString(json, "recovery_key"));
     }
 
     private static string? FindString(JsonNode? node, params string[] names)
