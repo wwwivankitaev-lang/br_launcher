@@ -127,11 +127,112 @@ internal static class Program
         Equal("access-token", confirmed.Tokens!.AccessToken, "password reset access token");
     }
 
+    private static async Task CheckAccountOwnedCharacterContractsAsync()
+    {
+        const string characterId = "0123456789abcdef0123456789abcdef";
+        var skin = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4 };
+        var skinBase64 = Convert.ToBase64String(skin);
+        var calls = new List<string>();
+
+        using var api = new BloodrusherApiClient(new BridgeResponseHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? "";
+            calls.Add(request.Method.Method + " " + path);
+
+            if (request.Headers.Authorization?.Parameter != "test-access")
+                throw new InvalidOperationException("Character requests must carry the active account access token.");
+
+            if (request.Method == HttpMethod.Get && path.EndsWith("/users/me/characters", StringComparison.Ordinal))
+            {
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new System.Net.Http.StringContent(
+                        "{\"active_character_id\":\"" + characterId + "\",\"characters\":[{\"id\":\"" + characterId +
+                        "\",\"name\":\"TestHero\",\"model_type\":\"slim\",\"is_active\":true,\"has_skin\":true,\"skin_png_base64\":\"" +
+                        skinBase64 + "\",\"created_at\":\"2027-01-02T10:00:00+00:00\",\"updated_at\":\"2027-01-02T10:00:00+00:00\"}]}")
+                };
+            }
+
+            if (request.Method == HttpMethod.Post && path.EndsWith("/users/me/characters", StringComparison.Ordinal))
+            {
+                var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                if (!body.Contains("\"name\":\"NewHero\"", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Create character request must send the requested name.");
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Created)
+                {
+                    Content = new System.Net.Http.StringContent(
+                        "{\"id\":\"fedcba9876543210fedcba9876543210\",\"name\":\"NewHero\",\"model_type\":\"classic\",\"is_active\":true,\"has_skin\":false,\"skin_png_base64\":null,\"created_at\":\"2027-01-02T10:00:00+00:00\",\"updated_at\":\"2027-01-02T10:00:00+00:00\"}")
+                };
+            }
+
+            if (request.Method == HttpMethod.Post && path.EndsWith("/activate", StringComparison.Ordinal))
+            {
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new System.Net.Http.StringContent("{\"active_character_id\":\"" + characterId + "\"}")
+                };
+            }
+
+            if (request.Method == HttpMethod.Delete && path.EndsWith("/users/me/characters/" + characterId, StringComparison.Ordinal))
+            {
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new System.Net.Http.StringContent("{\"deleted\":true,\"active_character_id\":null}")
+                };
+            }
+
+            if (request.Method == HttpMethod.Put && path.EndsWith("/skin", StringComparison.Ordinal))
+            {
+                if (request.Content?.Headers.ContentType?.MediaType != "image/png")
+                    throw new InvalidOperationException("Skin upload must use image/png.");
+                var uploadedBytes = request.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                if (!uploadedBytes.SequenceEqual(skin))
+                    throw new InvalidOperationException("Skin upload must preserve PNG bytes.");
+                if (!request.RequestUri!.Query.Contains("model_type=slim", StringComparison.Ordinal))
+                    throw new InvalidOperationException("Skin upload must preserve the player model type.");
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new System.Net.Http.StringContent(
+                        "{\"id\":\"" + characterId + "\",\"name\":\"TestHero\",\"model_type\":\"slim\",\"is_active\":true,\"has_skin\":true,\"skin_png_base64\":\"" +
+                        skinBase64 + "\",\"created_at\":\"2027-01-02T10:00:00+00:00\",\"updated_at\":\"2027-01-02T10:00:00+00:00\"}")
+                };
+            }
+
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        }));
+
+        var list = await api.GetCharactersAsync("test-access");
+        Equal(true, list.Data is not null, "account character list returned");
+        Equal(characterId, list.Data!.ActiveCharacterId, "active character belongs to account");
+        Equal(1, list.Data.Characters.Count, "account character count");
+        Equal("TestHero", list.Data.Characters[0].Name, "server character name");
+        Equal("slim", list.Data.Characters[0].ModelType, "server model type");
+        Equal(true, list.Data.Characters[0].IsActive, "server active flag");
+        Equal(true, list.Data.Characters[0].SkinPng!.SequenceEqual(skin), "skin bytes downloaded from server");
+
+        var created = await api.CreateCharacterAsync("test-access", "NewHero");
+        Equal("NewHero", created.Character!.Name, "created character response");
+        Equal(true, created.Character.IsActive, "new server character active");
+
+        var activated = await api.ActivateCharacterAsync("test-access", characterId);
+        Equal(characterId, activated.ActiveCharacterId, "server character activation");
+
+        var deleted = await api.DeleteCharacterAsync("test-access", characterId);
+        Equal(true, deleted.Deleted, "server character deletion");
+        Equal<string?>(null, deleted.ActiveCharacterId, "empty account after last character deletion");
+
+        var uploaded = await api.UploadCharacterSkinAsync("test-access", characterId, skin, "slim");
+        Equal(true, uploaded.Character is not null, "server skin upload response");
+        Equal(true, uploaded.Character!.SkinPng!.SequenceEqual(skin), "uploaded skin is returned from server");
+        Equal(true, calls.Count == 5, "all account character endpoints invoked");
+    }
+
     [STAThread]
     private static void Main()
     {
         CheckBridgeFlashCallCompatibilityAsync().GetAwaiter().GetResult();
         CheckInlineRecoveryContractsAsync().GetAwaiter().GetResult();
+        CheckAccountOwnedCharacterContractsAsync().GetAwaiter().GetResult();
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");

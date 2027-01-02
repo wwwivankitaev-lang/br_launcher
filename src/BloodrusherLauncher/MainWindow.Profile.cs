@@ -33,7 +33,7 @@ public partial class MainWindow : Window
         var columns = TwoColumns(1.08, .92);
         columns.Tag = "FillRemainingSpace";
 
-        EnsureLocalCharactersLoaded();
+        EnsureCharactersLoaded();
         var character = new StackPanel { HorizontalAlignment = HorizontalAlignment.Stretch };
         character.Children.Add(T("ИГРОВОЙ ПЕРСОНАЖ", 9, false, "#FFB8ADB5"));
         character.Children.Add(BuildMinecraftCharacterPreview());
@@ -223,7 +223,7 @@ public partial class MainWindow : Window
 
     private string GetPreparedProfileSkinKey(BitmapSource source)
     {
-        var characterId = ActiveLocalCharacter?.Id ?? "empty-profile";
+        var characterId = ActiveAccountCharacter?.Id ?? "empty-profile";
         return characterId + "|" + GetSkinContentKey(source);
     }
 
@@ -409,7 +409,7 @@ public partial class MainWindow : Window
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            EnsureLocalCharactersLoaded();
+            EnsureCharactersLoaded();
             var skin = GetCurrentProfileSkin();
             var key = GetPreparedProfileSkinKey(skin);
             var skinTask = GetPreparedProfileSkinTask(skin, key);

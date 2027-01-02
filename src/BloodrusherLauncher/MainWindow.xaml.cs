@@ -125,6 +125,7 @@ public partial class MainWindow : Window
             profileSkinViewerRefreshOperation = null;
             CancelProfilePreviewPreparation();
             DisposeProfileSkinPreviewCache();
+            DisposeCharacterData();
             SuspendAmbientEffects();
         };
         Navigate("Главная");
