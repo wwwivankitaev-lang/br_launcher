@@ -48,6 +48,10 @@ public partial class MainWindow : Window
 
         var right = S(T("Статистика персонажа", 15, true));
         var statGrid = ResponsiveGrid(2, 2, 1);
+        // Keep the four statistic tiles compact; the security center below receives
+        // the remaining vertical space in the profile's adaptive right column.
+        statGrid.Height = 280;
+        statGrid.VerticalAlignment = VerticalAlignment.Top;
         foreach (var st in new[] { ("Время в игре", "127 ч. 34 мин."), ("Дни на сервере", "48 дней"),
             ("Достижения", "24 / 68"), ("Уровень", "42") })
             statGrid.Children.Add(C(S(T(st.Item1, 9, false, "#FFB8ADB5"), T(st.Item2, 15, true)), new Thickness(9)));
