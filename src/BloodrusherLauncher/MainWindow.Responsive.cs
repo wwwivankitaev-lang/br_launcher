@@ -138,11 +138,16 @@ private void UpdateResponsiveLayout()
 
             if (homeStatusGrid != null)
             {
+                // The selector uses a fixed-height overlay Canvas. Stretching only
+                // the Play button and server panel made them taller than the selector.
+                // Keep all three top-row surfaces on one shared baseline and height.
+                homeStatusGrid.Height = 68;
                 foreach (var child in homeStatusGrid.Children.OfType<FrameworkElement>())
-                    child.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
-                if (homeStatusGrid.Children.Count > 1 && homeStatusGrid.Children[1] is UniformGrid stats)
-                    foreach (var stat in stats.Children.OfType<FrameworkElement>())
-                        stat.MinHeight = Math.Clamp(availableHeight * .09, 66, 96);
+                {
+                    child.Height = 68;
+                    child.MinHeight = 68;
+                    child.VerticalAlignment = VerticalAlignment.Center;
+                }
             }
 
             foreach (var card in homeModesGrid?.Children.OfType<Border>() ?? Enumerable.Empty<Border>())
