@@ -20,13 +20,6 @@ public partial class AuthWindow : Window
         RecoveryPrimaryPhone
     }
 
-    private enum RecoveryMethod
-    {
-        None,
-        RecoveryKey,
-        TrustedPhone
-    }
-
     private enum PasswordFlow
     {
         PasswordReset,
@@ -42,10 +35,8 @@ public partial class AuthWindow : Window
     private bool mustAcknowledgeRecoveryKey;
     private int recoveryKeySeconds;
     private VerificationFlow activeVerificationFlow;
-    private RecoveryMethod recoveryMethod;
     private PasswordFlow passwordFlow;
 
-    private string? activeVerificationId;
     private string? resetVerificationId;
     private string? recoveryPrimaryVerificationId;
     private string? recoveryToken;
@@ -260,7 +251,7 @@ public partial class AuthWindow : Window
         }
     }
 
-    private async void PasswordReset_Click(object sender, RoutedEventArgs e)
+    private void PasswordReset_Click(object sender, RoutedEventArgs e)
     {
         ResetPhoneBox.Clear();
         ShowPanel(PasswordResetStartPanel, "Сброс пароля", "Укажи основной номер телефона, привязанный к аккаунту.",
@@ -331,7 +322,6 @@ public partial class AuthWindow : Window
                 return;
             }
 
-            recoveryMethod = RecoveryMethod.RecoveryKey;
             recoveryToken = response.RecoveryToken;
             recoveryPrimaryVerificationId = null;
             RecoveryPrimaryPhoneBox.Clear();
@@ -441,7 +431,6 @@ public partial class AuthWindow : Window
         verificationLifetime?.Cancel();
         verificationLifetime?.Dispose();
 
-        activeVerificationId = request.VerificationId;
         activeVerificationFlow = flow;
         var lifetime = new CancellationTokenSource();
         verificationLifetime = lifetime;
@@ -601,7 +590,6 @@ public partial class AuthWindow : Window
                         return;
                     }
 
-                    recoveryMethod = RecoveryMethod.TrustedPhone;
                     recoveryToken = trusted.RecoveryToken;
                     recoveryPrimaryVerificationId = null;
                     RecoveryPrimaryPhoneBox.Clear();
