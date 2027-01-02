@@ -28,7 +28,7 @@ public partial class RecoveryWindow : Window
 
  private async void ResetRequest_Click(object sender, RoutedEventArgs e)
  {
-  var phone = ResetPhoneBox.Text.Trim();
+  var phone = NormalizePhone(ResetPhoneBox.Text);
   if (!ValidPhone(phone)) { Status("Введите номер в формате +79991234567.", false); return; }
   try
   {
@@ -87,7 +87,7 @@ public partial class RecoveryWindow : Window
  private async void RecoveryRequest_Click(object sender, RoutedEventArgs e)
  {
   if (recoveryToken is null) return;
-  var phone = RecoveryPhoneBox.Text.Trim();
+  var phone = NormalizePhone(RecoveryPhoneBox.Text);
   if (!ValidPhone(phone)) { Status("Введите новый номер в формате +79991234567.", false); return; }
   try
   {
@@ -166,7 +166,7 @@ public partial class RecoveryWindow : Window
  private async void TrustedPrimaryRequest_Click(object sender, RoutedEventArgs e)
  {
   if (trustedRecoveryToken is null) return;
-  var phone = TrustedNewPhoneBox.Text.Trim();
+  var phone = NormalizePhone(TrustedNewPhoneBox.Text);
   if (!ValidPhone(phone)) { Status("Введите новый номер в формате +79991234567.", false); return; }
   try
   {
@@ -214,7 +214,13 @@ public partial class RecoveryWindow : Window
   catch (Exception ex) { Status("Не удалось завершить восстановление: " + ex.Message, false); }
  }
 
- private static bool ValidPhone(string phone) => phone.Length == 12 && phone.StartsWith("+", StringComparison.Ordinal);
+ private static string NormalizePhone(string value) => new(value.Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
+
+ private static bool ValidPhone(string phone)
+ {
+  if (phone.Length is < 9 or > 16 || phone[0] != '+') return false;
+  return phone.Skip(1).All(char.IsDigit) && phone[1] != '0';
+ }
  private void Status(string message, bool good)
  {
   StatusText.Text = message;
