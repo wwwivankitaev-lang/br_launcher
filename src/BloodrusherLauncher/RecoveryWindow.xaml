@@ -39,7 +39,7 @@
      <TextBlock Text="BLOODRUSHER" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
      <TextBlock Text="  ACCOUNT RECOVERY" Foreground="#FF8F858D" FontSize="8" VerticalAlignment="Center"/>
     </StackPanel>
-    <Button Grid.Column="1" Content="×" Width="34" Height="26" Padding="0" Margin="0" Background="#FF24151B" Foreground="#FFFFA0A8" BorderBrush="#FF56303A" FontSize="15" Click="Close"/>
+    <Button Grid.Column="1" Content="×" Width="34" Height="26" Padding="0" Margin="0" Background="#FF24151B" Foreground="#FFFFA0A8" BorderBrush="#FF56303A" FontSize="15" Click="Close_Click"/>
    </Grid>
   </Border>
   <StackPanel Grid.Row="1" Margin="28,20,28,16">
