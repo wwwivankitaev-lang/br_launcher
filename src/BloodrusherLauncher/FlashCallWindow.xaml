@@ -8,11 +8,11 @@
  <Grid ClipToBounds="True">
   <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <Border Background="#F00B0B10" BorderBrush="#FF30232A" BorderThickness="0,0,0,1">
-   <StackPanel Orientation="Horizontal" Margin="16,0" VerticalAlignment="Center">
+   <Grid Margin="16,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <TextBlock Text="◢" Foreground="#FFE33D48" FontSize="19" FontWeight="Bold" Margin="0,0,8,0"/>
     <TextBlock Text="BLOODRUSHER" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
     <TextBlock Text="  PHONE VERIFICATION" Foreground="#FF8F858D" FontSize="8" VerticalAlignment="Center"/>
-   </StackPanel>
+   </StackPanel><Button Grid.Column="1" Content="×" Width="34" Height="26" Padding="0" Background="#FF24151B" Foreground="#FFFFA0A8" BorderBrush="#FF56303A" Click="Close_Click"/></Grid>
   </Border>
   <Grid Grid.Row="1" Margin="30,24,30,25">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
