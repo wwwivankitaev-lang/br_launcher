@@ -33,16 +33,16 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
      <StackPanel Margin="22">
       <TextBlock Text="СОЗДАНИЕ АККАУНТА" Foreground="#FFE34A59" FontSize="10" FontWeight="Bold" Margin="0,4,0,12"/>
-      <TextBlock Text="Основной номер телефона" Foreground="#FFB8ADB5"/>
-      <TextBox x:Name="PhoneBox" MaxLength="12" Text="+7"/>
-      <Button x:Name="RequestCallButton" Content="1. Запросить FlashCall" Click="RequestCall_Click"/>
-      <Button x:Name="CheckCallButton" Content="2. Проверить подтверждение" Click="CheckCall_Click" IsEnabled="False" Background="#FF29232A" BorderBrush="#FF49303A"/>
       <TextBlock Text="Имя пользователя" Foreground="#FFB8ADB5"/>
       <TextBox x:Name="UsernameBox" MaxLength="32"/>
       <TextBlock Text="Пароль (не менее 10 символов)" Foreground="#FFB8ADB5"/>
       <PasswordBox x:Name="RegisterPasswordBox"/>
-      <TextBlock Text="Резервный телефон можно добавить позже в настройках аккаунта. Он не используется для обычного входа." TextWrapping="Wrap" Foreground="#FF8F8790" FontSize="11" Margin="0,0,0,8"/>
-      <Button x:Name="RegisterButton" Content="Создать аккаунт" Click="Register_Click" Height="46" FontSize="15" IsEnabled="False"/>
+      <TextBlock Text="Повторите пароль" Foreground="#FFB8ADB5"/>
+      <PasswordBox x:Name="ConfirmPasswordBox"/>
+      <TextBlock Text="Основной номер телефона" Foreground="#FFB8ADB5"/>
+      <TextBox x:Name="PhoneBox" MaxLength="12" Text="+7"/>
+      <TextBlock Text="FlashCall будет запрошен только после проверки всех заполненных полей и нажатия кнопки ниже." TextWrapping="Wrap" Foreground="#FF8F8790" FontSize="11" Margin="0,0,0,8"/>
+      <Button x:Name="RegisterButton" Content="Создать аккаунт" Click="Register_Click" Height="46" FontSize="15"/>
      </StackPanel>
     </ScrollViewer>
    </TabItem>
