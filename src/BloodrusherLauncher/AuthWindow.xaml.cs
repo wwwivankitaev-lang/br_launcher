@@ -5,9 +5,13 @@ namespace BloodrusherLauncher;
 
 public partial class AuthWindow : Window
 {
+    private enum RegistrationStage { Editing, VerificationPending, PhoneVerified }
+
     private readonly BloodrusherApiClient api = new();
     private string? verificationId;
-    private bool phoneVerified;
+    private RegistrationStage registrationStage = RegistrationStage.Editing;
+    private bool isBusy;
+
     internal event Action<AuthTokens>? Authenticated;
 
     public AuthWindow()
@@ -29,6 +33,7 @@ public partial class AuthWindow : Window
         var password = LoginPasswordBox.Password;
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password))
         { SetStatus("Введите логин или телефон и пароль.", false); return; }
+
         SetBusy(true, "Проверяем данные аккаунта…");
         try
         {
@@ -40,67 +45,123 @@ public partial class AuthWindow : Window
         finally { SetBusy(false); }
     }
 
-    private async void RequestCall_Click(object sender, RoutedEventArgs e)
-    {
-        var phone = PhoneBox.Text.Trim();
-        if (phone.Length != 12 || !phone.StartsWith("+", StringComparison.Ordinal))
-        { SetStatus("Введите номер в международном формате, например +79991234567.", false); return; }
-        SetBusy(true, "Отправляем запрос подтверждения…");
-        try
-        {
-            var result = await api.RequestPhoneVerificationAsync(phone);
-            verificationId = result.VerificationId;
-            phoneVerified = false;
-            RegisterButton.IsEnabled = false;
-            CheckCallButton.IsEnabled = result.Ok;
-            SetStatus(result.Message, result.Ok);
-        }
-        catch (Exception ex) { SetStatus("Ошибка запроса FlashCall: " + ex.Message, false); }
-        finally { SetBusy(false); }
-    }
-
-    private async void CheckCall_Click(object sender, RoutedEventArgs e)
-    {
-        if (verificationId is null) return;
-        SetBusy(true, "Проверяем статус подтверждения…");
-        try
-        {
-            var result = await api.CheckPhoneVerificationAsync(verificationId);
-            phoneVerified = result.Verified;
-            RegisterButton.IsEnabled = phoneVerified;
-            SetStatus(result.Message, result.Verified);
-        }
-        catch (Exception ex) { SetStatus("Ошибка проверки: " + ex.Message, false); }
-        finally { SetBusy(false); }
-    }
-
+    // A single button drives the registration state machine:
+    // validate -> request FlashCall -> check verification -> create account.
     private async void Register_Click(object sender, RoutedEventArgs e)
     {
-        var phone = PhoneBox.Text.Trim();
+        if (isBusy) return;
+
         var username = UsernameBox.Text.Trim();
         var password = RegisterPasswordBox.Password;
-        if (!phoneVerified || verificationId is null) { SetStatus("Сначала подтвердите основной номер через FlashCall.", false); return; }
-        if (username.Length is < 3 or > 32) { SetStatus("Имя пользователя должно содержать от 3 до 32 символов.", false); return; }
-        if (password.Length < 10) { SetStatus("Пароль должен содержать не менее 10 символов.", false); return; }
-        SetBusy(true, "Создаём аккаунт…");
+        var confirmation = ConfirmPasswordBox.Password;
+        var phone = PhoneBox.Text.Trim();
+
+        if (username.Length is < 3 or > 32)
+        { SetStatus("Имя пользователя должно содержать от 3 до 32 символов.", false); return; }
+        if (password.Length is < 10 or > 128)
+        { SetStatus("Пароль должен содержать от 10 до 128 символов.", false); return; }
+        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+        { SetStatus("Пароли не совпадают. Проверьте оба поля.", false); return; }
+        if (phone.Length != 12 || !phone.StartsWith("+", StringComparison.Ordinal) || phone.Any(c => !char.IsDigit(c) && c != '+'))
+        { SetStatus("Введите основной номер в международном формате, например +79991234567.", false); return; }
+
+        SetBusy(true);
         try
         {
-            var result = await api.RegisterAsync(phone, username, password, verificationId);
-            if (result.Tokens is null) { SetStatus(result.Message, false); return; }
-            if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
+            if (registrationStage == RegistrationStage.Editing)
             {
-                var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
-                var saved = keyDialog.ShowDialog() == true;
-                if (saved)
+                SetStatus("Все поля заполнены. Отправляем запрос FlashCall…", true);
+                var request = await api.RequestPhoneVerificationAsync(phone, "registration");
+                if (!request.Ok || string.IsNullOrWhiteSpace(request.VerificationId))
                 {
-                    var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
-                    if (!acknowledged) SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+                    SetStatus(request.Message, false);
+                    return;
                 }
+
+                verificationId = request.VerificationId;
+                registrationStage = RegistrationStage.VerificationPending;
+                RegisterButton.Content = "Проверить FlashCall";
+                SetStatus("Запрос FlashCall отправлен на указанный номер. После звонка нажмите «Проверить FlashCall».", true);
+                return;
             }
-            CompleteAuthentication(result.Tokens, result.Message);
+
+            if (registrationStage == RegistrationStage.VerificationPending)
+            {
+                if (verificationId is null)
+                {
+                    ResetRegistrationStage();
+                    SetStatus("Не найден запрос подтверждения. Нажмите «Создать аккаунт», чтобы начать заново.", false);
+                    return;
+                }
+
+                SetStatus("Проверяем подтверждение номера…", true);
+                var check = await api.CheckPhoneVerificationAsync(verificationId);
+                if (!check.Verified)
+                {
+                    SetStatus(check.Message, false);
+                    return;
+                }
+
+                registrationStage = RegistrationStage.PhoneVerified;
+                RegisterButton.Content = "Завершить регистрацию";
+                SetStatus("Номер подтверждён. Нажмите «Завершить регистрацию», чтобы создать аккаунт.", true);
+                return;
+            }
+
+            if (registrationStage == RegistrationStage.PhoneVerified)
+            {
+                if (verificationId is null)
+                {
+                    ResetRegistrationStage();
+                    SetStatus("Подтверждение номера потеряно. Начните регистрацию заново.", false);
+                    return;
+                }
+
+                SetStatus("Создаём аккаунт…", true);
+                var result = await api.RegisterAsync(phone, username, password, verificationId);
+                if (result.Tokens is null)
+                {
+                    SetStatus(result.Message, false);
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
+                {
+                    var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
+                    var saved = keyDialog.ShowDialog() == true;
+                    if (saved)
+                    {
+                        var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
+                        if (!acknowledged)
+                            SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+                    }
+                }
+
+                CompleteAuthentication(result.Tokens, result.Message);
+            }
         }
-        catch (Exception ex) { SetStatus("Ошибка регистрации: " + ex.Message, false); }
-        finally { SetBusy(false); }
+        catch (Exception ex)
+        {
+            SetStatus("Ошибка регистрации: " + ex.Message, false);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void RegistrationField_Changed(object sender, RoutedEventArgs e)
+    {
+        if (registrationStage == RegistrationStage.Editing) return;
+        ResetRegistrationStage();
+        SetStatus("Данные регистрации изменились. При нажатии «Создать аккаунт» проверка начнётся заново.", true);
+    }
+
+    private void ResetRegistrationStage()
+    {
+        registrationStage = RegistrationStage.Editing;
+        verificationId = null;
+        RegisterButton.Content = "Создать аккаунт";
     }
 
     private void CompleteAuthentication(AuthTokens tokens, string message)
@@ -114,10 +175,10 @@ public partial class AuthWindow : Window
 
     private void SetBusy(bool busy, string? message = null)
     {
+        isBusy = busy;
         LoginButton.IsEnabled = !busy;
-        RequestCallButton.IsEnabled = !busy;
-        CheckCallButton.IsEnabled = !busy && verificationId is not null;
-        RegisterButton.IsEnabled = !busy && phoneVerified;
+        RegisterButton.IsEnabled = !busy;
+        AuthTabs.IsEnabled = !busy;
         if (message is not null) SetStatus(message, true);
     }
 
