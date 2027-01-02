@@ -21,7 +21,7 @@ public partial class MainWindow
     private bool securityDataLoading;
     private bool securitySubpageActive;
     private bool securityCleanupHooked;
-    private const double SecurityCardHeight = 260;
+    private const double SecurityCardMinHeight = 300;
 
     private Border BuildSecurityCenter()
     {
@@ -32,24 +32,29 @@ public partial class MainWindow
         header.Children.Add(T("Управление доступом и защитой учётной записи", 8.5, false, "#FFB8ADB5"));
         header.Children.Add(securityStatusText);
 
+        // A star-sized scroll row lets the security panel grow with the free
+        // profile-column height while keeping long forms scrollable inside it.
         var scroll = new ScrollViewer
         {
-            Height = 186,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             CanContentScroll = true,
             Content = securityContent
         };
 
-        var body = new StackPanel { Orientation = Orientation.Vertical };
+        var body = new Grid { ClipToBounds = true };
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(6) });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         body.Children.Add(header);
-        body.Children.Add(new Border { Height = 6, Background = Brushes.Transparent });
+        Grid.SetRow(scroll, 2);
         body.Children.Add(scroll);
 
         var card = C(body, new Thickness(10, 9, 8, 8), hover: false);
-        card.Height = SecurityCardHeight;
-        card.MinHeight = SecurityCardHeight;
-        card.MaxHeight = SecurityCardHeight;
+        // Height remains Auto so AdaptiveStackPanel can allocate the spare
+        // vertical space here instead of stretching the statistics grid.
+        card.MinHeight = SecurityCardMinHeight;
+        card.VerticalAlignment = VerticalAlignment.Stretch;
         card.ClipToBounds = true;
         card.Margin = new Thickness(0, 0, 10, 10);
 
@@ -161,56 +166,72 @@ public partial class MainWindow
             return;
         }
 
-        AddSecurityMenuItem("Пароль", "Изменение и сброс", "Изменить",
+        AddSecurityMenuItem("Пароль", "Изменение и сброс",
             () => ShowPasswordSection());
         AddSecurityMenuItem("Основной телефон", MaskSecurityPhone(securityProfile.Phone),
-            securityProfile.PhoneVerified ? "Подтверждён" : "Проверить",
             () => ShowPrimaryPhoneSection());
         AddSecurityMenuItem("Резервный телефон",
             securityProfile.RecoveryPhoneVerified ? securityProfile.RecoveryPhone ?? "Привязан" : "Не настроен",
-            securityProfile.RecoveryPhoneVerified ? "Изменить" : "Добавить",
             () => ShowRecoveryPhoneSection());
         AddSecurityMenuItem("Recovery Key",
             securityKeyStatus?.Acknowledged == true ? "Сохранён" : "Не подтверждён",
-            "Управлять", () => ShowRecoveryKeySection());
+            () => ShowRecoveryKeySection());
         AddSecurityMenuItem("Активные сеансы", "Устройства и подключения",
-            "Открыть", () => _ = ShowSessionsSectionAsync());
+            () => _ = ShowSessionsSectionAsync());
         AddSecurityMenuItem("Состояние защиты", "Проверка настроек аккаунта",
-            "Сводка", () => ShowSecuritySummary());
+            () => ShowSecuritySummary());
     }
 
-    private void AddSecurityMenuItem(string title, string detail, string action, Action open)
+    private void AddSecurityMenuItem(string title, string detail, Action open)
     {
         if (securityContent is null)
             return;
 
-        var row = new Grid { Margin = new Thickness(0, 2, 2, 2), MinHeight = 29 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var labels = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
-        labels.Children.Add(T(title, 10, true));
-        labels.Children.Add(T(detail, 8, false, "#FFB8ADB5"));
-        Grid.SetColumn(labels, 0);
-        row.Children.Add(labels);
-
-        var button = B(action + "  ›", (_, _) => open(), compact: true);
-        button.Margin = new Thickness(4, 0, 0, 0);
-        button.MinHeight = 26;
-        button.FontSize = 9;
-        button.Padding = new Thickness(7, 3, 7, 3);
-        button.HorizontalAlignment = HorizontalAlignment.Right;
-        button.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(button, 1);
-        row.Children.Add(button);
-
-        var border = new Border
+        var labels = new StackPanel
         {
-            BorderBrush = line,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(2, 2, 2, 3),
-            Child = row
+            Orientation = Orientation.Vertical,
+            VerticalAlignment = VerticalAlignment.Center
         };
-        securityContent.Children.Add(border);
+        labels.Children.Add(T(title, 11, true));
+        labels.Children.Add(T(detail, 8.5, false, "#FFB8ADB5"));
+
+        var content = new Grid();
+        content.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = new GridLength(1, GridUnitType.Star)
+        });
+        content.ColumnDefinitions.Add(new ColumnDefinition
+        {
+            Width = GridLength.Auto
+        });
+        Grid.SetColumn(labels, 0);
+        content.Children.Add(labels);
+
+        // A subtle chevron indicates navigation, while the entire card is clickable.
+        var chevron = T("›", 20, true, "#FFD29AA5");
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.Margin = new Thickness(12, 0, 2, 0);
+        Grid.SetColumn(chevron, 1);
+        content.Children.Add(chevron);
+
+        var button = new Button
+        {
+            Style = (Style)FindResource("SecondaryButtonStyle"),
+            Content = content,
+            MinHeight = 60,
+            MinWidth = 0,
+            Padding = new Thickness(12, 9, 12, 9),
+            Margin = new Thickness(0, 4, 2, 4),
+            FontSize = 10,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Background = card,
+            BorderBrush = line,
+            BorderThickness = new Thickness(1)
+        };
+        button.Click += (_, _) => open();
+        securityContent.Children.Add(button);
     }
 
     private void ShowSecuritySubpage(string title, string description)
