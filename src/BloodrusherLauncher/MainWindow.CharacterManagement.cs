@@ -913,7 +913,7 @@ public partial class MainWindow
             characterDropdownButton.Child = BuildCharacterSelectorContent();
         if (skinUploadButton is not null)
         {
-            skinUploadButton.IsEnabled = ActiveLocalCharacter is not null;
+            skinUploadButton.IsEnabled = charactersLoaded && !characterOperationInProgress && ActiveLocalCharacter is not null;
             skinUploadButton.ToolTip = ActiveLocalCharacter is null
                 ? "Сначала создайте персонажа в аккаунте"
                 : "Загрузить PNG-скин для " + ActiveLocalCharacter.Name;
@@ -1129,10 +1129,10 @@ public partial class MainWindow
             }
 
             var result = await characterApi.DeleteCharacterAsync(accessToken, id);
-            if (result.ActiveCharacterId is null && localCharacters.Count > 1)
+            if (!result.Deleted)
             {
-                // A null active ID is valid only when the last character was deleted.
-                // Reload below decides from the authoritative server response.
+                ToastMsg("Не удалось удалить персонажа: " + result.Message);
+                return;
             }
 
             var refreshed = await LoadCharactersFromServerAsync(showError: true);
