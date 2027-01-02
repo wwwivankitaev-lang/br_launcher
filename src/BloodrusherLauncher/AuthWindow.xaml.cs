@@ -8,7 +8,7 @@ public partial class AuthWindow : Window
     private readonly BloodrusherApiClient api = new();
     private string? verificationId;
     private bool phoneVerified;
-    public event Action<AuthTokens>? Authenticated;
+    internal event Action<AuthTokens>? Authenticated;
 
     public AuthWindow()
     {
