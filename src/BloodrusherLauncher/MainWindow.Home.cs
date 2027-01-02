@@ -14,7 +14,7 @@ public partial class MainWindow : Window
 {
 private void Home()
     {
-        EnsureLocalCharactersLoaded();
+        EnsureCharactersLoaded();
         homeDashboard = new Grid { MinHeight = 590, Margin = new Thickness(0, 0, 0, 2), VerticalAlignment = VerticalAlignment.Stretch };
         // Allocate dashboard sections by their real vertical demand.
         // Artwork cards stretch to each grid cell; their images crop to fill that exact area.
@@ -177,7 +177,12 @@ private void Home()
 
     private void HandlePlayClick()
     {
-        EnsureLocalCharactersLoaded();
+        EnsureCharactersLoaded();
+        if (!charactersLoaded)
+        {
+            ToastMsg("Загружаем персонажей из серверного профиля. Попробуйте ещё раз через мгновение.");
+            return;
+        }
 
         if (localCharacters.Count == 0)
         {
