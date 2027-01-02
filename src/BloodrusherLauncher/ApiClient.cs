@@ -32,20 +32,23 @@ internal sealed class BloodrusherApiClient : IDisposable
         return (new FlashCallRequest(id, callNumber, expiresIn.Value), "Ожидаем звонок для подтверждения номера.");
     }
 
-    public async Task<bool> CheckPhoneVerificationAsync(string verificationId, CancellationToken ct = default)
+    public async Task<(bool Verified, string Message)> CheckPhoneVerificationAsync(string verificationId, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/phone-verification/status",
             new { verification_id = verificationId }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return false;
+        if (!response.IsSuccessStatusCode)
+            return (false, ReadError(body, response.StatusCode));
         var json = Parse(body);
         var responseId = FindString(json, "verification_id", "verificationId");
         if (!string.Equals(responseId, verificationId, StringComparison.Ordinal))
-            return false;
+            return (false, "Ответ API не соответствует текущему запросу подтверждения.");
         var verified = FindBool(json, "verified", "is_verified", "confirmed");
         var state = FindString(json, "status", "state");
-        return verified == true || state?.Equals("verified", StringComparison.OrdinalIgnoreCase) == true ||
+        var isVerified = verified == true ||
+            state?.Equals("verified", StringComparison.OrdinalIgnoreCase) == true ||
             state?.Equals("confirmed", StringComparison.OrdinalIgnoreCase) == true;
+        return (isVerified, isVerified ? "Номер подтверждён." : "Ожидаем входящий звонок…");
     }
 
     public async Task<(AuthTokens? Tokens, string Message)> RegisterAsync(string phone, string username, string password, string verificationId, CancellationToken ct = default)
