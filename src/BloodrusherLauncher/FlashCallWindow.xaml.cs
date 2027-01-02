@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 
 namespace BloodrusherLauncher;
@@ -12,11 +13,26 @@ public partial class FlashCallWindow : Window
     public FlashCallWindow(string callNumber, int expiresIn, Func<CancellationToken, Task<bool>> checkStatus)
     {
         InitializeComponent();
-        CallNumberText.Text = callNumber;
+        CallNumberText.Text = FormatCallNumber(callNumber);
         this.expiresIn = Math.Clamp(expiresIn, 1, 900);
         this.checkStatus = checkStatus;
         Loaded += OnLoaded;
         Closed += (_, _) => lifetime.Cancel();
+    }
+
+    private static string FormatCallNumber(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "Номер не указан";
+
+        var digits = new string(value.Where(char.IsDigit).ToArray());
+
+        // Russian national number: +7 (XXX) XXX-XX-XX.
+        if (digits.Length == 11 && digits[0] == '7')
+            return $"+7 {digits.Substring(1, 3)} {digits.Substring(4, 3)}-{digits.Substring(7, 2)}-{digits.Substring(9, 2)}";
+
+        // Do not apply a Russian mask to international numbers.
+        return value.Trim();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => DialogResult = false;
