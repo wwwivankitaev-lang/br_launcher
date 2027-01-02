@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 
 namespace BloodrusherLauncher;
 
@@ -41,7 +42,8 @@ public partial class App : Application
         var window = new MainWindow();
         MainWindow = window;
         ShutdownMode = ShutdownMode.OnMainWindowClose;
-        AccountMenuController.Attach(window, window.SidebarAccountCard);
+        if (window.FindName("SidebarAccountCard") is Button accountButton)
+            AccountMenuController.Attach(window, accountButton);
         window.Show();
     }
 
