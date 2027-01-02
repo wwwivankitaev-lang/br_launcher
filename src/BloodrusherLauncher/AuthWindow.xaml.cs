@@ -7,11 +7,7 @@ namespace BloodrusherLauncher;
 
 public partial class AuthWindow : Window
 {
-    private enum RegistrationStage { Editing, VerificationPending, PhoneVerified }
-
     private readonly BloodrusherApiClient api = new();
-    private string? verificationId;
-    private RegistrationStage registrationStage = RegistrationStage.Editing;
     private bool isBusy;
     private bool syncingPassword;
     private bool loginPasswordVisible;
@@ -64,14 +60,14 @@ public partial class AuthWindow : Window
 
         var username = UsernameBox.Text.Trim();
         var password = registerPasswordVisible ? RegisterPasswordVisibleBox.Text : RegisterPasswordBox.Password;
-        var phone = PhoneBox.Text.Trim();
+        var phone = NormalizePhone(PhoneBox.Text);
 
         if (username.Length is < 3 or > 32)
         { SetStatus("Имя пользователя должно содержать от 3 до 32 символов.", false); return; }
         if (password.Length is < 10 or > 128)
         { SetStatus("Пароль должен содержать от 10 до 128 символов.", false); return; }
-        if (phone.Length != 12 || !phone.StartsWith("+", StringComparison.Ordinal) || phone.Any(ch => !char.IsDigit(ch) && ch != '+'))
-        { SetStatus("Введите основной номер в международном формате, например +79991234567.", false); return; }
+        if (!ValidPhone(phone))
+        { SetStatus("Введите номер в международном формате: +79991234567 (от 8 до 15 цифр после +).", false); return; }
 
         SetBusy(true, "Создаём запрос подтверждения FlashCall…");
         try
@@ -83,7 +79,6 @@ public partial class AuthWindow : Window
                 return;
             }
 
-            using var polling = new CancellationTokenSource();
             var flashCall = new FlashCallWindow(
                 request.Request.CallNumber,
                 request.Request.ExpiresIn,
@@ -189,16 +184,15 @@ public partial class AuthWindow : Window
     private void RegistrationField_Changed(object sender, RoutedEventArgs e)
     {
         if (syncingPassword) return;
-        if (registrationStage == RegistrationStage.Editing) return;
-        ResetRegistrationStage();
-        SetStatus("Данные регистрации изменились. При нажатии «Создать аккаунт» проверка начнётся заново.", true);
+        SetStatus("Поля обновлены. Проверка телефона начнётся после нажатия «Создать аккаунт».", true);
     }
 
-    private void ResetRegistrationStage()
+    private static string NormalizePhone(string value) => new(value.Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
+
+    private static bool ValidPhone(string phone)
     {
-        registrationStage = RegistrationStage.Editing;
-        verificationId = null;
-        RegisterButton.Content = "Создать аккаунт";
+        if (phone.Length is < 9 or > 16 || phone[0] != '+') return false;
+        return phone.Skip(1).All(char.IsDigit) && phone[1] != '0';
     }
 
     private void CompleteAuthentication(AuthTokens tokens, string message)
