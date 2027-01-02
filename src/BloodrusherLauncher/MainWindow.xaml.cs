@@ -794,7 +794,12 @@ private void Maximize_Click(object s, RoutedEventArgs e) => ToggleMaximize();
 
 private void ToggleMaximize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-private void Close_Click(object s, RoutedEventArgs e) => Close();
+private void Close_Click(object s, RoutedEventArgs e)
+{
+    Close();
+    // The launcher must not remain resident after the user explicitly closes it.
+    Application.Current.Shutdown();
+}
 
 private void Navigate_Click(object s, RoutedEventArgs e)
     {
