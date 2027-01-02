@@ -81,10 +81,57 @@ internal static class Program
         Equal(true, status.Verified, "status response without echoed verification_id");
     }
 
+    private static async Task CheckInlineRecoveryContractsAsync()
+    {
+        using var api = new BloodrusherApiClient(new BridgeResponseHandler(request =>
+        {
+            var path = request.RequestUri?.AbsolutePath ?? "";
+            if (path.EndsWith("/password-reset/request", StringComparison.Ordinal))
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Accepted)
+                {
+                    Content = new System.Net.Http.StringContent("{\"verification_id\":\"reset-id-12345678901234567890123456789012\",\"call_number\":\"+74951112233\",\"expires_in\":120,\"status\":\"PENDING\",\"message\":\"FlashCall sent\"}")
+                };
+            if (path.EndsWith("/recovery/phone/request", StringComparison.Ordinal))
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Accepted)
+                {
+                    Content = new System.Net.Http.StringContent("{\"verification_id\":\"trusted-id-12345678901234567890123456789012\",\"call_phone\":\"+74952223344\",\"expires_in\":90,\"status\":\"PENDING\"}")
+                };
+            if (path.EndsWith("/recovery/primary-phone/request", StringComparison.Ordinal))
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Created)
+                {
+                    Content = new System.Net.Http.StringContent("{\"verification_id\":\"primary-id-12345678901234567890123456789012\",\"call_number\":\"+74953334455\",\"expires_in\":75,\"status\":\"PENDING\"}")
+                };
+            if (path.EndsWith("/password-reset/confirm", StringComparison.Ordinal))
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new System.Net.Http.StringContent("{\"access_token\":\"access-token\",\"refresh_token\":\"refresh-token\",\"expires_in\":900}")
+                };
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        }));
+
+        var reset = await api.RequestPasswordResetAsync("+79161234567");
+        Equal(true, reset.Request is not null, "password reset returns FlashCall request");
+        Equal("+74951112233", reset.Request!.CallNumber, "password reset call number");
+        Equal(120, reset.Request.ExpiresIn, "password reset countdown");
+
+        var trusted = await api.RequestTrustedPhoneRecoveryAsync("DEX_TER");
+        Equal(true, trusted.Request is not null, "trusted recovery returns FlashCall request");
+        Equal("+74952223344", trusted.Request!.CallNumber, "trusted recovery call number");
+
+        var primary = await api.RequestRecoveryPrimaryPhoneAsync("recovery-token", "+79160001122");
+        Equal(true, primary.Request is not null, "new primary phone returns FlashCall request");
+        Equal("+74953334455", primary.Request!.CallNumber, "new primary phone call number");
+
+        var confirmed = await api.ConfirmPasswordResetAsync(reset.Request.VerificationId, "correct horse battery staple");
+        Equal(true, confirmed.Tokens is not null, "password reset returns session tokens");
+        Equal("access-token", confirmed.Tokens!.AccessToken, "password reset access token");
+    }
+
     [STAThread]
     private static void Main()
     {
         CheckBridgeFlashCallCompatibilityAsync().GetAwaiter().GetResult();
+        CheckInlineRecoveryContractsAsync().GetAwaiter().GetResult();
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
