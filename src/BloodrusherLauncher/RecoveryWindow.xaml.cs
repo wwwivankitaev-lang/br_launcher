@@ -6,6 +6,8 @@ namespace BloodrusherLauncher;
 public partial class RecoveryWindow : Window
 {
  private readonly BloodrusherApiClient api = new();
+
+ private void Close_Click(object sender, RoutedEventArgs e) => Close();
  private string? resetVerificationId;
  private string? recoveryToken;
  private string? recoveryVerificationId;
