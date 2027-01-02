@@ -184,13 +184,13 @@ private void Home()
             return;
         }
 
-        if (localCharacters.Count == 0)
+        if (accountCharacters.Count == 0)
         {
             ToastMsg("Для начала игры необходимо создать персонажа.");
             return;
         }
 
-        if (ActiveLocalCharacter is null)
+        if (ActiveAccountCharacter is null)
         {
             ToastMsg("Для начала игры необходимо выбрать персонажа.");
             return;
