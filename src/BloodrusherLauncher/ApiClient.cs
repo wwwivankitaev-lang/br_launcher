@@ -181,7 +181,7 @@ internal sealed class BloodrusherApiClient : IDisposable
             "Активный персонаж изменён на сервере.");
     }
 
-    public async Task<(string? ActiveCharacterId, string Message)> DeleteCharacterAsync(
+    public async Task<(bool Deleted, string? ActiveCharacterId, string Message)> DeleteCharacterAsync(
         string accessToken,
         string characterId,
         CancellationToken ct = default)
@@ -193,9 +193,11 @@ internal sealed class BloodrusherApiClient : IDisposable
         using var response = await http.SendAsync(request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
-            return (null, ReadError(body, response.StatusCode));
+            return (false, null, ReadError(body, response.StatusCode));
         var json = Parse(body);
-        return (FindString(json, "active_character_id", "activeCharacterId"),
+        return (
+            FindBool(json, "deleted") == true,
+            FindString(json, "active_character_id", "activeCharacterId"),
             "Персонаж удалён из серверного профиля.");
     }
 
