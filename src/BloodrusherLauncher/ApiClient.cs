@@ -41,27 +41,33 @@ internal sealed class BloodrusherApiClient : IDisposable
         return (new FlashCallRequest(id, callNumber, expiresIn.Value), "Ожидаем звонок для подтверждения номера.");
     }
 
-    public async Task<(bool Verified, string Message)> CheckPhoneVerificationAsync(string verificationId, CancellationToken ct = default)
+    public async Task<(bool Verified, bool Expired, string Message)> CheckPhoneVerificationAsync(string verificationId, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/phone-verification/status",
             new { verification_id = verificationId }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
-            return (false, ReadError(body, response.StatusCode));
+            return (false, false, ReadError(body, response.StatusCode));
+
         var json = Parse(body);
-        // Bridge's status endpoint is keyed by the submitted verification_id,
-        // but its documented response does not echo that identifier. If a server
-        // does echo one, validate it; otherwise trust the response to this request.
         var responseId = FindString(json, "verification_id", "verificationId");
         if (!string.IsNullOrWhiteSpace(responseId) &&
             !string.Equals(responseId, verificationId, StringComparison.Ordinal))
-            return (false, "Ответ API не соответствует текущему запросу подтверждения.");
+            return (false, true, "Ответ API не соответствует текущему запросу подтверждения.");
+
         var verified = FindBool(json, "verified", "is_verified", "confirmed");
         var state = FindString(json, "status", "state");
         var isVerified = verified == true ||
             state?.Equals("verified", StringComparison.OrdinalIgnoreCase) == true ||
             state?.Equals("confirmed", StringComparison.OrdinalIgnoreCase) == true;
-        return (isVerified, isVerified ? "Номер подтверждён." : "Ожидаем входящий звонок…");
+
+        var expired = state?.Equals("expired", StringComparison.OrdinalIgnoreCase) == true ||
+            state?.Equals("failed", StringComparison.OrdinalIgnoreCase) == true ||
+            state?.Equals("replaced", StringComparison.OrdinalIgnoreCase) == true ||
+            state?.Equals("revoked", StringComparison.OrdinalIgnoreCase) == true;
+
+        return (isVerified, expired, isVerified ? "Номер подтверждён." :
+            expired ? "Срок подтверждения истёк. Запросите новый звонок." : "Ожидаем входящий звонок…");
     }
 
     public async Task<(AuthTokens? Tokens, string Message)> RegisterAsync(string phone, string username, string password, string verificationId, CancellationToken ct = default)
@@ -119,32 +125,45 @@ internal sealed class BloodrusherApiClient : IDisposable
     }
 
 
-    public async Task<(bool Ok, string Message, string? VerificationId)> RequestPasswordResetAsync(string phone, CancellationToken ct = default)
+    public async Task<(FlashCallRequest? Request, string Message)> RequestPasswordResetAsync(string phone, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/password-reset/request", new { phone }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
-        var id = FindString(Parse(body), "verification_id", "verificationId", "id");
-        return id is null ? (false, "Сервер принял запрос сброса, но не вернул идентификатор подтверждения.", null)
-            : (true, "Запрос сброса пароля отправлен на основной номер.", id);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+
+        var json = Parse(body);
+        var request = ReadFlashCallRequest(json);
+        var message = FindString(json, "message") ??
+            "Если номер является основным для аккаунта, подтвердите звонок для сброса пароля.";
+        return request is null
+            ? (null, "Сервер не вернул данные для FlashCall. Повторите попытку позже.")
+            : (request, message);
     }
 
-    public async Task<(bool Ok, string Message)> ConfirmPasswordResetAsync(string verificationId, string newPassword, CancellationToken ct = default)
+    public async Task<(AuthTokens? Tokens, string Message)> ConfirmPasswordResetAsync(string verificationId, string newPassword, CancellationToken ct = default)
     {
-        using var response = await PostAsync("api/v1/auth/password-reset/confirm", new { verification_id = verificationId, new_password = newPassword }, null, ct);
+        using var response = await PostAsync("api/v1/auth/password-reset/confirm",
+            new { verification_id = verificationId, new_password = newPassword }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode));
-        return (true, "Пароль изменён. Теперь войдите с новым паролем.");
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+
+        var tokens = ReadTokens(Parse(body));
+        return tokens is null
+            ? (null, "Пароль изменён, но сервер не вернул данные сессии. Попробуйте войти вручную.")
+            : (tokens, "Пароль изменён. Вход выполнен.");
     }
 
-    public async Task<(bool Ok, string Message, string? VerificationId)> RequestTrustedPhoneRecoveryAsync(string username, CancellationToken ct = default)
+    public async Task<(FlashCallRequest? Request, string Message)> RequestTrustedPhoneRecoveryAsync(string username, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/recovery/phone/request", new { username }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
-        var id = FindString(Parse(body), "verification_id", "verificationId", "id");
-        return id is null ? (false, "Сервер принял запрос, но не вернул идентификатор подтверждения.", null)
-            : (true, "Запрос подтверждения доверенного резервного номера отправлен.", id);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+
+        var json = Parse(body);
+        var request = ReadFlashCallRequest(json);
+        var message = FindString(json, "message") ??
+            "Если для аккаунта настроен резервный номер, на него будет отправлен звонок.";
+        return request is null ? (null, message) : (request, "Позвоните на номер, показанный на следующем шаге.");
     }
 
     public async Task<(string? RecoveryToken, string Message)> ConfirmTrustedPhoneRecoveryAsync(string verificationId, CancellationToken ct = default)
@@ -165,14 +184,17 @@ internal sealed class BloodrusherApiClient : IDisposable
         return token is null ? (null, "Сервер не вернул токен восстановления.") : (token, "Ключ принят. Теперь подтвердите новый основной номер.");
     }
 
-    public async Task<(bool Ok, string Message, string? VerificationId)> RequestRecoveryPrimaryPhoneAsync(string recoveryToken, string phone, CancellationToken ct = default)
+    public async Task<(FlashCallRequest? Request, string Message)> RequestRecoveryPrimaryPhoneAsync(string recoveryToken, string phone, CancellationToken ct = default)
     {
-        using var response = await PostAsync("api/v1/auth/recovery/primary-phone/request", new { recovery_token = recoveryToken, phone }, null, ct);
+        using var response = await PostAsync("api/v1/auth/recovery/primary-phone/request",
+            new { recovery_token = recoveryToken, phone }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
-        var id = FindString(Parse(body), "verification_id", "verificationId", "id");
-        return id is null ? (false, "Сервер принял запрос, но не вернул verification_id. Нужна проверка ответа API.", null)
-            : (true, "Запрос подтверждения нового основного номера отправлен.", id);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+
+        var request = ReadFlashCallRequest(Parse(body));
+        return request is null
+            ? (null, "Сервер не вернул данные для подтверждения нового номера.")
+            : (request, "Позвоните на показанный номер с нового основного телефона.");
     }
 
     public async Task<(AuthTokens? Tokens, string Message)> CompleteRecoveryAsync(string recoveryToken, string password, string primaryVerificationId, CancellationToken ct = default)
@@ -199,6 +221,16 @@ internal sealed class BloodrusherApiClient : IDisposable
     private static JsonNode? Parse(string body)
     {
         try { return JsonNode.Parse(body); } catch { return null; }
+    }
+
+    private static FlashCallRequest? ReadFlashCallRequest(JsonNode? json)
+    {
+        var id = FindString(json, "verification_id", "verificationId", "id");
+        var callNumber = FindString(json, "call_number", "callNumber", "call_phone", "callPhone");
+        var expiresIn = FindInt(json, "expires_in", "expiresIn");
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(callNumber) || expiresIn is null or <= 0)
+            return null;
+        return new FlashCallRequest(id, callNumber, Math.Clamp(expiresIn.Value, 1, 900));
     }
 
     private static AuthTokens? ReadTokens(JsonNode? json)
