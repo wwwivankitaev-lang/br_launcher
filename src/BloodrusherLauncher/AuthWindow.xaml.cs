@@ -49,8 +49,6 @@ public partial class AuthWindow : Window
         finally { SetBusy(false); }
     }
 
-    // A single button drives the registration state machine:
-    // validate -> request FlashCall -> check verification -> create account.
     private async void Register_Click(object sender, RoutedEventArgs e)
     {
         if (isBusy) return;
@@ -66,83 +64,53 @@ public partial class AuthWindow : Window
         { SetStatus("Пароль должен содержать от 10 до 128 символов.", false); return; }
         if (!string.Equals(password, confirmation, StringComparison.Ordinal))
         { SetStatus("Пароли не совпадают. Проверьте оба поля.", false); return; }
-        if (phone.Length != 12 || !phone.StartsWith("+", StringComparison.Ordinal) || phone.Any(c => !char.IsDigit(c) && c != '+'))
+        if (phone.Length != 12 || !phone.StartsWith("+", StringComparison.Ordinal) || phone.Any(ch => !char.IsDigit(ch) && ch != '+'))
         { SetStatus("Введите основной номер в международном формате, например +79991234567.", false); return; }
 
-        SetBusy(true);
+        SetBusy(true, "Создаём запрос подтверждения FlashCall…");
         try
         {
-            if (registrationStage == RegistrationStage.Editing)
+            var request = await api.RequestPhoneVerificationAsync(phone, "registration");
+            if (request.Request is null)
             {
-                SetStatus("Все поля заполнены. Отправляем запрос FlashCall…", true);
-                var request = await api.RequestPhoneVerificationAsync(phone, "registration");
-                if (!request.Ok || string.IsNullOrWhiteSpace(request.VerificationId))
-                {
-                    SetStatus(request.Message, false);
-                    return;
-                }
-
-                verificationId = request.VerificationId;
-                registrationStage = RegistrationStage.VerificationPending;
-                RegisterButton.Content = "Проверить FlashCall";
-                SetStatus("Запрос FlashCall отправлен на указанный номер. После звонка нажмите «Проверить FlashCall».", true);
+                SetStatus(request.Message, false);
                 return;
             }
 
-            if (registrationStage == RegistrationStage.VerificationPending)
+            using var polling = new CancellationTokenSource();
+            var flashCall = new FlashCallWindow(
+                request.Request.CallNumber,
+                request.Request.ExpiresIn,
+                ct => api.CheckPhoneVerificationAsync(request.Request.VerificationId, ct))
+            { Owner = this };
+
+            if (flashCall.ShowDialog() != true)
             {
-                if (verificationId is null)
-                {
-                    ResetRegistrationStage();
-                    SetStatus("Не найден запрос подтверждения. Нажмите «Создать аккаунт», чтобы начать заново.", false);
-                    return;
-                }
-
-                SetStatus("Проверяем подтверждение номера…", true);
-                var check = await api.CheckPhoneVerificationAsync(verificationId);
-                if (!check.Verified)
-                {
-                    SetStatus(check.Message, false);
-                    return;
-                }
-
-                registrationStage = RegistrationStage.PhoneVerified;
-                RegisterButton.Content = "Завершить регистрацию";
-                SetStatus("Номер подтверждён. Нажмите «Завершить регистрацию», чтобы создать аккаунт.", true);
+                SetStatus("Время подтверждения истекло или окно FlashCall было закрыто. Начните регистрацию заново.", false);
                 return;
             }
 
-            if (registrationStage == RegistrationStage.PhoneVerified)
+            SetStatus("Номер подтверждён. Создаём аккаунт…", true);
+            var result = await api.RegisterAsync(phone, username, password, request.Request.VerificationId);
+            if (result.Tokens is null)
             {
-                if (verificationId is null)
-                {
-                    ResetRegistrationStage();
-                    SetStatus("Подтверждение номера потеряно. Начните регистрацию заново.", false);
-                    return;
-                }
-
-                SetStatus("Создаём аккаунт…", true);
-                var result = await api.RegisterAsync(phone, username, password, verificationId);
-                if (result.Tokens is null)
-                {
-                    SetStatus(result.Message, false);
-                    return;
-                }
-
-                if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
-                {
-                    var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
-                    var saved = keyDialog.ShowDialog() == true;
-                    if (saved)
-                    {
-                        var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
-                        if (!acknowledged)
-                            SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
-                    }
-                }
-
-                CompleteAuthentication(result.Tokens, result.Message);
+                SetStatus(result.Message, false);
+                return;
             }
+
+            if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
+            {
+                var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
+                var saved = keyDialog.ShowDialog() == true;
+                if (saved)
+                {
+                    var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
+                    if (!acknowledged)
+                        SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+                }
+            }
+
+            CompleteAuthentication(result.Tokens, "Регистрация прошла успешно.");
         }
         catch (Exception ex)
         {
