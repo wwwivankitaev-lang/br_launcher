@@ -1,0 +1,222 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Input;
+
+namespace BloodrusherLauncher;
+
+public partial class AuthWindow : Window
+{
+    private readonly BloodrusherApiClient api = new();
+    private bool isBusy;
+    private bool syncingPassword;
+    private bool loginPasswordVisible;
+    private bool registerPasswordVisible;
+
+    internal event Action<AuthTokens>? Authenticated;
+
+    public AuthWindow()
+    {
+        InitializeComponent();
+        Closed += (_, _) => api.Dispose();
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Recovery_Click(object sender, RoutedEventArgs e)
+    {
+        var recovery = new RecoveryWindow { Owner = this };
+        if (recovery.ShowDialog() == true && recovery.ResultTokens is not null)
+            CompleteAuthentication(recovery.ResultTokens, "Аккаунт восстановлен.");
+    }
+
+    private async void Login_Click(object sender, RoutedEventArgs e)
+    {
+        var login = LoginBox.Text.Trim();
+        var password = loginPasswordVisible ? LoginPasswordVisibleBox.Text : LoginPasswordBox.Password;
+        if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password))
+        { SetStatus("Введите логин или телефон и пароль.", false); return; }
+
+        SetBusy(true, "Проверяем данные аккаунта…");
+        try
+        {
+            var result = await api.LoginAsync(login, password);
+            if (result.Tokens is null) { SetStatus(result.Message, false); return; }
+            CompleteAuthentication(result.Tokens, result.Message);
+        }
+        catch (Exception ex) { SetStatus("Не удалось связаться с API: " + ex.Message, false); }
+        finally { SetBusy(false); }
+    }
+
+    private async void Register_Click(object sender, RoutedEventArgs e)
+    {
+        if (isBusy) return;
+
+        var username = UsernameBox.Text.Trim();
+        var password = registerPasswordVisible ? RegisterPasswordVisibleBox.Text : RegisterPasswordBox.Password;
+        var phone = NormalizePhone(PhoneBox.Text);
+
+        if (username.Length is < 3 or > 32)
+        { SetStatus("Имя пользователя должно содержать от 3 до 32 символов.", false); return; }
+        if (password.Length is < 10 or > 128)
+        { SetStatus("Пароль должен содержать от 10 до 128 символов.", false); return; }
+        if (!ValidPhone(phone))
+        { SetStatus("Введите номер в международном формате: +79991234567 (от 8 до 15 цифр после +).", false); return; }
+
+        SetBusy(true, "Создаём запрос подтверждения FlashCall…");
+        try
+        {
+            var request = await api.RequestPhoneVerificationAsync(phone, "registration");
+            if (request.Request is null)
+            {
+                SetStatus(request.Message, false);
+                return;
+            }
+
+            var flashCall = new FlashCallWindow(
+                request.Request.CallNumber,
+                request.Request.ExpiresIn,
+                async ct => (await api.CheckPhoneVerificationAsync(request.Request.VerificationId, ct)).Verified)
+            { Owner = this };
+
+            if (flashCall.ShowDialog() != true)
+            {
+                SetStatus("Время подтверждения истекло или окно FlashCall было закрыто. Начните регистрацию заново.", false);
+                return;
+            }
+
+            SetStatus("Номер подтверждён. Создаём аккаунт…", true);
+            var result = await api.RegisterAsync(phone, username, password, request.Request.VerificationId);
+            if (result.Tokens is null)
+            {
+                SetStatus(result.Message, false);
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
+            {
+                var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
+                var saved = keyDialog.ShowDialog() == true;
+                if (saved)
+                {
+                    var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
+                    if (!acknowledged)
+                        SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+                }
+            }
+
+            CompleteAuthentication(result.Tokens, "Регистрация прошла успешно.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus("Ошибка регистрации: " + ex.Message, false);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+
+    private void LoginTab_Click(object sender, RoutedEventArgs e) => ShowTab(false);
+    private void RegisterTab_Click(object sender, RoutedEventArgs e) => ShowTab(true);
+
+    private void ShowTab(bool register)
+    {
+        LoginPanel.Visibility = register ? Visibility.Collapsed : Visibility.Visible;
+        RegisterPanel.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+        LoginTabButton.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FF211820" : "#FF8D1D31"));
+        LoginTabButton.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FFB9AAB1" : "#FFFFFFFF"));
+        RegisterTabButton.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FF8D1D31" : "#FF211820"));
+        RegisterTabButton.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FFFFFFFF" : "#FFB9AAB1"));
+        SetStatus(register ? "Заполни данные — проверка телефона начнётся после нажатия «Создать аккаунт»." : "Войди с логином или основным номером и паролем.", true);
+    }
+
+    private void TogglePassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.Tag is not string field) return;
+        syncingPassword = true;
+        try
+        {
+            if (field == "Login")
+            {
+                loginPasswordVisible = !loginPasswordVisible;
+                if (loginPasswordVisible) LoginPasswordVisibleBox.Text = LoginPasswordBox.Password;
+                else LoginPasswordBox.Password = LoginPasswordVisibleBox.Text;
+                LoginPasswordBox.Visibility = loginPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
+                LoginPasswordVisibleBox.Visibility = loginPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else if (field == "Register")
+            {
+                registerPasswordVisible = !registerPasswordVisible;
+                if (registerPasswordVisible) RegisterPasswordVisibleBox.Text = RegisterPasswordBox.Password;
+                else RegisterPasswordBox.Password = RegisterPasswordVisibleBox.Text;
+                RegisterPasswordBox.Visibility = registerPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
+                RegisterPasswordVisibleBox.Visibility = registerPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else return;
+            if (element is Button button) button.Content = (field == "Login" ? loginPasswordVisible : registerPasswordVisible) ? "◉" : "◎";
+        }
+        finally { syncingPassword = false; }
+    }
+
+    private void LoginPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!syncingPassword && !loginPasswordVisible) return;
+    }
+    private void LoginPasswordVisible_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncingPassword || !loginPasswordVisible) return;
+        syncingPassword = true; LoginPasswordBox.Password = LoginPasswordVisibleBox.Text; syncingPassword = false;
+    }
+    private void RegistrationVisiblePassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncingPassword || !registerPasswordVisible) return;
+        syncingPassword = true; RegisterPasswordBox.Password = RegisterPasswordVisibleBox.Text; syncingPassword = false;
+        RegistrationField_Changed(sender, e);
+    }
+    private void RegistrationField_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncingPassword) return;
+        SetStatus("Поля обновлены. Проверка телефона начнётся после нажатия «Создать аккаунт».", true);
+    }
+
+    private static string NormalizePhone(string value) => new(value.Where(ch => char.IsDigit(ch) || ch == '+').ToArray());
+
+    private static bool ValidPhone(string phone)
+    {
+        if (phone.Length is < 9 or > 16 || phone[0] != '+') return false;
+        return phone.Skip(1).All(char.IsDigit) && phone[1] != '0';
+    }
+
+    private void CompleteAuthentication(AuthTokens tokens, string message)
+    {
+        try { SessionStore.Save(tokens); }
+        catch (Exception ex) { SetStatus("Вход выполнен, но не удалось безопасно сохранить сессию: " + ex.Message, false); }
+        SetStatus(message, true);
+        Authenticated?.Invoke(tokens);
+        Close();
+    }
+
+    private void SetBusy(bool busy, string? message = null)
+    {
+        isBusy = busy;
+        LoginButton.IsEnabled = !busy;
+        RegisterButton.IsEnabled = !busy;
+        LoginTabButton.IsEnabled = !busy;
+        RegisterTabButton.IsEnabled = !busy;
+        if (message is not null) SetStatus(message, true);
+    }
+
+    private void SetStatus(string message, bool good)
+    {
+        StatusText.Text = message;
+        StatusText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(good ? "#FF79C99A" : "#FFFF8790"));
+    }
+}
