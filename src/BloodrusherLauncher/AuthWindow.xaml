@@ -37,7 +37,7 @@
  <Grid Margin="34">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <StackPanel Margin="0,5,0,24">
-   <TextBlock Text="◢ BLOODRUSHER" Foreground="#FFFF405A" FontSize="13" FontWeight="Bold" CharacterSpacing="120"/>
+   <TextBlock Text="◢ BLOODRUSHER" Foreground="#FFFF405A" FontSize="13" FontWeight="Bold"/>
    <TextBlock Text="Твой аккаунт. Твой мир." FontSize="29" FontWeight="Bold" Margin="0,10,0,5"/>
    <TextBlock Text="Войди в игру или создай новый аккаунт" Foreground="{StaticResource Muted}" FontSize="13"/>
   </StackPanel>
