@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -44,9 +45,26 @@ internal static class Program
         return bitmap;
     }
 
+    private static void CheckBridgeFlashCallContracts()
+    {
+        const string challengeJson = "{\"verification_id\":\"verification-id-12345678901234567890123456789012\",\"call_phone\":\"+74950000000\",\"call_number\":\"+74950000000\",\"expires_in\":90,\"status\":\"PENDING\",\"resumed\":true}";
+        var challenge = JsonSerializer.Deserialize<FlashCallChallenge>(challengeJson)
+            ?? throw new InvalidOperationException("FlashCall challenge did not deserialize");
+        Equal("+74950000000", challenge.CallNumber, "Bridge call_number mapping");
+        Equal(90, challenge.ExpiresIn, "Bridge challenge expiry mapping");
+        Equal(true, challenge.Resumed, "Bridge resumed-session mapping");
+
+        const string statusJson = "{\"status\":\"CONFIRMED\",\"call_phone\":\"+74950000000\",\"call_number\":\"+74950000000\",\"expires_in\":0,\"expires_at\":\"2027-01-02T00:00:00+00:00\"}";
+        var status = JsonSerializer.Deserialize<FlashCallStatus>(statusJson)
+            ?? throw new InvalidOperationException("FlashCall status did not deserialize");
+        Equal("CONFIRMED", status.Status, "Bridge status mapping");
+        Equal("+74950000000", status.CallNumber, "Bridge status call_number mapping");
+    }
+
     [STAThread]
     private static void Main()
     {
+        CheckBridgeFlashCallContracts();
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
