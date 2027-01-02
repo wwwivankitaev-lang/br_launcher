@@ -8,6 +8,7 @@ using System.Windows.Media;
 
 namespace BloodrusherLauncher;
 
+// Controls the account dropdown anchored to the bottom-left sidebar account card.
 internal sealed class AccountMenuController
 {
     private readonly MainWindow window;
