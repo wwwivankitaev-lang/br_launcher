@@ -116,6 +116,12 @@ public partial class RecoveryWindow : Window
    var r = await api.CompleteRecoveryAsync(recoveryToken, password, recoveryVerificationId);
    if (r.Tokens is null) { Status(r.Message, false); return; }
    ResultTokens = r.Tokens;
+   if (!string.IsNullOrWhiteSpace(r.Tokens.RecoveryKey))
+   {
+    var keyDialog = new RecoveryKeyDialog(r.Tokens.RecoveryKey) { Owner = this };
+    var saved = keyDialog.ShowDialog() == true;
+    if (saved) await api.AcknowledgeRecoveryKeyAsync(r.Tokens.AccessToken);
+   }
    Status(r.Message, true);
    DialogResult = true;
    Close();
