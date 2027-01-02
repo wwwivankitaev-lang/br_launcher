@@ -29,7 +29,7 @@ public partial class RecoveryWindow : Window
   if (!ValidPhone(phone)) { Status("Введите номер в формате +79991234567.", false); return; }
   try
   {
-   var r = await api.RequestPhoneVerificationAsync(phone, "password_reset");
+   var r = await api.RequestPasswordResetAsync(phone);
    resetVerificationId = r.VerificationId;
    resetVerified = false;
    ResetCheckButton.IsEnabled = r.Ok;
