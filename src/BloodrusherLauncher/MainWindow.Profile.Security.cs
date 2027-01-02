@@ -21,7 +21,7 @@ public partial class MainWindow
     private bool securityDataLoading;
     private bool securitySubpageActive;
     private bool securityCleanupHooked;
-    private const double SecurityCardHeight = 260;
+    private const double SecurityCardMinHeight = 300;
 
     private Border BuildSecurityCenter()
     {
@@ -32,24 +32,29 @@ public partial class MainWindow
         header.Children.Add(T("Управление доступом и защитой учётной записи", 8.5, false, "#FFB8ADB5"));
         header.Children.Add(securityStatusText);
 
+        // A star-sized scroll row lets the security panel grow with the free
+        // profile-column height while keeping long forms scrollable inside it.
         var scroll = new ScrollViewer
         {
-            Height = 186,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             CanContentScroll = true,
             Content = securityContent
         };
 
-        var body = new StackPanel { Orientation = Orientation.Vertical };
+        var body = new Grid { ClipToBounds = true };
+        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(6) });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         body.Children.Add(header);
-        body.Children.Add(new Border { Height = 6, Background = Brushes.Transparent });
+        Grid.SetRow(scroll, 2);
         body.Children.Add(scroll);
 
         var card = C(body, new Thickness(10, 9, 8, 8), hover: false);
-        card.Height = SecurityCardHeight;
-        card.MinHeight = SecurityCardHeight;
-        card.MaxHeight = SecurityCardHeight;
+        // Height remains Auto so AdaptiveStackPanel can allocate the spare
+        // vertical space here instead of stretching the statistics grid.
+        card.MinHeight = SecurityCardMinHeight;
+        card.VerticalAlignment = VerticalAlignment.Stretch;
         card.ClipToBounds = true;
         card.Margin = new Thickness(0, 0, 10, 10);
 
