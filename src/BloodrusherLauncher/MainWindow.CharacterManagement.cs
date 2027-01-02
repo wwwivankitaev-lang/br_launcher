@@ -334,7 +334,13 @@ public partial class MainWindow
             BorderBrush = line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(6, 0, 0, 0),
+            // The home selector already receives its horizontal gap from the
+            // status-row grid; profile selectors keep their original inset.
+            Margin = characterSelectorHeight >= 60
+                ? new Thickness(0)
+                : new Thickness(6, 0, 0, 0),
+            // Do not constrain the outer panel: its content must grow when the
+            // character menu opens. Only the Canvas layout slot stays fixed-height.
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true
@@ -343,7 +349,7 @@ public partial class MainWindow
         var content = new StackPanel();
         characterDropdownButton = new Border
         {
-            Height = characterSelectorHeight,
+            Height = characterSelectorHeight >= 60 ? characterSelectorHeight - 2 : characterSelectorHeight,
             Padding = characterSelectorHeight >= 60 ? new Thickness(12, 8, 12, 8) : new Thickness(10, 5, 10, 5),
             Background = Brushes.Transparent,
             Cursor = Cursors.Hand,
