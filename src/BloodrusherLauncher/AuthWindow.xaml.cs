@@ -16,6 +16,13 @@ public partial class AuthWindow : Window
         Closed += (_, _) => api.Dispose();
     }
 
+    private void Recovery_Click(object sender, RoutedEventArgs e)
+    {
+        var recovery = new RecoveryWindow { Owner = this };
+        if (recovery.ShowDialog() == true && recovery.ResultTokens is not null)
+            CompleteAuthentication(recovery.ResultTokens, "Аккаунт восстановлен.");
+    }
+
     private async void Login_Click(object sender, RoutedEventArgs e)
     {
         var login = LoginBox.Text.Trim();
