@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\\..\\src\\BloodrusherLauncher\\ApiClient.cs" Link="ApiClient.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\ResponsiveMetrics.cs" Link="ResponsiveMetrics.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\MinecraftSkinViewerState.cs" Link="MinecraftSkinViewerState.cs" />
     <Compile Include="..\..\src\BloodrusherLauncher\PreparedMinecraftSkin.cs" Link="PreparedMinecraftSkin.cs" />
