@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 
 namespace BloodrusherLauncher;
 
@@ -33,6 +34,11 @@ public partial class FlashCallWindow : Window
 
         // Do not apply a Russian mask to international numbers.
         return value.Trim();
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => DialogResult = false;
