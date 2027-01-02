@@ -14,8 +14,17 @@ internal sealed record AccountInfo(int Id, string Username, string? Phone);
 internal sealed class BloodrusherApiClient : IDisposable
 {
     public const string BaseUrl = "https://api.bloodrusher.ru/";
-    private readonly HttpClient http = new() { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(20) };
+    private readonly HttpClient http;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
+    internal BloodrusherApiClient(HttpMessageHandler? handler = null)
+    {
+        http = handler is null
+            ? new HttpClient()
+            : new HttpClient(handler, disposeHandler: true);
+        http.BaseAddress = new Uri(BaseUrl);
+        http.Timeout = TimeSpan.FromSeconds(20);
+    }
 
     public async Task<(FlashCallRequest? Request, string Message)> RequestPhoneVerificationAsync(string phone, string purpose = "registration", CancellationToken ct = default)
     {
