@@ -19,6 +19,8 @@ public partial class RecoveryWindow : Window
  private bool trustedPrimaryVerified;
  public AuthTokens? ResultTokens { get; private set; }
 
+ private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
  public RecoveryWindow()
  {
   InitializeComponent();
