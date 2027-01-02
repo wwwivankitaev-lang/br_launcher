@@ -179,8 +179,8 @@ public partial class MainWindow
 
     private static BitmapSource LoadSkinPng(byte[] bytes)
     {
-        if (bytes is null || bytes.Length < 24)
-            throw new InvalidDataException("Сервер вернул пустой или неполный PNG-скин.");
+        if (bytes is null || bytes.Length < 24 || bytes.Length > 131072)
+            throw new InvalidDataException("PNG-скин должен быть размером от 24 байт до 128 КиБ.");
 
         var expected = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
         if (!bytes.AsSpan(0, 8).SequenceEqual(expected) ||
@@ -210,6 +210,8 @@ public partial class MainWindow
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var stream = new MemoryStream();
         encoder.Save(stream);
+        if (stream.Length > 131072)
+            throw new InvalidDataException("Размер PNG-скина не должен превышать 128 КиБ.");
         return stream.ToArray();
     }
 
@@ -1182,6 +1184,10 @@ public partial class MainWindow
         {
             // The chosen file is read directly and sent to Bridge. It is never copied
             // into the launcher's LocalAppData or written to a character folder.
+            var selectedFile = new FileInfo(dialog.FileName);
+            if (selectedFile.Length < 24 || selectedFile.Length > 131072)
+                throw new InvalidDataException("Размер PNG-скина должен быть не более 128 КиБ.");
+
             var bitmap = LoadSkinPng(File.ReadAllBytes(dialog.FileName));
             var png = EncodeSkinPng(bitmap);
             var modelType = await Task.Run(() => PreparedMinecraftSkin.Prepare(bitmap).ModelType);
