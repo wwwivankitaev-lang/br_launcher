@@ -339,7 +339,8 @@ public partial class MainWindow
             Margin = characterSelectorHeight >= 60
                 ? new Thickness(0)
                 : new Thickness(6, 0, 0, 0),
-            Height = characterSelectorHeight,
+            // Do not constrain the outer panel: its content must grow when the
+            // character menu opens. Only the Canvas layout slot stays fixed-height.
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
             ClipToBounds = true
