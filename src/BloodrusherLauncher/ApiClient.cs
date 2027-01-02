@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 
 namespace BloodrusherLauncher;
 
-internal sealed record AuthTokens(string AccessToken, string RefreshToken, int ExpiresIn);
+internal sealed record AuthTokens(string AccessToken, string RefreshToken, int ExpiresIn, string? RecoveryKey = null);
 internal sealed record AccountInfo(int Id, string Username, string? Phone);
 
 internal sealed class BloodrusherApiClient : IDisposable
@@ -52,7 +52,9 @@ internal sealed class BloodrusherApiClient : IDisposable
         if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
         var json = Parse(body);
         var tokens = ReadTokens(json);
-        return tokens is null ? (null, "Аккаунт создан, но сервер не вернул ожидаемые токены. Не повторяйте регистрацию; обратитесь к поддержке.") : (tokens, "Регистрация завершена.");
+        if (tokens is null) return (null, "Аккаунт создан, но сервер не вернул ожидаемые токены. Не повторяйте регистрацию; обратитесь к поддержке.");
+        var key = FindString(json, "recovery_key");
+        return (tokens with { RecoveryKey = key }, "Регистрация завершена.");
     }
 
     public async Task<(AuthTokens? Tokens, string Message)> LoginAsync(string login, string password, CancellationToken ct = default)
@@ -88,6 +90,12 @@ internal sealed class BloodrusherApiClient : IDisposable
     public async Task LogoutAsync(string refreshToken, string accessToken, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/logout", new { refresh_token = refreshToken }, accessToken, ct);
+    }
+
+    public async Task<bool> AcknowledgeRecoveryKeyAsync(string accessToken, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/recovery-key/acknowledge", new { saved = true }, accessToken, ct);
+        return response.IsSuccessStatusCode;
     }
 
     private async Task<HttpResponseMessage> PostAsync(string path, object payload, string? accessToken, CancellationToken ct)
