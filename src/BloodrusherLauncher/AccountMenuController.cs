@@ -106,8 +106,7 @@ internal sealed class AccountMenuController
             }
         };
 
-        anchor.PreviewMouseLeftButtonUp += Anchor_PreviewMouseLeftButtonUp;
-        anchor.PreviewKeyDown += Anchor_PreviewKeyDown;
+        anchor.Click += Anchor_Click;
         window.Closed += (_, _) =>
         {
             popup.IsOpen = false;
@@ -156,17 +155,8 @@ internal sealed class AccountMenuController
             subtitle.Text = "Bloodrusher Account";
     }
 
-    private void Anchor_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void Anchor_Click(object sender, RoutedEventArgs e)
     {
-        e.Handled = true;
-        popup.IsOpen = !popup.IsOpen;
-    }
-
-    private void Anchor_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key is not (Key.Enter or Key.Space))
-            return;
-        e.Handled = true;
         popup.IsOpen = !popup.IsOpen;
     }
 
