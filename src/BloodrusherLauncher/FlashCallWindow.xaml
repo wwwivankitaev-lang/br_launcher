@@ -17,7 +17,7 @@
   <Grid Grid.Row="1" Margin="30,24,30,25">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <StackPanel HorizontalAlignment="Center">
-    <TextBlock Text="ПОДТВЕРЖДЕНИЕ НОМЕРА" Foreground="#FFE06A76" FontSize="9" FontWeight="Bold" CharacterSpacing="1.5" HorizontalAlignment="Center"/>
+    <TextBlock Text="ПОДТВЕРЖДЕНИЕ НОМЕРА" Foreground="#FFE06A76" FontSize="9" FontWeight="Bold" HorizontalAlignment="Center"/>
     <TextBlock Text="Позвоните на номер" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,10"/>
    </StackPanel>
    <Border Grid.Row="1" Background="#FF1A121A" BorderBrush="#FF5B303B" BorderThickness="1" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
