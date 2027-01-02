@@ -48,7 +48,10 @@ private void Home()
         play.IsEnabled = true;
         play.ToolTip = "Проверить готовность к запуску Minecraft";
         play.Style = (Style)FindResource("PrimaryButtonStyle");
-        play.MinHeight = 68; play.FontSize = 17; play.FontWeight = FontWeights.Bold;
+        // Keep the play action exactly the same height as the character selector
+        // and server metrics. A fixed height prevents the responsive pass from
+        // stretching only the outer controls while the selector stays compact.
+        play.Height = 68; play.MinHeight = 68; play.FontSize = 17; play.FontWeight = FontWeights.Bold;
         play.Margin = new Thickness(0, 0, 8, 0);
         play.HorizontalAlignment = HorizontalAlignment.Stretch;
         play.VerticalAlignment = VerticalAlignment.Stretch;
@@ -60,7 +63,7 @@ private void Home()
         Grid.SetColumn(homeCharacterSelector, 1);
         status.Children.Add(homeCharacterSelector);
 
-        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), MinHeight = 68, VerticalAlignment = VerticalAlignment.Stretch };
+        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), Height = 68, MinHeight = 68, VerticalAlignment = VerticalAlignment.Center };
         var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Center };
         serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
         serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
