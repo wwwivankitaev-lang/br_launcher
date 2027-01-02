@@ -1,31 +1,37 @@
 <Window x:Class="BloodrusherLauncher.FlashCallWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Bloodrusher — Подтверждение телефона"
- Width="500" Height="330" MinWidth="500" MinHeight="330"
- WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
- Background="#FF09070B" Foreground="#FFFFF5F7">
- <Grid Margin="30">
-  <Grid.RowDefinitions>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="*"/>
-  </Grid.RowDefinitions>
-  <TextBlock Text="ПОДТВЕРЖДЕНИЕ НОМЕРА" Foreground="#FFFF405A"
-   FontSize="12" FontWeight="Bold" HorizontalAlignment="Center"/>
-  <TextBlock Grid.Row="1" Text="Позвоните на номер" FontSize="17"
-   HorizontalAlignment="Center" Margin="0,22,0,8"/>
-  <TextBlock x:Name="CallNumberText" Grid.Row="2" Text="+7XXXXXXXXXX"
-   Foreground="#FFFF304D" FontSize="30" FontWeight="Bold"
-   HorizontalAlignment="Center" TextAlignment="Center"/>
-  <StackPanel Grid.Row="3" VerticalAlignment="Bottom">
-   <TextBlock Text="Звонок бесплатный" Foreground="#FF79C99A"
-    FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,14"/>
-   <TextBlock x:Name="StatusText" Text="Ожидаем входящий звонок…"
-    Foreground="#FFB9AAB1" FontSize="13" HorizontalAlignment="Center"/>
-   <TextBlock x:Name="CountdownText" Text="03:00" Foreground="#FFFFF5F7"
-    FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
-  </StackPanel>
+ Title="Bloodrusher — Подтверждение телефона" Width="540" Height="390"
+ MinWidth="540" MinHeight="390" WindowStartupLocation="CenterOwner"
+ WindowStyle="None" ResizeMode="NoResize" Background="#FF09090D"
+ BorderBrush="#FF4A2731" BorderThickness="1" Foreground="#FFF7F1F2">
+ <Grid ClipToBounds="True">
+  <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Border Background="#F00B0B10" BorderBrush="#FF30232A" BorderThickness="0,0,0,1">
+   <StackPanel Orientation="Horizontal" Margin="16,0" VerticalAlignment="Center">
+    <TextBlock Text="◢" Foreground="#FFE33D48" FontSize="19" FontWeight="Bold" Margin="0,0,8,0"/>
+    <TextBlock Text="BLOODRUSHER" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+    <TextBlock Text="  PHONE VERIFICATION" Foreground="#FF8F858D" FontSize="8" VerticalAlignment="Center"/>
+   </StackPanel>
+  </Border>
+  <Grid Grid.Row="1" Margin="30,24,30,25">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+   <StackPanel HorizontalAlignment="Center">
+    <TextBlock Text="ПОДТВЕРЖДЕНИЕ НОМЕРА" Foreground="#FFE06A76" FontSize="9" FontWeight="Bold" CharacterSpacing="1.5" HorizontalAlignment="Center"/>
+    <TextBlock Text="Позвоните на номер" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,10"/>
+   </StackPanel>
+   <Border Grid.Row="1" Background="#FF1A121A" BorderBrush="#FF5B303B" BorderThickness="1" CornerRadius="8" Padding="15,12" Margin="0,0,0,12">
+    <TextBlock x:Name="CallNumberText" Text="+7XXXXXXXXXX" Foreground="#FFFF5366" FontSize="28" FontWeight="Bold" HorizontalAlignment="Center" TextAlignment="Center"/>
+   </Border>
+   <Border Grid.Row="2" Background="#FF142019" BorderBrush="#FF294D38" BorderThickness="1" CornerRadius="6" Padding="9,7" HorizontalAlignment="Center">
+    <TextBlock Text="✓  Звонок бесплатный" Foreground="#FF79C99A" FontSize="11" FontWeight="SemiBold"/>
+   </Border>
+   <StackPanel Grid.Row="3" VerticalAlignment="Bottom">
+    <TextBlock x:Name="StatusText" Text="Ожидаем входящий звонок…" Foreground="#FFB8ADB5" FontSize="11" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+    <Border Height="1" Background="#FF382630" Margin="0,0,0,10"/>
+    <TextBlock x:Name="CountdownText" Text="03:00" Foreground="#FFF5EFF1" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center"/>
+    <TextBlock Text="Окно закроется автоматически после подтверждения" Foreground="#FF817780" FontSize="9" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+   </StackPanel>
+  </Grid>
  </Grid>
 </Window>
