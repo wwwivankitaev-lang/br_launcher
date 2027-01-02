@@ -25,6 +25,7 @@
      <TextBlock Text="Пароль" Foreground="#FFB8ADB5"/>
      <PasswordBox x:Name="LoginPasswordBox"/>
      <Button x:Name="LoginButton" Content="Войти" Click="Login_Click" Height="46" FontSize="15"/>
+     <Button Content="Не помню пароль / восстановить аккаунт" Click="Recovery_Click" Background="#FF29232A" BorderBrush="#FF49303A"/>
      <TextBlock Text="Вход выполняется по логину или основному номеру и паролю. Резервный номер для входа не используется." TextWrapping="Wrap" Foreground="#FF8F8790" FontSize="11" Margin="0,10,0,0"/>
     </StackPanel>
    </TabItem>
