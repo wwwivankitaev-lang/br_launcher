@@ -16,10 +16,10 @@ internal sealed class BloodrusherApiClient : IDisposable
     private readonly HttpClient http = new() { BaseAddress = new Uri(BaseUrl), Timeout = TimeSpan.FromSeconds(20) };
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public async Task<(bool Ok, string Message, string? VerificationId)> RequestPhoneVerificationAsync(string phone, CancellationToken ct = default)
+    public async Task<(bool Ok, string Message, string? VerificationId)> RequestPhoneVerificationAsync(string phone, string purpose = "registration", CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/phone-verification/request",
-            new { phone, purpose = "registration" }, null, ct);
+            new { phone, purpose }, null, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
         var json = Parse(body);
@@ -97,6 +97,44 @@ internal sealed class BloodrusherApiClient : IDisposable
     {
         using var response = await PostAsync("api/v1/users/me/recovery-key/acknowledge", new { saved = true }, accessToken, ct);
         return response.IsSuccessStatusCode;
+    }
+
+
+    public async Task<(bool Ok, string Message)> ConfirmPasswordResetAsync(string verificationId, string newPassword, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/password-reset/confirm", new { verification_id = verificationId, new_password = newPassword }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode));
+        return (true, "Пароль изменён. Теперь войдите с новым паролем.");
+    }
+
+    public async Task<(string? RecoveryToken, string Message)> StartRecoveryWithKeyAsync(string username, string recoveryKey, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/recovery/key/start", new { username, recovery_key = recoveryKey }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var token = FindString(Parse(body), "recovery_token");
+        return token is null ? (null, "Сервер не вернул токен восстановления.") : (token, "Ключ принят. Теперь подтвердите новый основной номер.");
+    }
+
+    public async Task<(bool Ok, string Message, string? VerificationId)> RequestRecoveryPrimaryPhoneAsync(string recoveryToken, string phone, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/recovery/primary-phone/request", new { recovery_token = recoveryToken, phone }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
+        var id = FindString(Parse(body), "verification_id", "verificationId", "id");
+        return id is null ? (false, "Сервер принял запрос, но не вернул verification_id. Нужна проверка ответа API.", null)
+            : (true, "Запрос подтверждения нового основного номера отправлен.", id);
+    }
+
+    public async Task<(AuthTokens? Tokens, string Message)> CompleteRecoveryAsync(string recoveryToken, string password, string primaryVerificationId, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/recovery/complete",
+            new { recovery_token = recoveryToken, new_password = password, primary_phone_verification_id = primaryVerificationId, recovery_phone_verification_id = (string?)null, clear_recovery_phone = false }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var tokens = ReadTokens(Parse(body));
+        return tokens is null ? (null, "Восстановление завершилось, но сервер не вернул токены.") : (tokens, "Аккаунт восстановлен. Старый Recovery Key больше не действует.");
     }
 
     private async Task<HttpResponseMessage> PostAsync(string path, object payload, string? accessToken, CancellationToken ct)
