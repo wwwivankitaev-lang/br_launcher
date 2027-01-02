@@ -1,52 +1,94 @@
 <Window x:Class="BloodrusherLauncher.AuthWindow"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Bloodrusher — Аккаунт" Width="560" Height="700" MinWidth="500" MinHeight="620"
- WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Background="#FF0B0A0F">
+ Title="Bloodrusher — Аккаунт" Width="620" Height="760" MinWidth="540" MinHeight="680"
+ WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Background="#FF09070B">
  <Window.Resources>
-  <Style TargetType="TextBox"><Setter Property="Background" Value="#FF17141C"/><Setter Property="Foreground" Value="#FFF5F1F3"/><Setter Property="BorderBrush" Value="#FF49303A"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="13,11"/><Setter Property="FontSize" Value="14"/><Setter Property="CaretBrush" Value="#FFE33D48"/><Setter Property="Margin" Value="0,5,0,12"/></Style>
-  <Style TargetType="PasswordBox"><Setter Property="Background" Value="#FF17141C"/><Setter Property="Foreground" Value="#FFF5F1F3"/><Setter Property="BorderBrush" Value="#FF49303A"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="13,11"/><Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,5,0,12"/></Style>
-  <Style TargetType="Button"><Setter Property="Background" Value="#FF8D1D31"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#FFB93449"/><Setter Property="Padding" Value="14,11"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,5,0,8"/></Style>
-  <Style TargetType="TabItem"><Setter Property="Foreground" Value="#FFD9CDD2"/><Setter Property="Padding" Value="20,10"/></Style>
+  <SolidColorBrush x:Key="Panel" Color="#FF171016"/>
+  <SolidColorBrush x:Key="Field" Color="#FF211820"/>
+  <SolidColorBrush x:Key="Border" Color="#FF4C2935"/>
+  <SolidColorBrush x:Key="Muted" Color="#FFB9AAB1"/>
+  <SolidColorBrush x:Key="Accent" Color="#FFFF304D"/>
+  <Style x:Key="FieldBox" TargetType="TextBox">
+   <Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="Foreground" Value="#FFFFF5F7"/>
+   <Setter Property="BorderBrush" Value="{StaticResource Border}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="14,12"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="CaretBrush" Value="#FFFF304D"/><Setter Property="Height" Value="44"/>
+  </Style>
+  <Style x:Key="PasswordField" TargetType="PasswordBox">
+   <Setter Property="Background" Value="{StaticResource Field}"/><Setter Property="Foreground" Value="#FFFFF5F7"/>
+   <Setter Property="BorderBrush" Value="{StaticResource Border}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="14,12"/><Setter Property="FontSize" Value="14"/><Setter Property="Height" Value="44"/>
+  </Style>
+  <Style x:Key="PrimaryButton" TargetType="Button">
+   <Setter Property="Background" Value="#FF9D1D35"/><Setter Property="Foreground" Value="White"/>
+   <Setter Property="BorderBrush" Value="#FFFF405A"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="Height" Value="48"/><Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style x:Key="TabButton" TargetType="Button">
+   <Setter Property="Background" Value="#FF211820"/><Setter Property="Foreground" Value="#FFB9AAB1"/>
+   <Setter Property="BorderBrush" Value="#FF4C2935"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Height" Value="46"/><Setter Property="FontSize" Value="14"/>
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#FFF6EEF1"/></Style>
  </Window.Resources>
  <Grid Margin="34">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <StackPanel Margin="0,10,0,24">
-   <TextBlock Text="◢ BLOODRUSHER" Foreground="#FFE34A59" FontSize="13" FontWeight="Bold"/>
-   <TextBlock Text="Твой аккаунт. Твой мир." Foreground="White" FontSize="27" FontWeight="Bold" Margin="0,12,0,4"/>
-   <TextBlock Text="Войди или создай аккаунт Bloodrusher" Foreground="#FF9D9299" FontSize="12"/>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,5,0,24">
+   <TextBlock Text="◢ BLOODRUSHER" Foreground="#FFFF405A" FontSize="13" FontWeight="Bold" CharacterSpacing="120"/>
+   <TextBlock Text="Твой аккаунт. Твой мир." FontSize="29" FontWeight="Bold" Margin="0,10,0,5"/>
+   <TextBlock Text="Войди в игру или создай новый аккаунт" Foreground="{StaticResource Muted}" FontSize="13"/>
   </StackPanel>
-  <TabControl x:Name="AuthTabs" Grid.Row="1" Background="#FF111016" BorderBrush="#FF38252D">
-   <TabItem Header="Вход">
-    <StackPanel Margin="22">
-     <TextBlock Text="ВОЙТИ В АККАУНТ" Foreground="#FFE34A59" FontSize="10" FontWeight="Bold" Margin="0,4,0,12"/>
-     <TextBlock Text="Логин или основной номер" Foreground="#FFB8ADB5"/>
-     <TextBox x:Name="LoginBox"/>
-     <TextBlock Text="Пароль" Foreground="#FFB8ADB5"/>
-     <PasswordBox x:Name="LoginPasswordBox"/>
-     <Button x:Name="LoginButton" Content="Войти" Click="Login_Click" Height="46" FontSize="15"/>
-     <Button Content="Не помню пароль / восстановить аккаунт" Click="Recovery_Click" Background="#FF29232A" BorderBrush="#FF49303A"/>
-     <TextBlock Text="Вход выполняется по логину или основному номеру и паролю. Резервный номер для входа не используется." TextWrapping="Wrap" Foreground="#FF8F8790" FontSize="11" Margin="0,10,0,0"/>
+  <Grid Grid.Row="1" Margin="0,0,0,18">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Button x:Name="LoginTabButton" Style="{StaticResource TabButton}" Content="ВОЙТИ" Click="LoginTab_Click" Margin="0,0,5,0"/>
+   <Button x:Name="RegisterTabButton" Grid.Column="1" Style="{StaticResource TabButton}" Content="СОЗДАТЬ АККАУНТ" Click="RegisterTab_Click" Margin="5,0,0,0"/>
+  </Grid>
+  <Border Grid.Row="2" Background="{StaticResource Panel}" BorderBrush="#FF38232D" BorderThickness="1" CornerRadius="14" Padding="24">
+   <Grid>
+    <StackPanel x:Name="LoginPanel">
+     <TextBlock Text="С ВОЗВРАЩЕНИЕМ" Foreground="#FFFF405A" FontSize="11" FontWeight="Bold" Margin="0,0,0,18"/>
+     <TextBlock Text="Логин или основной номер" Foreground="{StaticResource Muted}" Margin="0,0,0,7"/>
+     <TextBox x:Name="LoginBox" Style="{StaticResource FieldBox}" Margin="0,0,0,18"/>
+     <TextBlock Text="Пароль" Foreground="{StaticResource Muted}" Margin="0,0,0,7"/>
+     <Grid Height="44" Margin="0,0,0,20">
+      <PasswordBox x:Name="LoginPasswordBox" Style="{StaticResource PasswordField}" Padding="14,12,48,12" PasswordChanged="LoginPassword_Changed"/>
+      <TextBox x:Name="LoginPasswordVisibleBox" Style="{StaticResource FieldBox}" Padding="14,12,48,12" Visibility="Collapsed" TextChanged="LoginPasswordVisible_Changed"/>
+      <Button Tag="Login" Content="◉" Width="42" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="#FFD9AAB5" FontSize="17" ToolTip="Показать или скрыть пароль" Click="TogglePassword_Click"/>
+     </Grid>
+     <Button x:Name="LoginButton" Style="{StaticResource PrimaryButton}" Content="Войти в аккаунт" Click="Login_Click"/>
+     <Button Content="Не помню пароль / восстановить аккаунт" Height="42" Margin="0,10,0,0" Background="#FF241B22" Foreground="#FFE6D8DE" BorderBrush="{StaticResource Border}" Click="Recovery_Click"/>
+     <TextBlock Text="Резервный номер используется только для восстановления аккаунта." Foreground="#FF998A92" FontSize="11" TextWrapping="Wrap" Margin="0,18,0,0"/>
     </StackPanel>
-   </TabItem>
-   <TabItem Header="Регистрация">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-     <StackPanel Margin="22">
-      <TextBlock Text="СОЗДАНИЕ АККАУНТА" Foreground="#FFE34A59" FontSize="10" FontWeight="Bold" Margin="0,4,0,12"/>
-      <TextBlock Text="Имя пользователя" Foreground="#FFB8ADB5"/>
-      <TextBox x:Name="UsernameBox" MaxLength="32" TextChanged="RegistrationField_Changed"/>
-      <TextBlock Text="Пароль (не менее 10 символов)" Foreground="#FFB8ADB5"/>
-      <PasswordBox x:Name="RegisterPasswordBox" PasswordChanged="RegistrationField_Changed"/>
-      <TextBlock Text="Повторите пароль" Foreground="#FFB8ADB5"/>
-      <PasswordBox x:Name="ConfirmPasswordBox" PasswordChanged="RegistrationField_Changed"/>
-      <TextBlock Text="Основной номер телефона" Foreground="#FFB8ADB5"/>
-      <TextBox x:Name="PhoneBox" MaxLength="12" Text="+7" TextChanged="RegistrationField_Changed"/>
-      <TextBlock Text="FlashCall будет запрошен только после проверки всех заполненных полей и нажатия кнопки ниже." TextWrapping="Wrap" Foreground="#FF8F8790" FontSize="11" Margin="0,0,0,8"/>
-      <Button x:Name="RegisterButton" Content="Создать аккаунт" Click="Register_Click" Height="46" FontSize="15"/>
+    <ScrollViewer x:Name="RegisterPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+     <StackPanel>
+      <TextBlock Text="НОВЫЙ АККАУНТ" Foreground="#FFFF405A" FontSize="11" FontWeight="Bold" Margin="0,0,0,18"/>
+      <TextBlock Text="Имя пользователя" Foreground="{StaticResource Muted}" Margin="0,0,0,7"/>
+      <TextBox x:Name="UsernameBox" Style="{StaticResource FieldBox}" MaxLength="32" TextChanged="RegistrationField_Changed" Margin="0,0,0,15"/>
+      <TextBlock Text="Пароль — не менее 10 символов" Foreground="{StaticResource Muted}" Margin="0,0,0,7"/>
+      <Grid Height="44" Margin="0,0,0,15">
+       <PasswordBox x:Name="RegisterPasswordBox" Style="{StaticResource PasswordField}" Padding="14,12,48,12" PasswordChanged="RegistrationField_Changed"/>
+       <TextBox x:Name="RegisterPasswordVisibleBox" Style="{StaticResource FieldBox}" Padding="14,12,48,12" Visibility="Collapsed" TextChanged="RegistrationVisiblePassword_Changed"/>
+       <Button Tag="Register" Content="◉" Width="42" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="#FFD9AAB5" FontSize="17" ToolTip="Показать или скрыть пароль" Click="TogglePassword_Click"/>
+      </Grid>
+      <TextBlock Text="Повторите пароль" Foreground="{StaticResource Muted}" Margin="0,0,0,7"/>
+      <Grid Height="44" Margin="0,0,0,15">
+       <PasswordBox x:Name="ConfirmPasswordBox" Style="{StaticResource PasswordField}" Padding="14,12,48,12" PasswordChanged="RegistrationField_Changed"/>
+       <TextBox x:Name="ConfirmPasswordVisibleBox" Style="{StaticResource FieldBox}" Padding="14,12,48,12" Visibility="Collapsed" TextChanged="ConfirmVisiblePassword_Changed"/>
+       <Button Tag="Confirm" Content="◉" Width="42" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="#FFD9AAB5" FontSize="17" ToolTip="Показать или скрыть пароль" Click="TogglePassword_Click"/>
+      </Grid>
+      <TextBlock Text="Основной номер телефона" Foreground="{StaticResource Muted}" Margin="0,0,0,7"/>
+      <TextBox x:Name="PhoneBox" Style="{StaticResource FieldBox}" MaxLength="12" Text="+7" TextChanged="RegistrationField_Changed" Margin="0,0,0,12"/>
+      <TextBlock Text="FlashCall будет запрошен только после проверки всех полей и нажатия кнопки регистрации." Foreground="#FF998A92" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <Button x:Name="RegisterButton" Style="{StaticResource PrimaryButton}" Content="Создать аккаунт" Click="Register_Click"/>
      </StackPanel>
     </ScrollViewer>
-   </TabItem>
-  </TabControl>
-  <TextBlock x:Name="StatusText" Grid.Row="2" Text="Соединение с Bloodrusher API" Foreground="#FF9D9299" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"/>
+   </Grid>
+  </Border>
+  <Border Grid.Row="3" Background="#FF211820" BorderBrush="#FF38232D" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,14,0,0">
+   <TextBlock x:Name="StatusText" Text="Подключение к Bloodrusher API" Foreground="#FFB9AAB1" FontSize="12" TextWrapping="Wrap"/>
+  </Border>
  </Grid>
 </Window>
