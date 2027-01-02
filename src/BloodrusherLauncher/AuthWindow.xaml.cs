@@ -16,7 +16,6 @@ public partial class AuthWindow : Window
     private bool syncingPassword;
     private bool loginPasswordVisible;
     private bool registerPasswordVisible;
-    private bool confirmPasswordVisible;
 
     internal event Action<AuthTokens>? Authenticated;
 
@@ -65,15 +64,12 @@ public partial class AuthWindow : Window
 
         var username = UsernameBox.Text.Trim();
         var password = registerPasswordVisible ? RegisterPasswordVisibleBox.Text : RegisterPasswordBox.Password;
-        var confirmation = confirmPasswordVisible ? ConfirmPasswordVisibleBox.Text : ConfirmPasswordBox.Password;
         var phone = PhoneBox.Text.Trim();
 
         if (username.Length is < 3 or > 32)
         { SetStatus("Имя пользователя должно содержать от 3 до 32 символов.", false); return; }
         if (password.Length is < 10 or > 128)
         { SetStatus("Пароль должен содержать от 10 до 128 символов.", false); return; }
-        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
-        { SetStatus("Пароли не совпадают. Проверьте оба поля.", false); return; }
         if (phone.Length != 12 || !phone.StartsWith("+", StringComparison.Ordinal) || phone.Any(ch => !char.IsDigit(ch) && ch != '+'))
         { SetStatus("Введите основной номер в международном формате, например +79991234567.", false); return; }
 
@@ -169,15 +165,8 @@ public partial class AuthWindow : Window
                 RegisterPasswordBox.Visibility = registerPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
                 RegisterPasswordVisibleBox.Visibility = registerPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
             }
-            else
-            {
-                confirmPasswordVisible = !confirmPasswordVisible;
-                if (confirmPasswordVisible) ConfirmPasswordVisibleBox.Text = ConfirmPasswordBox.Password;
-                else ConfirmPasswordBox.Password = ConfirmPasswordVisibleBox.Text;
-                ConfirmPasswordBox.Visibility = confirmPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
-                ConfirmPasswordVisibleBox.Visibility = confirmPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
-            }
-            if (element is Button button) button.Content = (field == "Login" ? loginPasswordVisible : field == "Register" ? registerPasswordVisible : confirmPasswordVisible) ? "◉" : "◎";
+            else return;
+            if (element is Button button) button.Content = (field == "Login" ? loginPasswordVisible : registerPasswordVisible) ? "◉" : "◎";
         }
         finally { syncingPassword = false; }
     }
@@ -197,13 +186,6 @@ public partial class AuthWindow : Window
         syncingPassword = true; RegisterPasswordBox.Password = RegisterPasswordVisibleBox.Text; syncingPassword = false;
         RegistrationField_Changed(sender, e);
     }
-    private void ConfirmVisiblePassword_Changed(object sender, RoutedEventArgs e)
-    {
-        if (syncingPassword || !confirmPasswordVisible) return;
-        syncingPassword = true; ConfirmPasswordBox.Password = ConfirmPasswordVisibleBox.Text; syncingPassword = false;
-        RegistrationField_Changed(sender, e);
-    }
-
     private void RegistrationField_Changed(object sender, RoutedEventArgs e)
     {
         if (syncingPassword) return;
