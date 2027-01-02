@@ -19,6 +19,8 @@ public partial class FlashCallWindow : Window
         Closed += (_, _) => lifetime.Cancel();
     }
 
+    private void Close_Click(object sender, RoutedEventArgs e) => DialogResult = false;
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         var clock = Stopwatch.StartNew();
