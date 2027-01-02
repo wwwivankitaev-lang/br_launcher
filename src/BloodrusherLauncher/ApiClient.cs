@@ -10,6 +10,15 @@ namespace BloodrusherLauncher;
 public sealed record AuthTokens(string AccessToken, string RefreshToken, int ExpiresIn, string? RecoveryKey = null);
 internal sealed record FlashCallRequest(string VerificationId, string CallNumber, int ExpiresIn);
 internal sealed record AccountInfo(int Id, string Username, string? Phone);
+internal sealed record CharacterData(
+    string Id,
+    string Name,
+    string ModelType,
+    bool IsActive,
+    bool HasSkin,
+    byte[]? SkinPng,
+    DateTime CreatedUtc);
+internal sealed record CharacterListData(IReadOnlyList<CharacterData> Characters, string? ActiveCharacterId);
 
 internal sealed class BloodrusherApiClient : IDisposable
 {
@@ -111,6 +120,142 @@ internal sealed class BloodrusherApiClient : IDisposable
         var json = Parse(body);
         if (json is null) return null;
         return new AccountInfo((int?)json["id"] ?? 0, (string?)json["username"] ?? "Игрок", (string?)json["phone"]);
+    }
+
+    public async Task<(CharacterListData? Data, string Message)> GetCharactersAsync(
+        string accessToken,
+        CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/users/me/characters");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, ReadError(body, response.StatusCode));
+
+        var json = Parse(body);
+        if (json?["characters"] is not JsonArray items)
+            return (null, "Сервер вернул некорректный список персонажей.");
+
+        var characters = new List<CharacterData>();
+        foreach (var item in items)
+        {
+            var character = ReadCharacter(item);
+            if (character is null)
+                return (null, "Сервер вернул неполные данные персонажа.");
+            characters.Add(character);
+        }
+
+        return (
+            new CharacterListData(characters, FindString(json, "active_character_id", "activeCharacterId")),
+            "Персонажи загружены из серверного профиля.");
+    }
+
+    public async Task<(CharacterData? Character, string Message)> CreateCharacterAsync(
+        string accessToken,
+        string name,
+        CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/characters", new { name }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, ReadError(body, response.StatusCode));
+        var character = ReadCharacter(Parse(body));
+        return character is null
+            ? (null, "Сервер создал персонажа, но вернул неполные данные.")
+            : (character, "Персонаж создан в серверном профиле.");
+    }
+
+    public async Task<(string? ActiveCharacterId, string Message)> ActivateCharacterAsync(
+        string accessToken,
+        string characterId,
+        CancellationToken ct = default)
+    {
+        using var response = await PostAsync(
+            $"api/v1/users/me/characters/{Uri.EscapeDataString(characterId)}/activate",
+            new { }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, ReadError(body, response.StatusCode));
+        return (FindString(Parse(body), "active_character_id", "activeCharacterId"),
+            "Активный персонаж изменён на сервере.");
+    }
+
+    public async Task<(string? ActiveCharacterId, string Message)> DeleteCharacterAsync(
+        string accessToken,
+        string characterId,
+        CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Delete,
+            $"api/v1/users/me/characters/{Uri.EscapeDataString(characterId)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, ReadError(body, response.StatusCode));
+        var json = Parse(body);
+        return (FindString(json, "active_character_id", "activeCharacterId"),
+            "Персонаж удалён из серверного профиля.");
+    }
+
+    public async Task<(CharacterData? Character, string Message)> UploadCharacterSkinAsync(
+        string accessToken,
+        string characterId,
+        byte[] png,
+        string modelType,
+        CancellationToken ct = default)
+    {
+        if (png is null || png.Length == 0)
+            return (null, "Файл скина пуст.");
+        if (modelType is not ("classic" or "slim"))
+            return (null, "Неизвестный тип модели Minecraft.");
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Put,
+            $"api/v1/users/me/characters/{Uri.EscapeDataString(characterId)}/skin?model_type={Uri.EscapeDataString(modelType)}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Content = new ByteArrayContent(png);
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+            return (null, ReadError(body, response.StatusCode));
+        var character = ReadCharacter(Parse(body));
+        return character is null
+            ? (null, "Скин загружен, но сервер вернул неполные данные персонажа.")
+            : (character, "Скин сохранён в серверном профиле.");
+    }
+
+    private static CharacterData? ReadCharacter(JsonNode? json)
+    {
+        if (json is not JsonObject)
+            return null;
+
+        var id = FindString(json, "id");
+        var name = FindString(json, "name");
+        var modelType = FindString(json, "model_type", "modelType") ?? "classic";
+        var created = FindString(json, "created_at", "createdAt");
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) ||
+            !DateTime.TryParse(created, null, System.Globalization.DateTimeStyles.RoundtripKind, out var createdUtc))
+            return null;
+
+        byte[]? skin = null;
+        var encodedSkin = FindString(json, "skin_png_base64", "skinPngBase64");
+        if (!string.IsNullOrWhiteSpace(encodedSkin))
+        {
+            try { skin = Convert.FromBase64String(encodedSkin); }
+            catch (FormatException) { return null; }
+        }
+
+        return new CharacterData(
+            id,
+            name,
+            modelType,
+            FindBool(json, "is_active", "isActive") == true,
+            FindBool(json, "has_skin", "hasSkin") == true || skin is not null,
+            skin,
+            createdUtc);
     }
 
     public async Task LogoutAsync(string refreshToken, string accessToken, CancellationToken ct = default)
