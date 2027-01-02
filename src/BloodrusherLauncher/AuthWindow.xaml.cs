@@ -7,6 +7,7 @@ public partial class AuthWindow : Window
 {
     private readonly BloodrusherApiClient api = new();
     private string? verificationId;
+    private bool phoneVerified;
     public event Action<AuthTokens>? Authenticated;
 
     public AuthWindow()
@@ -21,7 +22,6 @@ public partial class AuthWindow : Window
         var password = LoginPasswordBox.Password;
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password))
         { SetStatus("Введите логин или телефон и пароль.", false); return; }
-
         SetBusy(true, "Проверяем данные аккаунта…");
         try
         {
@@ -43,8 +43,9 @@ public partial class AuthWindow : Window
         {
             var result = await api.RequestPhoneVerificationAsync(phone);
             verificationId = result.VerificationId;
-            CheckCallButton.IsEnabled = result.Ok;
+            phoneVerified = false;
             RegisterButton.IsEnabled = false;
+            CheckCallButton.IsEnabled = result.Ok;
             SetStatus(result.Message, result.Ok);
         }
         catch (Exception ex) { SetStatus("Ошибка запроса FlashCall: " + ex.Message, false); }
@@ -58,7 +59,8 @@ public partial class AuthWindow : Window
         try
         {
             var result = await api.CheckPhoneVerificationAsync(verificationId);
-            RegisterButton.IsEnabled = result.Verified;
+            phoneVerified = result.Verified;
+            RegisterButton.IsEnabled = phoneVerified;
             SetStatus(result.Message, result.Verified);
         }
         catch (Exception ex) { SetStatus("Ошибка проверки: " + ex.Message, false); }
@@ -70,15 +72,21 @@ public partial class AuthWindow : Window
         var phone = PhoneBox.Text.Trim();
         var username = UsernameBox.Text.Trim();
         var password = RegisterPasswordBox.Password;
-        if (verificationId is null) { SetStatus("Сначала подтвердите основной номер через FlashCall.", false); return; }
+        if (!phoneVerified || verificationId is null) { SetStatus("Сначала подтвердите основной номер через FlashCall.", false); return; }
         if (username.Length is < 3 or > 32) { SetStatus("Имя пользователя должно содержать от 3 до 32 символов.", false); return; }
         if (password.Length < 10) { SetStatus("Пароль должен содержать не менее 10 символов.", false); return; }
-
         SetBusy(true, "Создаём аккаунт…");
         try
         {
             var result = await api.RegisterAsync(phone, username, password, verificationId);
             if (result.Tokens is null) { SetStatus(result.Message, false); return; }
+            if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
+            {
+                var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
+                keyDialog.ShowDialog();
+                var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
+                if (!acknowledged) SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+            }
             CompleteAuthentication(result.Tokens, result.Message);
         }
         catch (Exception ex) { SetStatus("Ошибка регистрации: " + ex.Message, false); }
@@ -91,7 +99,6 @@ public partial class AuthWindow : Window
         catch (Exception ex) { SetStatus("Вход выполнен, но не удалось безопасно сохранить сессию: " + ex.Message, false); }
         SetStatus(message, true);
         Authenticated?.Invoke(tokens);
-        DialogResult = true;
         Close();
     }
 
@@ -100,7 +107,7 @@ public partial class AuthWindow : Window
         LoginButton.IsEnabled = !busy;
         RequestCallButton.IsEnabled = !busy;
         CheckCallButton.IsEnabled = !busy && verificationId is not null;
-        RegisterButton.IsEnabled = !busy && RegisterButton.IsEnabled;
+        RegisterButton.IsEnabled = !busy && phoneVerified;
         if (message is not null) SetStatus(message, true);
     }
 
