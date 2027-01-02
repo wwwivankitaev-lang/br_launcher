@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace BloodrusherLauncher;
@@ -223,7 +224,8 @@ public partial class AuthWindow : Window
         isBusy = busy;
         LoginButton.IsEnabled = !busy;
         RegisterButton.IsEnabled = !busy;
-        AuthTabs.IsEnabled = !busy;
+        LoginTabButton.IsEnabled = !busy;
+        RegisterTabButton.IsEnabled = !busy;
         if (message is not null) SetStatus(message, true);
     }
 
