@@ -19,6 +19,8 @@ public partial class MainWindow
     private string? pendingSecurityVerificationId;
     private bool securityDataLoaded;
     private bool securityDataLoading;
+    private bool securitySubpageActive;
+    private bool securityCleanupHooked;
     private const double SecurityCardHeight = 292;
 
     private Border BuildSecurityCenter()
@@ -52,6 +54,11 @@ public partial class MainWindow
         card.Margin = new Thickness(0, 0, 10, 10);
 
         ShowSecurityMenu();
+        if (!securityCleanupHooked)
+        {
+            securityCleanupHooked = true;
+            Closed += (_, _) => { StopSecurityKeyDisplayTimer(); securityApi.Dispose(); };
+        }
         _ = LoadSecurityDataAsync();
         return card;
     }
@@ -112,7 +119,7 @@ public partial class MainWindow
             var phoneState = profile.PhoneVerified ? "основной телефон подтверждён" : "телефон не подтверждён";
             var keyState = keyStatus?.Acknowledged == true ? "Recovery Key сохранён" : "Recovery Key требует внимания";
             SetSecurityStatus(phoneState + " • " + keyState, true);
-            if (securityContent?.Children.Count == 1 && securityContent.Children[0] is TextBlock)
+            if (!securitySubpageActive)
                 ShowSecurityMenu();
         }
         catch (Exception ex)
@@ -139,6 +146,7 @@ public partial class MainWindow
             return;
 
         StopSecurityKeyDisplayTimer();
+        securitySubpageActive = false;
         securityContent.Children.Clear();
 
         if (!securityDataLoaded || securityProfile is null)
@@ -211,6 +219,7 @@ public partial class MainWindow
             return;
 
         StopSecurityKeyDisplayTimer();
+        securitySubpageActive = true;
         securityContent.Children.Clear();
         var nav = B("‹ Назад к безопасности", (_, _) => ShowSecurityMenu(), compact: true);
         nav.HorizontalAlignment = HorizontalAlignment.Left;
@@ -580,6 +589,11 @@ public partial class MainWindow
         securityKeyDisplayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         securityKeyDisplayTimer.Tick += (_, _) =>
         {
+            if (activePage != "Профиль")
+            {
+                StopSecurityKeyDisplayTimer();
+                return;
+            }
             remaining--;
             countdown.Text = remaining > 0
                 ? $"Подтверждение сохранения станет доступно через {remaining} сек."
@@ -610,9 +624,10 @@ public partial class MainWindow
         securityContent.Children.Add(T($"Запрос активен примерно {call.ExpiresIn} сек.", 8, false, "#FFB8ADB5"));
         var state = T("После звонка нажми кнопку проверки.", 8.5, false, "#FFB8ADB5");
         securityContent.Children.Add(state);
-        var check = SecurityButton("Проверить подтверждение", async (_, _) =>
+        Button? check = null;
+        check = SecurityButton("Проверить подтверждение", async (_, _) =>
         {
-            check.IsEnabled = false;
+            if (check is not null) check.IsEnabled = false;
             try
             {
                 var result = await securityApi.CheckPhoneVerificationAsync(call.VerificationId);
@@ -633,7 +648,7 @@ public partial class MainWindow
             }
             finally
             {
-                if (check.IsLoaded)
+                if (check is { IsLoaded: true })
                     check.IsEnabled = true;
             }
         });
