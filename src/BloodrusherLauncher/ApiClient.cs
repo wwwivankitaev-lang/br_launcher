@@ -100,6 +100,16 @@ internal sealed class BloodrusherApiClient : IDisposable
     }
 
 
+    public async Task<(bool Ok, string Message, string? VerificationId)> RequestPasswordResetAsync(string phone, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/password-reset/request", new { phone }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
+        var id = FindString(Parse(body), "verification_id", "verificationId", "id");
+        return id is null ? (false, "Сервер принял запрос сброса, но не вернул идентификатор подтверждения.", null)
+            : (true, "Запрос сброса пароля отправлен на основной номер.", id);
+    }
+
     public async Task<(bool Ok, string Message)> ConfirmPasswordResetAsync(string verificationId, string newPassword, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/password-reset/confirm", new { verification_id = verificationId, new_password = newPassword }, null, ct);
