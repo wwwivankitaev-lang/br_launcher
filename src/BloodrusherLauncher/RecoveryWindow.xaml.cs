@@ -11,6 +11,10 @@ public partial class RecoveryWindow : Window
  private string? recoveryVerificationId;
  private bool resetVerified;
  private bool recoveryVerified;
+ private string? trustedVerificationId;
+ private string? trustedRecoveryToken;
+ private string? trustedPrimaryVerificationId;
+ private bool trustedPrimaryVerified;
  public AuthTokens? ResultTokens { get; private set; }
 
  public RecoveryWindow()
@@ -121,6 +125,84 @@ public partial class RecoveryWindow : Window
     var keyDialog = new RecoveryKeyDialog(r.Tokens.RecoveryKey) { Owner = this };
     var saved = keyDialog.ShowDialog() == true;
     if (saved) await api.AcknowledgeRecoveryKeyAsync(r.Tokens.AccessToken);
+   }
+   Status(r.Message, true);
+   DialogResult = true;
+   Close();
+  }
+  catch (Exception ex) { Status("Не удалось завершить восстановление: " + ex.Message, false); }
+ }
+
+ private async void TrustedRequest_Click(object sender, RoutedEventArgs e)
+ {
+  var username = TrustedUsernameBox.Text.Trim();
+  if (username.Length < 3) { Status("Введите имя пользователя.", false); return; }
+  try
+  {
+   var r = await api.RequestTrustedPhoneRecoveryAsync(username);
+   trustedVerificationId = r.VerificationId;
+   TrustedConfirmButton.IsEnabled = r.Ok;
+   Status(r.Message, r.Ok);
+  }
+  catch (Exception ex) { Status("Не удалось запросить подтверждение: " + ex.Message, false); }
+ }
+
+ private async void TrustedConfirm_Click(object sender, RoutedEventArgs e)
+ {
+  if (trustedVerificationId is null) return;
+  try
+  {
+   var r = await api.ConfirmTrustedPhoneRecoveryAsync(trustedVerificationId);
+   trustedRecoveryToken = r.RecoveryToken;
+   TrustedPrimaryRequestButton.IsEnabled = trustedRecoveryToken is not null;
+   Status(r.Message, trustedRecoveryToken is not null);
+  }
+  catch (Exception ex) { Status("Не удалось подтвердить резервный номер: " + ex.Message, false); }
+ }
+
+ private async void TrustedPrimaryRequest_Click(object sender, RoutedEventArgs e)
+ {
+  if (trustedRecoveryToken is null) return;
+  var phone = TrustedNewPhoneBox.Text.Trim();
+  if (!ValidPhone(phone)) { Status("Введите новый номер в формате +79991234567.", false); return; }
+  try
+  {
+   var r = await api.RequestRecoveryPrimaryPhoneAsync(trustedRecoveryToken, phone);
+   trustedPrimaryVerificationId = r.VerificationId;
+   TrustedPrimaryCheckButton.IsEnabled = r.Ok;
+   Status(r.Message, r.Ok);
+  }
+  catch (Exception ex) { Status("Не удалось запросить подтверждение: " + ex.Message, false); }
+ }
+
+ private async void TrustedPrimaryCheck_Click(object sender, RoutedEventArgs e)
+ {
+  if (trustedPrimaryVerificationId is null) return;
+  try
+  {
+   var r = await api.CheckPhoneVerificationAsync(trustedPrimaryVerificationId);
+   trustedPrimaryVerified = r.Verified;
+   TrustedCompleteButton.IsEnabled = trustedPrimaryVerified;
+   Status(r.Message, r.Verified);
+  }
+  catch (Exception ex) { Status("Ошибка проверки: " + ex.Message, false); }
+ }
+
+ private async void TrustedComplete_Click(object sender, RoutedEventArgs e)
+ {
+  var password = TrustedNewPasswordBox.Password;
+  if (trustedRecoveryToken is null || trustedPrimaryVerificationId is null || !trustedPrimaryVerified)
+  { Status("Сначала подтвердите новый основной номер.", false); return; }
+  if (password.Length < 10) { Status("Пароль должен содержать не менее 10 символов.", false); return; }
+  try
+  {
+   var r = await api.CompleteRecoveryAsync(trustedRecoveryToken, password, trustedPrimaryVerificationId);
+   if (r.Tokens is null) { Status(r.Message, false); return; }
+   ResultTokens = r.Tokens;
+   if (!string.IsNullOrWhiteSpace(r.Tokens.RecoveryKey))
+   {
+    var dialog = new RecoveryKeyDialog(r.Tokens.RecoveryKey) { Owner = this };
+    if (dialog.ShowDialog() == true) await api.AcknowledgeRecoveryKeyAsync(r.Tokens.AccessToken);
    }
    Status(r.Message, true);
    DialogResult = true;
