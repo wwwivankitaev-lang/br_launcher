@@ -31,7 +31,7 @@
  </Window.Resources>
  <Grid ClipToBounds="True">
   <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Border Grid.Row="0" Background="#F00B0B10" BorderBrush="#FF30232A" BorderThickness="0,0,0,1">
+  <Border Grid.Row="0" Background="#F00B0B10" BorderBrush="#FF30232A" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
    <Grid Margin="16,0">
     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -52,7 +52,7 @@
     <TabItem Header="Сброс пароля">
      <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
       <TextBlock Text="Если у вас сохранился доступ к основному номеру, Recovery Key не нужен." Foreground="#FFB8ADB5" TextWrapping="Wrap" Margin="0,0,0,12"/>
-      <TextBlock Text="Основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="ResetPhoneBox" Text="+7" MaxLength="16"/>
+      <TextBlock Text="Основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="ResetPhoneBox" Text="" MaxLength="24" ToolTip="Например, +79991234567"/>
       <Button x:Name="ResetRequestButton" Content="1. Запросить FlashCall" Click="ResetRequest_Click"/>
       <Button x:Name="ResetCheckButton" Content="2. Проверить подтверждение" Click="ResetCheck_Click" IsEnabled="False"/>
       <TextBlock Text="Новый пароль (не менее 10 символов)" Foreground="#FFB8ADB5"/><PasswordBox x:Name="ResetPasswordBox"/>
@@ -65,7 +65,7 @@
       <TextBlock Text="Имя пользователя" Foreground="#FFB8ADB5"/><TextBox x:Name="RecoveryUsernameBox"/>
       <TextBlock Text="Recovery Key" Foreground="#FFB8ADB5"/><TextBox x:Name="RecoveryKeyBox"/>
       <Button x:Name="RecoveryStartButton" Content="1. Проверить Recovery Key" Click="RecoveryStart_Click" Background="#FF8D1D31" BorderBrush="#FFB93449"/>
-      <TextBlock Text="Новый основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="RecoveryPhoneBox" Text="+7" MaxLength="16"/>
+      <TextBlock Text="Новый основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="RecoveryPhoneBox" Text="" MaxLength="24" ToolTip="Например, +79991234567"/>
       <Button x:Name="RecoveryRequestButton" Content="2. Запросить подтверждение номера" Click="RecoveryRequest_Click" IsEnabled="False"/>
       <Button x:Name="RecoveryCheckButton" Content="3. Проверить подтверждение" Click="RecoveryCheck_Click" IsEnabled="False"/>
       <TextBlock Text="Новый пароль" Foreground="#FFB8ADB5"/><PasswordBox x:Name="RecoveryPasswordBox"/>
@@ -78,7 +78,7 @@
       <TextBlock Text="Имя пользователя" Foreground="#FFB8ADB5"/><TextBox x:Name="TrustedUsernameBox"/>
       <Button x:Name="TrustedRequestButton" Content="1. Запросить подтверждение резервного номера" Click="TrustedRequest_Click" Background="#FF8D1D31" BorderBrush="#FFB93449"/>
       <Button x:Name="TrustedConfirmButton" Content="2. Подтвердить резервный номер" Click="TrustedConfirm_Click" IsEnabled="False"/>
-      <TextBlock Text="Новый основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="TrustedNewPhoneBox" Text="+7" MaxLength="16"/>
+      <TextBlock Text="Новый основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="TrustedNewPhoneBox" Text="" MaxLength="24" ToolTip="Например, +79991234567"/>
       <Button x:Name="TrustedPrimaryRequestButton" Content="3. Запросить подтверждение нового номера" Click="TrustedPrimaryRequest_Click" IsEnabled="False"/>
       <Button x:Name="TrustedPrimaryCheckButton" Content="4. Проверить новый номер" Click="TrustedPrimaryCheck_Click" IsEnabled="False"/>
       <TextBlock Text="Новый пароль" Foreground="#FFB8ADB5"/><PasswordBox x:Name="TrustedNewPasswordBox"/>
