@@ -21,7 +21,7 @@ public partial class MainWindow
     private bool securityDataLoading;
     private bool securitySubpageActive;
     private bool securityCleanupHooked;
-    private const double SecurityCardHeight = 292;
+    private const double SecurityCardHeight = 260;
 
     private Border BuildSecurityCenter()
     {
@@ -34,7 +34,7 @@ public partial class MainWindow
 
         var scroll = new ScrollViewer
         {
-            Height = 218,
+            Height = 186,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             CanContentScroll = true,
