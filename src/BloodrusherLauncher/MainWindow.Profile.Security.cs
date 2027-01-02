@@ -167,7 +167,7 @@ public partial class MainWindow
             securityProfile.PhoneVerified ? "Подтверждён" : "Проверить",
             () => ShowPrimaryPhoneSection());
         AddSecurityMenuItem("Резервный телефон",
-            securityProfile.RecoveryPhoneVerified ? securityProfile.RecoveryPhone ?? "Привязан" : "Не настроен",
+            securityProfile.RecoveryPhoneVerified ? MaskSecurityPhone(securityProfile.RecoveryPhone) : "Не настроен",
             securityProfile.RecoveryPhoneVerified ? "Изменить" : "Добавить",
             () => ShowRecoveryPhoneSection());
         AddSecurityMenuItem("Recovery Key",
@@ -439,7 +439,7 @@ public partial class MainWindow
         ShowSecuritySubpage(existing ? "Резервный телефон" : "Добавить резервный телефон",
             existing ? "Номер используется только для полного восстановления аккаунта." :
                 "Резервный номер используется только для полного восстановления аккаунта.");
-        securityContent?.Children.Add(T("Сейчас: " + (existing ? securityProfile?.RecoveryPhone : "Не настроен"),
+        securityContent?.Children.Add(T("Сейчас: " + (existing ? MaskSecurityPhone(securityProfile?.RecoveryPhone) : "Не настроен"),
             9, true));
         var phone = NewSecurityTextBox();
         var password = NewSecurityPasswordBox();
@@ -565,7 +565,7 @@ public partial class MainWindow
             }
         }));
 
-        var remaining = Math.Max(15, key.MinimumDisplaySeconds);
+        var remaining = Math.Max(20, key.MinimumDisplaySeconds);
         var countdown = T($"Подтверждение сохранения станет доступно через {remaining} сек.", 8.5, false, "#FFB8ADB5");
         securityContent?.Children.Add(countdown);
         var acknowledge = SecurityButton("Я сохранил Recovery Key", async (_, _) =>
@@ -719,7 +719,7 @@ public partial class MainWindow
         AddSummaryRow("Основной телефон", securityProfile.PhoneVerified ? MaskSecurityPhone(securityProfile.Phone) + " • подтверждён" : "Не подтверждён",
             securityProfile.PhoneVerified);
         AddSummaryRow("Резервный телефон", securityProfile.RecoveryPhoneVerified
-            ? (securityProfile.RecoveryPhone ?? "Привязан") + " • подтверждён" : "Не настроен",
+            ? MaskSecurityPhone(securityProfile.RecoveryPhone) + " • подтверждён" : "Не настроен",
             securityProfile.RecoveryPhoneVerified);
         AddSummaryRow("Recovery Key", securityKeyStatus?.Acknowledged == true ? "Сохранён" : "Не подтверждён",
             securityKeyStatus?.Acknowledged == true);
