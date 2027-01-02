@@ -25,7 +25,7 @@ internal sealed class BloodrusherApiClient : IDisposable
         if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
         var json = Parse(body);
         var id = FindString(json, "verification_id", "verificationId");
-        var callNumber = FindString(json, "call_number", "callNumber");
+        var callNumber = FindString(json, "call_number", "callNumber", "call_phone", "callPhone");
         var expiresIn = FindInt(json, "expires_in", "expiresIn");
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(callNumber) || expiresIn is null or <= 0)
             return (null, "API вернул неполные данные FlashCall. Регистрация остановлена: сервер должен вернуть verification_id, call_number и expires_in.");
@@ -40,8 +40,12 @@ internal sealed class BloodrusherApiClient : IDisposable
         if (!response.IsSuccessStatusCode)
             return (false, ReadError(body, response.StatusCode));
         var json = Parse(body);
+        // Bridge's status endpoint is keyed by the submitted verification_id,
+        // but its documented response does not echo that identifier. If a server
+        // does echo one, validate it; otherwise trust the response to this request.
         var responseId = FindString(json, "verification_id", "verificationId");
-        if (!string.Equals(responseId, verificationId, StringComparison.Ordinal))
+        if (!string.IsNullOrWhiteSpace(responseId) &&
+            !string.Equals(responseId, verificationId, StringComparison.Ordinal))
             return (false, "Ответ API не соответствует текущему запросу подтверждения.");
         var verified = FindBool(json, "verified", "is_verified", "confirmed");
         var state = FindString(json, "status", "state");
