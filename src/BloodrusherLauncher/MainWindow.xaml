@@ -239,7 +239,7 @@
      <Button x:Name="SidebarAccountCard" DockPanel.Dock="Bottom" Style="{StaticResource SecondaryButtonStyle}"
               Background="#FF19151C" BorderBrush="#FF4B3038" BorderThickness="1" Padding="10"
               Margin="0,12,0,0" MinHeight="60" HorizontalContentAlignment="Stretch"
-              Tag="Профиль" Click="Navigate_Click" ToolTip="Открыть профиль и настройки аккаунта">
+              ToolTip="Открыть меню аккаунта">
        <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Border x:Name="SidebarAccountIcon" Width="36" Height="36" CornerRadius="7" Background="#FF351820" VerticalAlignment="Center">
