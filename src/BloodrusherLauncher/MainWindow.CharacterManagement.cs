@@ -294,7 +294,10 @@ public partial class MainWindow
         };
         grid.Children.Add(avatar);
 
-        var name = T(ActiveAccountCharacter?.Name ?? "Персонаж отсутствует", characterSelectorHeight >= 60 ? 12 : 10, true);
+        var displayName = !charactersLoaded
+            ? (charactersLoading ? "Загрузка профиля с сервера…" : "Серверный профиль недоступен")
+            : ActiveAccountCharacter?.Name ?? "Персонаж отсутствует";
+        var name = T(displayName, characterSelectorHeight >= 60 ? 12 : 10, true);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(7, 0, 3, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
