@@ -10,6 +10,7 @@ internal sealed class RecoveryKeyDialog : Window
     private readonly Button confirm;
     private readonly TextBlock status;
     private int seconds = 20;
+    private bool confirmed;
 
     public RecoveryKeyDialog(string key)
     {
@@ -33,7 +34,7 @@ internal sealed class RecoveryKeyDialog : Window
         status = new TextBlock { Text = "Подтверждение станет доступно через 20 секунд.", Foreground = Brushes.LightGray, Margin = new Thickness(0, 9, 0, 8) };
         root.Children.Add(status);
         confirm = new Button { Content = "Я сохранил Recovery Key", IsEnabled = false, Padding = new Thickness(12), Background = new SolidColorBrush(Color.FromRgb(132, 29, 48)), Foreground = Brushes.White };
-        confirm.Click += (_, _) => DialogResult = true;
+        confirm.Click += (_, _) => { confirmed = true; DialogResult = true; };
         root.Children.Add(confirm);
         Content = root;
 
@@ -45,6 +46,7 @@ internal sealed class RecoveryKeyDialog : Window
             else { timer.Stop(); status.Text = "Подтвердите, что сохранили ключ."; confirm.IsEnabled = true; }
         };
         Loaded += (_, _) => timer.Start();
+        Closing += (_, e) => { if (!confirmed) e.Cancel = true; };
         Closed += (_, _) => timer.Stop();
     }
 }
