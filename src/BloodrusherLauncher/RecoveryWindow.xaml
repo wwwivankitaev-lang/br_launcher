@@ -40,6 +40,19 @@
      <Button x:Name="RecoveryCompleteButton" Content="Завершить восстановление" Click="RecoveryComplete_Click" IsEnabled="False"/>
     </StackPanel></ScrollViewer>
    </TabItem>
+   <TabItem Header="Резервный телефон">
+    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="20">
+     <TextBlock Text="Если вы заранее добавили доверенный резервный номер, можно подтвердить владение им и восстановить доступ. Этот номер не используется для обычного входа." Foreground="#FFB8ADB5" TextWrapping="Wrap" Margin="0,0,0,10"/>
+     <TextBlock Text="Имя пользователя" Foreground="#FFB8ADB5"/><TextBox x:Name="TrustedUsernameBox"/>
+     <Button x:Name="TrustedRequestButton" Content="1. Запросить подтверждение резервного номера" Click="TrustedRequest_Click"/>
+     <Button x:Name="TrustedConfirmButton" Content="2. Подтвердить резервный номер" Click="TrustedConfirm_Click" IsEnabled="False" Background="#FF29232A"/>
+     <TextBlock Text="Новый основной номер" Foreground="#FFB8ADB5"/><TextBox x:Name="TrustedNewPhoneBox" Text="+7" MaxLength="12"/>
+     <Button x:Name="TrustedPrimaryRequestButton" Content="3. Запросить подтверждение нового номера" Click="TrustedPrimaryRequest_Click" IsEnabled="False"/>
+     <Button x:Name="TrustedPrimaryCheckButton" Content="4. Проверить новый номер" Click="TrustedPrimaryCheck_Click" IsEnabled="False" Background="#FF29232A"/>
+     <TextBlock Text="Новый пароль" Foreground="#FFB8ADB5"/><PasswordBox x:Name="TrustedNewPasswordBox"/>
+     <Button x:Name="TrustedCompleteButton" Content="Завершить восстановление" Click="TrustedComplete_Click" IsEnabled="False"/>
+    </StackPanel></ScrollViewer>
+   </TabItem>
   </TabControl>
   <TextBlock x:Name="StatusText" Grid.Row="2" Foreground="#FF9D9299" FontSize="11" TextWrapping="Wrap" Margin="0,12,0,0"/>
  </Grid>
