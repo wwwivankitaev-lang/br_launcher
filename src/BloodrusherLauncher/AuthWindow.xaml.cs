@@ -32,6 +32,7 @@ public partial class AuthWindow : Window
     private DispatcherTimer? recoveryKeyTimer;
 
     private bool isBusy;
+    private bool isVerifying;
     private bool mustAcknowledgeRecoveryKey;
     private int recoveryKeySeconds;
     private VerificationFlow activeVerificationFlow;
@@ -134,7 +135,7 @@ public partial class AuthWindow : Window
         SetTabState(RegisterTabButton, activeTab == "register");
         SetTabState(RecoveryTabButton, activeTab == "recovery");
 
-        var allowNavigation = !isBusy && !mustAcknowledgeRecoveryKey && activeTab != "none";
+        var allowNavigation = !isBusy && !isVerifying && !mustAcknowledgeRecoveryKey && activeTab != "none";
         LoginTabButton.IsEnabled = allowNavigation;
         RegisterTabButton.IsEnabled = allowNavigation;
         RecoveryTabButton.IsEnabled = allowNavigation;
@@ -156,7 +157,7 @@ public partial class AuthWindow : Window
     private void SetBusy(bool busy, string? message = null)
     {
         isBusy = busy;
-        var allowNavigation = !busy && !mustAcknowledgeRecoveryKey;
+        var allowNavigation = !busy && !isVerifying && !mustAcknowledgeRecoveryKey;
         LoginTabButton.IsEnabled = allowNavigation;
         RegisterTabButton.IsEnabled = allowNavigation;
         RecoveryTabButton.IsEnabled = allowNavigation;
@@ -432,6 +433,7 @@ public partial class AuthWindow : Window
         verificationLifetime?.Dispose();
 
         activeVerificationFlow = flow;
+        isVerifying = true;
         var lifetime = new CancellationTokenSource();
         verificationLifetime = lifetime;
 
@@ -471,17 +473,37 @@ public partial class AuthWindow : Window
                 var remaining = (int)Math.Ceiling((expiresAt - DateTimeOffset.UtcNow).TotalSeconds);
                 if (remaining <= 0)
                 {
+                    isVerifying = false;
                     FlashCallCountdownText.Text = "00:00";
                     FlashCallStatusText.Text = "Время подтверждения истекло. Вернись на предыдущий шаг и запроси новый звонок.";
+                    SetBusy(false);
                     SetStatus("Срок FlashCall истёк. Запроси новый звонок.", false);
                     return;
                 }
 
                 FlashCallCountdownText.Text = FormatCountdown(remaining);
-                var result = await api.CheckPhoneVerificationAsync(verificationId, cancellationToken);
+
+                (bool Verified, bool Expired, string Message) result;
+                try
+                {
+                    result = await api.CheckPhoneVerificationAsync(verificationId, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    FlashCallStatusText.Text = "Связь временно прервалась. Продолжаем автоматически проверять звонок…";
+                    SetStatus("Временная ошибка проверки FlashCall: " + ex.Message, false);
+                    await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
+                    continue;
+                }
 
                 if (result.Verified)
                 {
+                    isVerifying = false;
+                    SetBusy(true, "Номер подтверждён. Переходим к следующему шагу…");
                     FlashCallCountdownText.Text = "✓";
                     FlashCallStatusText.Text = "Номер подтверждён. Переходим к следующему шагу…";
                     SetStatus("Номер подтверждён.", true);
@@ -492,7 +514,9 @@ public partial class AuthWindow : Window
 
                 if (result.Expired)
                 {
+                    isVerifying = false;
                     FlashCallStatusText.Text = result.Message;
+                    SetBusy(false);
                     SetStatus(result.Message, false);
                     return;
                 }
@@ -506,23 +530,6 @@ public partial class AuthWindow : Window
         }
         catch (OperationCanceledException)
         {
-        }
-        catch (Exception ex)
-        {
-            if (IsLoaded && !cancellationToken.IsCancellationRequested)
-            {
-                FlashCallStatusText.Text = "Связь временно прервалась. Продолжаем проверять звонок…";
-                SetStatus("Ошибка проверки FlashCall: " + ex.Message, false);
-                try
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken);
-                    if (IsLoaded && !cancellationToken.IsCancellationRequested)
-                        _ = PollFlashCallAsync(verificationId, flow,
-                            Math.Max(1, (int)Math.Ceiling((expiresAt - DateTimeOffset.UtcNow).TotalSeconds)),
-                            cancellationToken);
-                }
-                catch (OperationCanceledException) { }
-            }
         }
     }
 
@@ -788,8 +795,10 @@ public partial class AuthWindow : Window
 
     private void FlashCallBack_Click(object sender, RoutedEventArgs e)
     {
+        isVerifying = false;
         verificationLifetime?.Cancel();
 
+        SetBusy(false);
         switch (activeVerificationFlow)
         {
             case VerificationFlow.Registration:
