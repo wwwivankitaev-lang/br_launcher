@@ -113,16 +113,16 @@
       <Border Width="54" Height="54" HorizontalAlignment="Left" Background="#FF2B151D" BorderBrush="#FF67303C" BorderThickness="1" CornerRadius="9">
        <TextBlock Text="◢" Foreground="#FFE33D48" FontSize="31" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Border>
-      <TextBlock Text="BLOODRUSHER" FontSize="31" FontWeight="Bold" Margin="0,28,0,0" CharacterSpacing="2"/>
-      <TextBlock Text="ТВОЙ АККАУНТ. ТВОЙ МИР." FontSize="11" Foreground="#FFE06A76" FontWeight="Bold" Margin="1,8,0,0" CharacterSpacing="2"/>
+      <TextBlock Text="BLOODRUSHER" FontSize="31" FontWeight="Bold" Margin="0,28,0,0"/>
+      <TextBlock Text="ТВОЙ АККАУНТ. ТВОЙ МИР." FontSize="11" Foreground="#FFE06A76" FontWeight="Bold" Margin="1,8,0,0"/>
       <Border Height="2" Width="74" HorizontalAlignment="Left" Background="#FFE33D48" Margin="0,25,0,22"/>
       <TextBlock Text="Войди в игру или создай аккаунт, чтобы продолжить своё приключение в Bloodrusher." FontSize="14"
        Foreground="#FFB8ADB5" TextWrapping="Wrap" LineHeight="23" MaxWidth="350"/>
       <StackPanel Margin="0,34,0,0">
-       <TextBlock Text="SECURE ACCOUNT SYSTEM" Foreground="#FF8F858D" FontSize="9" FontWeight="Bold" CharacterSpacing="1.5"/>
+       <TextBlock Text="SECURE ACCOUNT SYSTEM" Foreground="#FF8F858D" FontSize="9" FontWeight="Bold"/>
        <TextBlock Text="Авторизация · Защита · Восстановление" Foreground="#FFD0C4CA" FontSize="11" Margin="0,8,0,0"/>
       </StackPanel>
-      <Border Background="#331A1118" BorderBrush="#554B2933" BorderThickness="1" CornerRadius="7" Padding="13" Margin="0,Auto,0,0">
+      <Border Background="#331A1118" BorderBrush="#554B2933" BorderThickness="1" CornerRadius="7" Padding="13" Margin="0,30,0,0">
        <StackPanel>
         <TextBlock Text="BLOODRUSHER NETWORK" Foreground="#FFE06A76" FontSize="8" FontWeight="Bold"/>
         <TextBlock Text="Один аккаунт для всего мира Bloodrusher." Foreground="#FF9D9299" FontSize="10" Margin="0,5,0,0"/>
@@ -134,7 +134,7 @@
    <Grid Grid.Column="1" Margin="42,30,42,28">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel Margin="0,0,0,22">
-     <TextBlock Text="АККАУНТ BLOODRUSHER" Foreground="#FFE06A76" FontSize="9" FontWeight="Bold" CharacterSpacing="1.4"/>
+     <TextBlock Text="АККАУНТ BLOODRUSHER" Foreground="#FFE06A76" FontSize="9" FontWeight="Bold"/>
      <TextBlock Text="Добро пожаловать" FontSize="27" FontWeight="Bold" Margin="0,7,0,4"/>
      <TextBlock Text="Управляй доступом к своему игровому профилю." Foreground="#FF9D9299" FontSize="11"/>
     </StackPanel>
@@ -146,7 +146,7 @@
     <Border Grid.Row="2" Background="#E9151118" BorderBrush="#FF392630" BorderThickness="1" CornerRadius="9" Padding="23">
      <Grid>
       <StackPanel x:Name="LoginPanel">
-       <TextBlock Text="С ВОЗВРАЩЕНИЕМ" Foreground="#FFE33D48" FontSize="9" FontWeight="Bold" Margin="0,0,0,19" CharacterSpacing="1.2"/>
+       <TextBlock Text="С ВОЗВРАЩЕНИЕМ" Foreground="#FFE33D48" FontSize="9" FontWeight="Bold" Margin="0,0,0,19"/>
        <TextBlock Text="Логин или основной номер" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,7"/>
        <TextBox x:Name="LoginBox" Style="{StaticResource FieldBox}" Margin="0,0,0,17"/>
        <TextBlock Text="Пароль" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,7"/>
@@ -161,7 +161,7 @@
       </StackPanel>
       <ScrollViewer x:Name="RegisterPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
        <StackPanel>
-        <TextBlock Text="НОВЫЙ АККАУНТ" Foreground="#FFE33D48" FontSize="9" FontWeight="Bold" Margin="0,0,0,14" CharacterSpacing="1.2"/>
+        <TextBlock Text="НОВЫЙ АККАУНТ" Foreground="#FFE33D48" FontSize="9" FontWeight="Bold" Margin="0,0,0,14"/>
         <TextBlock Text="Имя пользователя" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,6"/>
         <TextBox x:Name="UsernameBox" Style="{StaticResource FieldBox}" MaxLength="32" TextChanged="RegistrationField_Changed" Margin="0,0,0,11"/>
         <TextBlock Text="Пароль — не менее 10 символов" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,6"/>
