@@ -189,7 +189,7 @@ public partial class MainWindow
         if (securityContent is null)
             return;
 
-        var row = new Grid { Margin = new Thickness(0, 2, 2, 2), MinHeight = 29 };
+        var row = new Grid { Margin = new Thickness(0, 3, 2, 3), MinHeight = 44 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var labels = new StackPanel { Orientation = Orientation.Vertical, VerticalAlignment = VerticalAlignment.Center };
@@ -200,9 +200,9 @@ public partial class MainWindow
 
         var button = B(action + "  ›", (_, _) => open(), compact: true);
         button.Margin = new Thickness(4, 0, 0, 0);
-        button.MinHeight = 26;
-        button.FontSize = 9;
-        button.Padding = new Thickness(7, 3, 7, 3);
+        button.MinHeight = 32;
+        button.FontSize = 9.5;
+        button.Padding = new Thickness(8, 5, 8, 5);
         button.HorizontalAlignment = HorizontalAlignment.Right;
         button.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(button, 1);
@@ -212,7 +212,7 @@ public partial class MainWindow
         {
             BorderBrush = line,
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(2, 2, 2, 3),
+            Padding = new Thickness(3, 5, 3, 6),
             Child = row
         };
         securityContent.Children.Add(border);
