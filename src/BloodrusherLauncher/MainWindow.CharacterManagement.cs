@@ -17,7 +17,7 @@ namespace BloodrusherLauncher;
 
 public partial class MainWindow
 {
-    private sealed class LocalCharacter
+    private sealed class AccountCharacter
     {
         public string Id { get; set; } = "";
         public string Name { get; set; } = "";
@@ -26,9 +26,9 @@ public partial class MainWindow
         public DateTime CreatedUtc { get; set; }
     }
 
-    private readonly List<LocalCharacter> localCharacters = new();
+    private readonly List<AccountCharacter> accountCharacters = new();
     private readonly Dictionary<string, BitmapSource> characterHeadBitmapCache = new(StringComparer.Ordinal);
-    private string? activeLocalCharacterId;
+    private string? activeAccountCharacterId;
     private readonly BloodrusherApiClient characterApi = new();
     private bool charactersLoaded;
     private bool charactersLoading;
@@ -50,10 +50,10 @@ public partial class MainWindow
     private bool profileCharacterOutsideClickHooked;
     private double characterSelectorHeight = 44;
     private int characterDropdownColumn = 1;
-    private const int MaxLocalCharacters = 3;
+    private const int MaxAccountCharacters = 3;
     private enum CharacterPreviewState { NoActiveCharacter, ActiveCharacter }
     private CharacterPreviewState CurrentCharacterPreviewState =>
-        ActiveLocalCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;
+        ActiveAccountCharacter is null ? CharacterPreviewState.NoActiveCharacter : CharacterPreviewState.ActiveCharacter;
 
     // Character metadata, active selection and skins are always fetched from Bridge.
     // The client keeps downloaded skin bytes only in RAM for rendering.
@@ -114,10 +114,10 @@ public partial class MainWindow
             if (isClosing)
                 return false;
 
-            localCharacters.Clear();
-            foreach (var character in response.Data.Characters.Take(MaxLocalCharacters))
+            accountCharacters.Clear();
+            foreach (var character in response.Data.Characters.Take(MaxAccountCharacters))
             {
-                localCharacters.Add(new LocalCharacter
+                accountCharacters.Add(new AccountCharacter
                 {
                     Id = character.Id,
                     Name = character.Name,
@@ -127,10 +127,10 @@ public partial class MainWindow
                 });
             }
 
-            activeLocalCharacterId = response.Data.ActiveCharacterId;
-            if (activeLocalCharacterId is not null &&
-                !localCharacters.Any(c => c.Id == activeLocalCharacterId))
-                activeLocalCharacterId = null;
+            activeAccountCharacterId = response.Data.ActiveCharacterId;
+            if (activeAccountCharacterId is not null &&
+                !accountCharacters.Any(c => c.Id == activeAccountCharacterId))
+                activeAccountCharacterId = null;
 
             charactersLoaded = true;
             characterHeadBitmapCache.Clear();
@@ -150,12 +150,12 @@ public partial class MainWindow
         }
     }
 
-    private LocalCharacter? ActiveLocalCharacter =>
-        localCharacters.FirstOrDefault(c => c.Id == activeLocalCharacterId);
+    private AccountCharacter? ActiveAccountCharacter =>
+        accountCharacters.FirstOrDefault(c => c.Id == activeAccountCharacterId);
 
     private void ApplyActiveCharacterSkin()
     {
-        var character = ActiveLocalCharacter;
+        var character = ActiveAccountCharacter;
         if (character is null)
         {
             profileSkinBitmap = null;
@@ -280,7 +280,7 @@ public partial class MainWindow
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var head = ActiveLocalCharacter is { } active
+        var head = ActiveAccountCharacter is { } active
             ? GetCharacterHead(active)
             : CreateEmptyCharacterHeadBitmap();
         var avatar = new Border
@@ -294,7 +294,7 @@ public partial class MainWindow
         };
         grid.Children.Add(avatar);
 
-        var name = T(ActiveLocalCharacter?.Name ?? "Персонаж отсутствует", characterSelectorHeight >= 60 ? 12 : 10, true);
+        var name = T(ActiveAccountCharacter?.Name ?? "Персонаж отсутствует", characterSelectorHeight >= 60 ? 12 : 10, true);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(7, 0, 3, 0);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -440,7 +440,7 @@ public partial class MainWindow
         }
         else
         {
-            var count = T($"{localCharacters.Count} / {MaxLocalCharacters} слотов занято", 9, false);
+            var count = T($"{accountCharacters.Count} / {MaxAccountCharacters} слотов занято", 9, false);
             count.Foreground = muted;
             count.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(count, 1);
@@ -448,7 +448,7 @@ public partial class MainWindow
             root.Children.Add(header);
 
             var slots = new StackPanel();
-            foreach (var character in localCharacters.ToArray())
+            foreach (var character in accountCharacters.ToArray())
             {
                 var isContextOpen = openCharacterMenuId == character.Id;
                 var isConfirming = confirmingDeleteCharacterId == character.Id;
@@ -501,7 +501,7 @@ public partial class MainWindow
                     rowGrid.Children.Add(check);
 
                     var trashTarget = CreateCharacterTrashTarget(
-                        () => DeleteLocalCharacter(character.Id),
+                        () => DeleteAccountCharacter(character.Id),
                         "Сначала подтвердите удаление галочкой",
                         deleteCharacterConfirmed);
                     Grid.SetColumn(trashTarget, 2);
@@ -532,9 +532,9 @@ public partial class MainWindow
                     };
                     labels.Children.Add(T(character.Name, 10, true));
                     var state = T(
-                        character.Id == activeLocalCharacterId ? "СЕЙЧАС ВЫБРАН" : "Персонаж аккаунта",
+                        character.Id == activeAccountCharacterId ? "СЕЙЧАС ВЫБРАН" : "Персонаж аккаунта",
                         8, false);
-                    state.Foreground = character.Id == activeLocalCharacterId ? accent : muted;
+                    state.Foreground = character.Id == activeAccountCharacterId ? accent : muted;
                     labels.Children.Add(state);
                     Grid.SetColumn(labels, 1);
                     rowGrid.Children.Add(labels);
@@ -592,7 +592,7 @@ public partial class MainWindow
                 var rowCard = new Border
                 {
                     Background = card,
-                    BorderBrush = isConfirming || character.Id == activeLocalCharacterId ? accent : line,
+                    BorderBrush = isConfirming || character.Id == activeAccountCharacterId ? accent : line,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(5, 2, 5, 2),
@@ -614,13 +614,13 @@ public partial class MainWindow
                     }
 
                     e.Handled = true;
-                    SelectLocalCharacter(character.Id);
+                    SelectAccountCharacter(character.Id);
                 };
 
                 slots.Children.Add(rowCard);
             }
 
-            for (var slotIndex = localCharacters.Count; slotIndex < MaxLocalCharacters; slotIndex++)
+            for (var slotIndex = accountCharacters.Count; slotIndex < MaxAccountCharacters; slotIndex++)
                 slots.Children.Add(BuildEmptyCharacterSlot(slotIndex + 1));
 
             Grid.SetRow(slots, 1);
@@ -701,7 +701,7 @@ public partial class MainWindow
         slot.MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
-            if (localCharacters.Count >= MaxLocalCharacters)
+            if (accountCharacters.Count >= MaxAccountCharacters)
                 return;
 
             showCreateCharacterPanel = true;
@@ -809,7 +809,7 @@ public partial class MainWindow
     {
         var panel = new StackPanel { Margin = new Thickness(2, 8, 2, 0) };
         panel.Children.Add(T("Игровой никнейм", 11, true));
-        var hint = T("От 3 до 16 символов: латинские буквы, цифры и подчёркивание.", 9, false, "#FFB8ADB5");
+        var hint = T("Персонаж будет сохранён в аккаунте и станет доступен после входа с любого устройства. От 3 до 16 символов.", 9, false, "#FFB8ADB5");
         hint.Margin = new Thickness(0, 3, 0, 10);
         panel.Children.Add(hint);
 
@@ -853,7 +853,7 @@ public partial class MainWindow
         cancel.Margin = new Thickness(0, 0, 5, 0);
         actions.Children.Add(cancel);
 
-        var submit = B("Создать", (_, _) => CreateLocalCharacter(newCharacterNameInput?.Text ?? ""), true);
+        var submit = B("Создать", (_, _) => CreateAccountCharacter(newCharacterNameInput?.Text ?? ""), true);
         submit.Height = 38;
         submit.MinHeight = 38;
         submit.Margin = new Thickness(5, 0, 0, 0);
@@ -863,11 +863,11 @@ public partial class MainWindow
         return panel;
     }
 
-    private FrameworkElement BuildDeleteCharacterConfirmation(LocalCharacter character)
+    private FrameworkElement BuildDeleteCharacterConfirmation(AccountCharacter character)
     {
         var panel = new StackPanel();
         panel.Children.Add(T("Удалить " + character.Name + "?", 11, true));
-        var description = T("Персонаж и его серверный скин будут удалены с этого компьютера.", 9, false, "#FFB8ADB5");
+        var description = T("Персонаж и его скин будут удалены из серверного профиля аккаунта.", 9, false, "#FFB8ADB5");
         description.Margin = new Thickness(0, 5, 0, 10);
         panel.Children.Add(description);
 
@@ -900,7 +900,7 @@ public partial class MainWindow
         }, true);
         cancel.Margin = new Thickness(0, 0, 6, 0);
         actions.Children.Add(cancel);
-        remove = B("Удалить", (_, _) => DeleteLocalCharacter(character.Id), true);
+        remove = B("Удалить", (_, _) => DeleteAccountCharacter(character.Id), true);
         remove.IsEnabled = false;
         actions.Children.Add(remove);
         panel.Children.Add(actions);
@@ -913,10 +913,10 @@ public partial class MainWindow
             characterDropdownButton.Child = BuildCharacterSelectorContent();
         if (skinUploadButton is not null)
         {
-            skinUploadButton.IsEnabled = charactersLoaded && !characterOperationInProgress && ActiveLocalCharacter is not null;
-            skinUploadButton.ToolTip = ActiveLocalCharacter is null
+            skinUploadButton.IsEnabled = charactersLoaded && !characterOperationInProgress && ActiveAccountCharacter is not null;
+            skinUploadButton.ToolTip = ActiveAccountCharacter is null
                 ? "Сначала создайте персонажа в аккаунте"
-                : "Загрузить PNG-скин для " + ActiveLocalCharacter.Name;
+                : "Загрузить PNG-скин для " + ActiveAccountCharacter.Name;
         }
         RebuildCharacterDropdown();
     }
@@ -924,9 +924,9 @@ public partial class MainWindow
     private BitmapSource GetDefaultCharacterHead() =>
         CreateCrispCharacterHead(LoadSkinBitmap(DefaultSteveSkinBase64));
 
-    private BitmapSource GetCharacterHead(LocalCharacter character)
+    private BitmapSource GetCharacterHead(AccountCharacter character)
     {
-        var active = ReferenceEquals(character, ActiveLocalCharacter);
+        var active = ReferenceEquals(character, ActiveAccountCharacter);
         BitmapSource source;
         try
         {
@@ -999,10 +999,10 @@ public partial class MainWindow
         return image;
     }
 
-    private async void SelectLocalCharacter(string id)
+    private async void SelectAccountCharacter(string id)
     {
         if (characterOperationInProgress || !charactersLoaded ||
-            !localCharacters.Any(c => c.Id == id) || id == activeLocalCharacterId)
+            !accountCharacters.Any(c => c.Id == id) || id == activeAccountCharacterId)
             return;
 
         characterOperationInProgress = true;
@@ -1022,7 +1022,7 @@ public partial class MainWindow
                 return;
             }
 
-            activeLocalCharacterId = result.ActiveCharacterId;
+            activeAccountCharacterId = result.ActiveCharacterId;
             await LoadCharactersFromServerAsync(showError: true);
             openCharacterMenuId = null;
             confirmingDeleteCharacterId = null;
@@ -1040,7 +1040,7 @@ public partial class MainWindow
         }
     }
 
-    private async void CreateLocalCharacter(string name)
+    private async void CreateAccountCharacter(string name)
     {
         name = name.Trim();
         if (characterOperationInProgress)
@@ -1053,7 +1053,7 @@ public partial class MainWindow
             return;
         }
 
-        if (localCharacters.Count >= MaxLocalCharacters)
+        if (accountCharacters.Count >= MaxAccountCharacters)
         {
             characterFormError = "Достигнут лимит: можно создать не более трёх персонажей на аккаунт.";
             RebuildCharacterDropdown();
@@ -1066,7 +1066,7 @@ public partial class MainWindow
             RebuildCharacterDropdown();
             return;
         }
-        if (localCharacters.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
+        if (accountCharacters.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
             characterFormError = "Персонаж с таким никнеймом уже существует в этом аккаунте.";
             RebuildCharacterDropdown();
@@ -1109,12 +1109,12 @@ public partial class MainWindow
         }
     }
 
-    private async void DeleteLocalCharacter(string id)
+    private async void DeleteAccountCharacter(string id)
     {
         if (!deleteCharacterConfirmed || characterOperationInProgress || !charactersLoaded)
             return;
 
-        var character = localCharacters.FirstOrDefault(c => c.Id == id);
+        var character = accountCharacters.FirstOrDefault(c => c.Id == id);
         if (character is null)
             return;
 
@@ -1160,7 +1160,7 @@ public partial class MainWindow
 
     private async void UploadSkinForActiveCharacter()
     {
-        var character = ActiveLocalCharacter;
+        var character = ActiveAccountCharacter;
         if (character is null || profileSkinViewer is null || characterOperationInProgress || !charactersLoaded)
             return;
 
@@ -1200,7 +1200,7 @@ public partial class MainWindow
                 return;
             }
 
-            var target = localCharacters.FirstOrDefault(c => c.Id == character.Id);
+            var target = accountCharacters.FirstOrDefault(c => c.Id == character.Id);
             if (target is not null)
             {
                 target.SkinPng = result.Character.SkinPng;
@@ -1225,14 +1225,14 @@ public partial class MainWindow
 
     private void DisposeCharacterData()
     {
-        foreach (var character in localCharacters)
+        foreach (var character in accountCharacters)
         {
             if (character.SkinPng is { Length: > 0 } skin)
                 CryptographicOperations.ZeroMemory(skin);
             character.SkinPng = null;
         }
 
-        localCharacters.Clear();
+        accountCharacters.Clear();
         characterHeadBitmapCache.Clear();
         characterApi.Dispose();
     }
