@@ -82,7 +82,7 @@ public partial class AuthWindow : Window
             var flashCall = new FlashCallWindow(
                 request.Request.CallNumber,
                 request.Request.ExpiresIn,
-                ct => api.CheckPhoneVerificationAsync(request.Request.VerificationId, ct))
+                async ct => (await api.CheckPhoneVerificationAsync(request.Request.VerificationId, ct)).Verified)
             { Owner = this };
 
             if (flashCall.ShowDialog() != true)
