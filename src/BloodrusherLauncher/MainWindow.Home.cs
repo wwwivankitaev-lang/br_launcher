@@ -12,6 +12,10 @@ namespace BloodrusherLauncher;
 
 public partial class MainWindow : Window
 {
+    private Image? carouselArtworkImage;
+    private Image? carouselNextArtworkImage;
+    private Border? homeHeroPanel;
+
 private void Home()
     {
         EnsureLocalCharactersLoaded();
@@ -26,6 +30,7 @@ private void Home()
         homeDashboard.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.02, GridUnitType.Star), MinHeight = 112 });
 
         var hero = C(BuildHomeCarousel(), new Thickness(0), hover: false);
+        homeHeroPanel = hero;
         // The banner artwork must reach the card's outer bounds: no inner card padding.
         hero.Padding = new Thickness(0);
         hero.Background = Brushes.Transparent;
@@ -41,8 +46,11 @@ private void Home()
         var status = new Grid { Margin = new Thickness(0), ClipToBounds = false };
         // Give the primary action a little less width, keep the character selector
         // comfortable, and reserve the largest share for the four server metrics.
+        // Three balanced content columns with identical fixed gutters between them.
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.82, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14, GridUnitType.Pixel) });
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.92, GridUnitType.Star) });
+        status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14, GridUnitType.Pixel) });
         status.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2.26, GridUnitType.Star) });
         var play = B("▶   Играть", (_, _) => HandlePlayClick());
         play.IsEnabled = true;
@@ -52,20 +60,62 @@ private void Home()
         play.Margin = new Thickness(0, 0, 8, 0);
         play.HorizontalAlignment = HorizontalAlignment.Stretch;
         play.VerticalAlignment = VerticalAlignment.Stretch;
-        status.Children.Add(play);
+        var playPanel = new Border
+        {
+            Child = play,
+            Tag = "PlayButtonHost",
+            Background = Brushes.Transparent,
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(0),
+            MinHeight = 68,
+            Margin = new Thickness(0),
+            ClipToBounds = false,
+            Effect = null,
+            Focusable = false
+        };
+        play.Margin = new Thickness(0);
+#if DEVELOPER_BUILD
+        RegisterEditablePanel(playPanel);
+#endif
+        status.Children.Add(playPanel);
 
         var homeCharacterSelector = BuildProfileCharacterControls(includeSkinUpload: false, homePlacement: true, selectorHeight: 68);
-        homeCharacterSelector.Margin = new Thickness(0, 0, 8, 0);
+        homeCharacterSelector.Margin = new Thickness(0);
+        homeCharacterSelector.HorizontalAlignment = HorizontalAlignment.Stretch;
         homeCharacterSelector.VerticalAlignment = VerticalAlignment.Stretch;
-        Grid.SetColumn(homeCharacterSelector, 1);
+        Grid.SetColumn(homeCharacterSelector, 2);
         status.Children.Add(homeCharacterSelector);
 
-        var serverInfo = new Border { Background = card, BorderBrush = line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 8, 14, 8), MinHeight = 68, VerticalAlignment = VerticalAlignment.Stretch };
-        var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Center };
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.96, GridUnitType.Star) });
-        serverMetrics.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.12, GridUnitType.Star) });
+        var serverInfo = new Border
+        {
+            Background = card,
+            BorderBrush = line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(8, 7, 8, 7),
+            MinHeight = 68,
+            VerticalAlignment = VerticalAlignment.Stretch
+        };
+        var serverMetrics = new Grid { VerticalAlignment = VerticalAlignment.Stretch };
+        // Each metric gets exactly the same width. Separators occupy their own
+        // one-pixel columns, so no item needs asymmetric margins or offsets.
+        for (var i = 0; i < 4; i++)
+        {
+            serverMetrics.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+            if (i < 3)
+            {
+                serverMetrics.ColumnDefinitions.Add(new ColumnDefinition
+                {
+                    Width = new GridLength(1, GridUnitType.Pixel)
+                });
+            }
+        }
+
         var metrics = new[]
         {
             ("●", "СТАТУС СЕРВЕРА", "Онлайн", accent),
@@ -75,33 +125,67 @@ private void Home()
         };
         for (var i = 0; i < metrics.Length; i++)
         {
-            var metric = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(i == 0 ? 0 : 8, 0, 4, 0) };
-            var heading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            heading.Children.Add(T(metrics[i].Item1, 12, true, "#FFE33D48"));
-            var label = T(metrics[i].Item2, 8, true, "#FFB8ADB5");
+            var metric = new StackPanel
+            {
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 10, 0)
+            };
+            var heading = new Grid { VerticalAlignment = VerticalAlignment.Center };
+            heading.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(14, GridUnitType.Pixel)
+            });
+            heading.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star)
+            });
+
+            var icon = T(metrics[i].Item1, 11, true, "#FFE33D48");
+            icon.Width = 14;
+            icon.TextAlignment = TextAlignment.Center;
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            heading.Children.Add(icon);
+
+            var label = T(metrics[i].Item2, 9, true, "#FFB8ADB5");
             label.TextWrapping = TextWrapping.NoWrap;
-            label.Margin = new Thickness(5, 0, 0, 0);
+            label.TextTrimming = TextTrimming.CharacterEllipsis;
+            label.Margin = new Thickness(6, 0, 0, 0);
             label.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(label, 1);
             heading.Children.Add(label);
             metric.Children.Add(heading);
-            var value = T(metrics[i].Item3, 13, true);
-            value.Margin = new Thickness(17, 2, 0, 0);
+
+            var value = T(metrics[i].Item3, 14, true);
+            value.Margin = new Thickness(20, 3, 0, 0);
             value.Foreground = metrics[i].Item4;
+            value.TextWrapping = TextWrapping.NoWrap;
+            value.TextTrimming = TextTrimming.CharacterEllipsis;
             metric.Children.Add(value);
-            Grid.SetColumn(metric, i);
+
+            Grid.SetColumn(metric, i * 2);
             serverMetrics.Children.Add(metric);
-            if (i > 0)
+
+            if (i < 3)
             {
-                var separator = new Border { Width = 1, Background = line, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-5, 5, 0, 5) };
-                Grid.SetColumn(separator, i);
+                var separator = new Border
+                {
+                    Width = 1,
+                    Background = line,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Stretch,
+                    Margin = new Thickness(0, 8, 0, 8)
+                };
+                Grid.SetColumn(separator, i * 2 + 1);
                 serverMetrics.Children.Add(separator);
             }
         }
+
         serverInfo.Child = serverMetrics;
-        Grid.SetColumn(serverInfo, 2);
+        Grid.SetColumn(serverInfo, 4);
         status.Children.Add(serverInfo);
         Panel.SetZIndex(status, 100);
         homeStatusGrid = status;
+        status.VerticalAlignment = VerticalAlignment.Stretch;
         homeDashboard.Children.Add(status);
         Grid.SetRow(status, 1);
 
@@ -123,7 +207,7 @@ private void Home()
         {
             var artKey = n.Item2.Contains("Генетика") ? "genetics" : n.Item2.Contains("Зимний") ? "winter" : "battle";
             var cardBorder = CreateArtworkCard(artKey, n.Item1, n.Item2, n.Item3,
-                () => OpenDetails(n.Item2, n.Item3));
+                () => OpenDetails(n.Item2, n.Item3, "home-news-detail:" + n.Item2));
             cardBorder.Margin = new Thickness(0, 0, 9, 0);
             cardBorder.VerticalAlignment = VerticalAlignment.Stretch;
             news.Children.Add(cardBorder);
@@ -153,7 +237,7 @@ private void Home()
         {
             // Mode cards use only their title and description; no decorative mode icon.
             var modeCard = CreateArtworkCard(m.Item1, "", m.Item2, m.Item3,
-                () => OpenDetails(m.Item2, m.Item3));
+                () => OpenDetails(m.Item2, m.Item3, "home-mode-detail:" + m.Item2));
             modeCard.Margin = new Thickness(0, 0, 9, 0);
             modeCard.MinHeight = 92;
             modeCard.VerticalAlignment = VerticalAlignment.Stretch;
@@ -199,6 +283,7 @@ private UIElement BuildHomeCarousel()
         var initialArtwork = ArtworkBrush("arena");
         var outer = new Grid
         {
+            Tag = "HomeCarousel",
             MinHeight = 178,
             Cursor = Cursors.Hand,
             ClipToBounds = true,
@@ -208,12 +293,24 @@ private UIElement BuildHomeCarousel()
         };
         carouselContent = new Grid
         {
-            Background = initialArtwork,
+            Background = Brushes.Transparent,
             ClipToBounds = true,
             RenderTransform = new TranslateTransform(),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch
         };
+        carouselArtworkImage = new Image
+        {
+            Source = (initialArtwork as ImageBrush)?.ImageSource,
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = new ScaleTransform(ResponsiveMetrics.ArtworkScale, ResponsiveMetrics.ArtworkScale),
+            Tag = "ResponsiveArtwork",
+            SnapsToDevicePixels = true
+        };
+        carouselContent.Children.Add(carouselArtworkImage);
         carouselNextArtwork = new Grid
         {
             Background = Brushes.Transparent,
@@ -240,7 +337,7 @@ private UIElement BuildHomeCarousel()
         copy.Children.Add(carouselSubtitle);
         copy.Children.Add(carouselDescription);
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        actions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(carouselTitle?.Text ?? "Сезон", carouselDescription?.Text ?? ""), compact: true));
+        actions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(carouselTitle?.Text ?? "Сезон", carouselDescription?.Text ?? "", "home-slide:" + homeSlideIndex), compact: true));
         actions.Children.Add(carouselCounter);
         copy.Children.Add(actions);
         copy.IsHitTestVisible = true;
@@ -274,6 +371,9 @@ private UIElement BuildHomeCarousel()
 
 private void HomeCarousel_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+#if DEVELOPER_BUILD
+        if (carouselEditingLocked) return;
+#endif
         // A click on "Подробнее" (or any future banner button) must keep its own action.
         if (IsInsideButton(e.OriginalSource as DependencyObject))
             return;
@@ -301,7 +401,9 @@ private static bool IsInsideButton(DependencyObject? source)
 
 private void ChangeHomeSlide(int direction, bool restartTimer)
     {
-        if (homeSlides.Length == 0 || carouselContent == null || carouselNextArtwork == null || carouselTransitioning)
+        var currentContent = carouselContent;
+        var nextArtwork = carouselNextArtwork;
+        if (carouselEditingLocked || homeSlides.Length == 0 || currentContent == null || nextArtwork == null || carouselTransitioning)
             return;
 
         if (restartTimer)
@@ -312,9 +414,23 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
 
         carouselTransitioning = true;
         var nextIndex = (homeSlideIndex + direction + homeSlides.Length) % homeSlides.Length;
-        var width = Math.Max(1, carouselPanel?.ActualWidth ?? carouselContent.ActualWidth);
-        carouselNextArtwork.Background = ArtworkBrush(nextIndex == 1 ? "home-winter" : nextIndex == 2 ? "home-laboratory" : "arena");
-        carouselNextArtwork.Children.Clear();
+        var width = Math.Max(1, carouselPanel?.ActualWidth ?? currentContent.ActualWidth);
+        var incomingArtwork = ArtworkBrush(nextIndex == 1 ? "home-winter" : nextIndex == 2 ? "home-laboratory" : "arena");
+        nextArtwork.Background = Brushes.Transparent;
+        nextArtwork.Children.Clear();
+        var nextArtworkImage = new Image
+        {
+            Source = (incomingArtwork as ImageBrush)?.ImageSource,
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            RenderTransformOrigin = new Point(.5, .5),
+            RenderTransform = new ScaleTransform(ResponsiveMetrics.ArtworkScale, ResponsiveMetrics.ArtworkScale),
+            Tag = "ResponsiveArtwork",
+            SnapsToDevicePixels = true
+        };
+        carouselNextArtworkImage = nextArtworkImage;
+        nextArtwork.Children.Add(nextArtworkImage);
         var nextOverlay = new Grid { ClipToBounds = true, Background = Brushes.Transparent };
         
         var nextCopy = new StackPanel { Margin = new Thickness(34, 18, 8, 12), VerticalAlignment = VerticalAlignment.Center, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
@@ -324,14 +440,14 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         nextCopy.Children.Add(T(slide.subtitle, 13, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.2));
         nextCopy.Children.Add(T(slide.description, 10, false, "#FFD0C5CA", shadow: true, lineHeightMultiplier: 1.25));
         var nextActions = new StackPanel { Orientation = Orientation.Horizontal };
-        nextActions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(slide.title, slide.description), compact: true));
+        nextActions.Children.Add(B("Подробнее  →", (s,e) => OpenDetails(slide.title, slide.description, "home-slide:" + nextIndex), compact: true));
         nextActions.Children.Add(T($"{nextIndex + 1} / {homeSlides.Length}", 9, true, "#FFB8ADB5"));
         nextCopy.Children.Add(nextActions);
         nextOverlay.Children.Add(nextCopy);
-        carouselNextArtwork.Children.Add(nextOverlay);
-        carouselNextArtwork.Visibility = Visibility.Visible;
-        var currentTransform = (TranslateTransform)carouselContent.RenderTransform;
-        var nextTransform = (TranslateTransform)carouselNextArtwork.RenderTransform;
+        nextArtwork.Children.Add(nextOverlay);
+        nextArtwork.Visibility = Visibility.Visible;
+        var currentTransform = (TranslateTransform)currentContent.RenderTransform;
+        var nextTransform = (TranslateTransform)nextArtwork.RenderTransform;
         currentTransform.X = 0;
         nextTransform.X = direction > 0 ? width : -width;
 
@@ -342,18 +458,21 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
         incomingSlide.Completed += (_, _) =>
         {
             homeSlideIndex = nextIndex;
-            carouselContent.Background = carouselNextArtwork.Background;
+            if (carouselArtworkImage is { } currentArtworkImage)
+                currentArtworkImage.Source = nextArtworkImage.Source;
             currentTransform.BeginAnimation(TranslateTransform.XProperty, null);
             nextTransform.BeginAnimation(TranslateTransform.XProperty, null);
             currentTransform.X = 0;
             nextTransform.X = 0;
-            carouselNextArtwork.Visibility = Visibility.Collapsed;
-            carouselNextArtwork.Background = Brushes.Transparent;
+            nextArtwork.Visibility = Visibility.Collapsed;
+            nextArtwork.Background = Brushes.Transparent;
+            nextArtwork.Children.Clear();
+            carouselNextArtworkImage = null;
             UpdateHomeSlide();
             carouselTransitioning = false;
         };
-        carouselContent.BeginAnimation(OpacityProperty, null);
-        carouselNextArtwork.BeginAnimation(OpacityProperty, null);
+        currentContent.BeginAnimation(OpacityProperty, null);
+        nextArtwork.BeginAnimation(OpacityProperty, null);
         // Animate the TranslateTransform itself (XProperty belongs to that
         // transform, not to the Grid). Animating the Grid was a no-op.
         currentTransform.BeginAnimation(TranslateTransform.XProperty, currentSlide);
@@ -362,6 +481,9 @@ private void ChangeHomeSlide(int direction, bool restartTimer)
 
 private void UpdateHomeSlide()
     {
+#if DEVELOPER_BUILD
+        if (editing?.IsCarousel == true) CloseEditor(false);
+#endif
         if (carouselTitle == null || carouselSubtitle == null || carouselDescription == null) return;
         var slide = homeSlides[homeSlideIndex];
         // The eyebrow is the first child in the carousel text stack.
@@ -372,7 +494,14 @@ private void UpdateHomeSlide()
         carouselDescription.Text = slide.description;
         if (carouselCounter != null) carouselCounter.Text = $"{homeSlideIndex + 1} / {homeSlides.Length}";
         var artwork = ArtworkBrush(homeSlideIndex == 1 ? "home-winter" : homeSlideIndex == 2 ? "home-laboratory" : "arena");
-        if (carouselContent != null)
+        if (carouselArtworkImage != null)
+            carouselArtworkImage.Source = (artwork as ImageBrush)?.ImageSource;
+        else if (carouselContent != null)
             carouselContent.Background = artwork;
+#if DEVELOPER_BUILD
+        ApplySavedCarouselSlideSettings();
+#else
+        PanelLayoutRuntime.ApplyCarouselSlide(homeHeroPanel, homeSlideIndex);
+#endif
     }
 }

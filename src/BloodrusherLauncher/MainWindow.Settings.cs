@@ -20,9 +20,11 @@ private void Settings()
         grid.Tag = "FillRemainingSpace";
         var left = S();
         var theme = S(T("✎  Тема оформления", 13, true), T("Выберите внешний вид лаунчера", 9, false, "#FFB8ADB5"));
-        var themeButtons = ResponsiveGrid(3, 3, 2); themeButtons.Margin = new Thickness(0, 7, 0, 0);
-        foreach (var t in new[] { "Тёмная", "Кровавая", "Мифическая" })
-            themeButtons.Children.Add(B((selectedTheme == t ? "✓  " : "") + t, (s,e) => ApplyTheme(t)));
+        var themeButtons = CreateStandardTabGrid(
+            new[] { "Тёмная", "Кровавая", "Мифическая" },
+            ApplyTheme,
+            theme => (selectedTheme == theme ? "✓  " : "") + theme);
+        themeButtons.Margin = new Thickness(0, 7, 0, 0);
         theme.Children.Add(themeButtons);
         left.Children.Add(C(theme));
         var lang = S(T("Язык интерфейса", 13, true), T("Выберите язык лаунчера", 9, false, "#FFB8ADB5"));

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -24,6 +25,12 @@ public partial class MainWindow : Window
     private bool detailsOpen;
     private bool detailsClosing;
     private int detailsTransitionVersion;
+    private double detailsColumnExpandedWidth = 312;
+    private string detailsItemKey = "";
+#if DEVELOPER_BUILD
+    private bool detailsOpening;
+#endif
+    private bool carouselEditingLocked;
     private int homeSlideIndex;
     private bool carouselTransitioning;
     private bool disableCardHover;
@@ -67,6 +74,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        carouselEditingLocked = false;
+#if DEVELOPER_BUILD
+        InitializeVisualEditor();
+#endif
         carouselTimer.Tick += (_, _) => ChangeHomeSlide(1, false);
         Loaded += (_, _) =>
         {
@@ -579,7 +590,7 @@ public partial class MainWindow : Window
     private StackPanel? shopContent;
 
     // NEWS — wide seasonal feature, category tabs and two-column article grid.
-    private UniformGrid? newsContent;
+    private Grid? newsContent;
 
     // SETTINGS — two-column card layout similar to the supplied screen.
 
@@ -614,17 +625,18 @@ private static ImageBrush PhotoBrush(string fileName)
         var resource = Application.GetResourceStream(resourceUri)
             ?? throw new InvalidOperationException($"Не найдено изображение: {fileName}");
 
-        using var image = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(resource.Stream);
-        var pixels = new byte[image.Width * image.Height * 4];
-        image.CopyPixelDataTo(pixels);
-
-        // ImageSharp returns RGBA; WPF's Bgra32 expects blue in the first byte.
-        for (var i = 0; i < pixels.Length; i += 4)
-            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
-
-        var bitmap = System.Windows.Media.Imaging.BitmapSource.Create(
-            image.Width, image.Height, 96, 96,
-            System.Windows.Media.PixelFormats.Bgra32, null, pixels, image.Width * 4);
+        using var resourceStream = resource.Stream;
+        using var image = SkiaSharp.SKBitmap.Decode(resourceStream)
+            ?? throw new InvalidDataException($"Не удалось декодировать изображение: {fileName}");
+        using var skImage = SkiaSharp.SKImage.FromBitmap(image);
+        using var encoded = skImage.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidDataException($"Не удалось преобразовать изображение: {fileName}");
+        using var pngStream = new MemoryStream(encoded.ToArray(), writable: false);
+        var bitmap = new System.Windows.Media.Imaging.BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = pngStream;
+        bitmap.EndInit();
         bitmap.Freeze();
 
         var brush = new ImageBrush(bitmap)
@@ -712,10 +724,16 @@ private static ImageBrush PhotoBrush(string fileName)
         const double radius = 12;
 
         var copy = S();
+        TextBlock? categoryText = null;
         if (!string.IsNullOrWhiteSpace(category))
-            copy.Children.Add(T(category, 9, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.15));
-        copy.Children.Add(T(title, 15, true, shadow: true, lineHeightMultiplier: 1.18));
-        copy.Children.Add(T(description, 10, false, "#FFF1E9ED", shadow: true, lineHeightMultiplier: 1.2));
+        {
+            categoryText = T(category, 9, true, "#FFE32636", shadow: true, lineHeightMultiplier: 1.15);
+            copy.Children.Add(categoryText);
+        }
+        var titleText = T(title, 15, true, shadow: true, lineHeightMultiplier: 1.18);
+        var descriptionText = T(description, 10, false, "#FFF1E9ED", shadow: true, lineHeightMultiplier: 1.2);
+        copy.Children.Add(titleText);
+        copy.Children.Add(descriptionText);
         copy.Children.Add(B("Подробнее  →", (s,e) => action(), compact: true));
         copy.Margin = new Thickness(20, 16, 16, 14);
         copy.VerticalAlignment = VerticalAlignment.Top;
@@ -803,6 +821,14 @@ private void Navigate_Click(object s, RoutedEventArgs e)
 
 private void Navigate(string page)
     {
+#if DEVELOPER_BUILD
+        CloseEditor(false);
+        if (detailsEditablePanel?.EditButton?.Parent is Panel detailsEditHost)
+            detailsEditHost.Children.Remove(detailsEditablePanel.EditButton);
+        detailsEditablePanel = null;
+        editablePanels.Clear();
+        nextPanelIndex = 0;
+#endif
         var profileNavigationTimer = page == "Профиль"
             ? System.Diagnostics.Stopwatch.StartNew()
             : null;
@@ -850,6 +876,11 @@ private void Navigate(string page)
             case "Настройки": disableCardHover = true; try { Settings(); } finally { disableCardHover = false; } break;
             case "О проекте": About(); break;
         }
+#if DEVELOPER_BUILD
+        RegisterPagePanels();
+#else
+        PanelLayoutRuntime.ApplyPage(PageContent, activePage, homeSlideIndex);
+#endif
         ApplyPageTheme();
         ScheduleResponsiveRefresh();
         if (profileNavigationTimer is not null)
@@ -893,6 +924,7 @@ private StackPanel S(params UIElement[] children)
 
 private Border C(UIElement content, Thickness? padding = null, bool hover = true, Brush? idleBorder = null, Brush? hoverBorder = null, bool scaleOnHover = true)
     {
+        PanelLayoutRuntime.MaterializeBackgroundImages(content);
         var hoverEnabled = hover && !disableCardHover;
         var border = new Border
         {
@@ -900,6 +932,7 @@ private Border C(UIElement content, Thickness? padding = null, bool hover = true
             BorderBrush = idleBorder ?? line,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8),
+            Tag = "EditablePanel",
             Padding = padding ?? new Thickness(12),
             Margin = new Thickness(0, 0, 10, 10),
             Child = content,
@@ -1176,18 +1209,34 @@ private void ToastMsg(string message)
 
 private void ComingSoon_Click(object s, RoutedEventArgs e) => ToastMsg("Функция будет подключена на следующем этапе");
 
-private const double DetailsColumnExpandedWidth = 312;
+private const double DefaultDetailsColumnExpandedWidth = 312;
 
-private void OpenDetails(string title, string body)
+private void OpenDetails(string title, string body, string? itemKey = null)
     {
-        // Selecting another item while Details is open replaces the text only.
+#if DEVELOPER_BUILD
+        if (editing?.IsDetails == true)
+            CloseEditor(false);
+#endif
+        detailsItemKey = string.IsNullOrWhiteSpace(itemKey) ? title : itemKey;
         DetailTitle.Text = title;
         DetailBody.Text = body;
-        if (detailsOpen && !detailsClosing && DetailsPane.Visibility == Visibility.Visible)
+
+        var wasVisible = DetailsPane.Visibility == Visibility.Visible;
+        if (detailsOpen && !detailsClosing && wasVisible)
+        {
+#if DEVELOPER_BUILD
+            RegisterDetailsPanel();
+#else
+            PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
+            detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
+                ? DefaultDetailsColumnExpandedWidth
+                : DetailsPane.Width + DetailsPane.Margin.Left;
+            DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
+#endif
             return;
+        }
 
         var transition = ++detailsTransitionVersion;
-        var wasVisible = DetailsPane.Visibility == Visibility.Visible;
         var paneTransform = DetailsPane.RenderTransform as TranslateTransform;
         if (paneTransform == null)
         {
@@ -1195,7 +1244,6 @@ private void OpenDetails(string title, string body)
             DetailsPane.RenderTransform = paneTransform;
         }
 
-        // Capture live values when reversing a close transition.
         var startX = wasVisible ? paneTransform.X : 28;
         var startOpacity = wasVisible ? DetailsPane.Opacity : 0;
         var startWidth = wasVisible ? DetailsColumn.ActualWidth : 0;
@@ -1211,12 +1259,24 @@ private void OpenDetails(string title, string body)
         DetailsPane.IsHitTestVisible = true;
         detailsOpen = true;
         detailsClosing = false;
+#if DEVELOPER_BUILD
+        detailsOpening = true;
+        RegisterDetailsPanel();
+#else
+        PanelLayoutRuntime.ApplyDetails(DetailsPane, activePage, detailsItemKey);
+        detailsColumnExpandedWidth = double.IsNaN(DetailsPane.Width)
+            ? DefaultDetailsColumnExpandedWidth
+            : DetailsPane.Width + DetailsPane.Margin.Left;
+#endif
+#if DEVELOPER_BUILD
+        detailsOpening = false;
+#endif
 
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
         var expandColumn = new GridLengthAnimation
         {
             From = new GridLength(startWidth, GridUnitType.Pixel),
-            To = new GridLength(DetailsColumnExpandedWidth, GridUnitType.Pixel),
+            To = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel),
             Duration = TimeSpan.FromMilliseconds(270),
             EasingFunction = easing
         };
@@ -1226,11 +1286,9 @@ private void OpenDetails(string title, string body)
                 return;
 
             DetailsColumn.BeginAnimation(ColumnDefinition.WidthProperty, null);
-            DetailsColumn.Width = new GridLength(DetailsColumnExpandedWidth, GridUnitType.Pixel);
+            DetailsColumn.Width = new GridLength(detailsColumnExpandedWidth, GridUnitType.Pixel);
         };
 
-        // The viewport narrows with the Details column, so the existing cards
-        // and controls reflow instead of remaining underneath a floating overlay.
         DetailsColumn.BeginAnimation(ColumnDefinition.WidthProperty, expandColumn);
         paneTransform.BeginAnimation(TranslateTransform.XProperty,
             new DoubleAnimation(startX, 0, TimeSpan.FromMilliseconds(250)) { EasingFunction = easing });
@@ -1242,6 +1300,10 @@ private void CloseDetails_Click(object s, RoutedEventArgs e) => CloseDetails();
 
 private void CloseDetails()
     {
+#if DEVELOPER_BUILD
+        if (editing?.IsDetails == true)
+            CloseEditor(false);
+#endif
         if (DetailsPane.Visibility != Visibility.Visible || detailsClosing)
             return;
 

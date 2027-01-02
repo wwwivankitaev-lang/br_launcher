@@ -8,11 +8,23 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>BloodrusherLauncher</RootNamespace>
     <AssemblyName>BloodrusherLauncher</AssemblyName>
+    <LauncherEdition Condition="'$(LauncherEdition)' == ''">Developer</LauncherEdition>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(LauncherEdition)' == 'Developer'">
+    <DefineConstants>$(DefineConstants);DEVELOPER_BUILD</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(LauncherEdition)' == 'Player'">
+    <DefineConstants>$(DefineConstants);PLAYER_BUILD</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(LauncherEdition)' == 'Player'">
+    <Compile Remove="MainWindow.Editor.cs" />
+  </ItemGroup>
   <ItemGroup>
+    <Resource Include="Assets\EditorLayout\**\*" />
     <Resource Include="Assets\References\*.webp" />
     <Resource Include="Assets\Photos\*.webp" />
     <Resource Include="Assets\Leaves\*.webp" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.12" />
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Win32" Version="4.159.0" />
   </ItemGroup>
 </Project>
