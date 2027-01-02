@@ -44,9 +44,46 @@ internal static class Program
         return bitmap;
     }
 
+    private sealed class BridgeResponseHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> respond;
+        public BridgeResponseHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) => this.respond = respond;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(respond(request));
+    }
+
+    private static async Task CheckBridgeFlashCallCompatibilityAsync()
+    {
+        using var api = new BloodrusherApiClient(new BridgeResponseHandler(request =>
+        {
+            if (request.RequestUri?.AbsolutePath.EndsWith("/phone-verification/request", StringComparison.Ordinal) == true)
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.Created)
+                {
+                    Content = new System.Net.Http.StringContent(
+                        "{\"verification_id\":\"verification-id-12345678901234567890123456789012\",\"call_phone\":\"+74950000000\",\"expires_in\":90,\"status\":\"PENDING\",\"resumed\":true}")
+                };
+            if (request.RequestUri?.AbsolutePath.EndsWith("/phone-verification/status", StringComparison.Ordinal) == true)
+                return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new System.Net.Http.StringContent(
+                        "{\"status\":\"CONFIRMED\",\"call_phone\":\"+74950000000\",\"call_number\":\"+74950000000\",\"expires_in\":0,\"expires_at\":\"2027-01-02T00:00:00+00:00\"}")
+                };
+            return new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        }));
+
+        var requested = await api.RequestPhoneVerificationAsync("+79161234567");
+        Equal(true, requested.Request is not null, "legacy call_phone accepted");
+        Equal("+74950000000", requested.Request!.CallNumber, "legacy call_phone value");
+        Equal(90, requested.Request.ExpiresIn, "FlashCall expires_in");
+
+        var status = await api.CheckPhoneVerificationAsync(requested.Request.VerificationId);
+        Equal(true, status.Verified, "status response without echoed verification_id");
+    }
+
     [STAThread]
     private static void Main()
     {
+        CheckBridgeFlashCallCompatibilityAsync().GetAwaiter().GetResult();
         Equal(0.98, ResponsiveMetrics.GetCardScale(false), "idle card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true), "hover card scale");
         Equal(1.0, ResponsiveMetrics.GetCardScale(true, false), "disabled card scale");
