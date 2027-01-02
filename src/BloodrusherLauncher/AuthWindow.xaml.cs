@@ -11,6 +11,10 @@ public partial class AuthWindow : Window
     private string? verificationId;
     private RegistrationStage registrationStage = RegistrationStage.Editing;
     private bool isBusy;
+    private bool syncingPassword;
+    private bool loginPasswordVisible;
+    private bool registerPasswordVisible;
+    private bool confirmPasswordVisible;
 
     internal event Action<AuthTokens>? Authenticated;
 
@@ -30,7 +34,7 @@ public partial class AuthWindow : Window
     private async void Login_Click(object sender, RoutedEventArgs e)
     {
         var login = LoginBox.Text.Trim();
-        var password = LoginPasswordBox.Password;
+        var password = loginPasswordVisible ? LoginPasswordVisibleBox.Text : LoginPasswordBox.Password;
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrEmpty(password))
         { SetStatus("Введите логин или телефон и пароль.", false); return; }
 
@@ -52,8 +56,8 @@ public partial class AuthWindow : Window
         if (isBusy) return;
 
         var username = UsernameBox.Text.Trim();
-        var password = RegisterPasswordBox.Password;
-        var confirmation = ConfirmPasswordBox.Password;
+        var password = registerPasswordVisible ? RegisterPasswordVisibleBox.Text : RegisterPasswordBox.Password;
+        var confirmation = confirmPasswordVisible ? ConfirmPasswordVisibleBox.Text : ConfirmPasswordBox.Password;
         var phone = PhoneBox.Text.Trim();
 
         if (username.Length is < 3 or > 32)
@@ -150,8 +154,81 @@ public partial class AuthWindow : Window
         }
     }
 
+
+    private void LoginTab_Click(object sender, RoutedEventArgs e) => ShowTab(false);
+    private void RegisterTab_Click(object sender, RoutedEventArgs e) => ShowTab(true);
+
+    private void ShowTab(bool register)
+    {
+        LoginPanel.Visibility = register ? Visibility.Collapsed : Visibility.Visible;
+        RegisterPanel.Visibility = register ? Visibility.Visible : Visibility.Collapsed;
+        LoginTabButton.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FF211820" : "#FF8D1D31"));
+        LoginTabButton.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FFB9AAB1" : "#FFFFFFFF"));
+        RegisterTabButton.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FF8D1D31" : "#FF211820"));
+        RegisterTabButton.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(register ? "#FFFFFFFF" : "#FFB9AAB1"));
+        SetStatus(register ? "Заполни данные — проверка телефона начнётся после нажатия «Создать аккаунт»." : "Войди с логином или основным номером и паролем.", true);
+    }
+
+    private void TogglePassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.Tag is not string field) return;
+        syncingPassword = true;
+        try
+        {
+            if (field == "Login")
+            {
+                loginPasswordVisible = !loginPasswordVisible;
+                if (loginPasswordVisible) LoginPasswordVisibleBox.Text = LoginPasswordBox.Password;
+                else LoginPasswordBox.Password = LoginPasswordVisibleBox.Text;
+                LoginPasswordBox.Visibility = loginPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
+                LoginPasswordVisibleBox.Visibility = loginPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else if (field == "Register")
+            {
+                registerPasswordVisible = !registerPasswordVisible;
+                if (registerPasswordVisible) RegisterPasswordVisibleBox.Text = RegisterPasswordBox.Password;
+                else RegisterPasswordBox.Password = RegisterPasswordVisibleBox.Text;
+                RegisterPasswordBox.Visibility = registerPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
+                RegisterPasswordVisibleBox.Visibility = registerPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            else
+            {
+                confirmPasswordVisible = !confirmPasswordVisible;
+                if (confirmPasswordVisible) ConfirmPasswordVisibleBox.Text = ConfirmPasswordBox.Password;
+                else ConfirmPasswordBox.Password = ConfirmPasswordVisibleBox.Text;
+                ConfirmPasswordBox.Visibility = confirmPasswordVisible ? Visibility.Collapsed : Visibility.Visible;
+                ConfirmPasswordVisibleBox.Visibility = confirmPasswordVisible ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (element is Button button) button.Content = (field == "Login" ? loginPasswordVisible : field == "Register" ? registerPasswordVisible : confirmPasswordVisible) ? "◉" : "◎";
+        }
+        finally { syncingPassword = false; }
+    }
+
+    private void LoginPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!syncingPassword && !loginPasswordVisible) return;
+    }
+    private void LoginPasswordVisible_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncingPassword || !loginPasswordVisible) return;
+        syncingPassword = true; LoginPasswordBox.Password = LoginPasswordVisibleBox.Text; syncingPassword = false;
+    }
+    private void RegistrationVisiblePassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncingPassword || !registerPasswordVisible) return;
+        syncingPassword = true; RegisterPasswordBox.Password = RegisterPasswordVisibleBox.Text; syncingPassword = false;
+        RegistrationField_Changed(sender, e);
+    }
+    private void ConfirmVisiblePassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (syncingPassword || !confirmPasswordVisible) return;
+        syncingPassword = true; ConfirmPasswordBox.Password = ConfirmPasswordVisibleBox.Text; syncingPassword = false;
+        RegistrationField_Changed(sender, e);
+    }
+
     private void RegistrationField_Changed(object sender, RoutedEventArgs e)
     {
+        if (syncingPassword) return;
         if (registrationStage == RegistrationStage.Editing) return;
         ResetRegistrationStage();
         SetStatus("Данные регистрации изменились. При нажатии «Создать аккаунт» проверка начнётся заново.", true);
