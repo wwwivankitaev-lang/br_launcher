@@ -20,6 +20,13 @@ internal sealed record CharacterData(
     DateTime CreatedUtc);
 internal sealed record CharacterListData(IReadOnlyList<CharacterData> Characters, string? ActiveCharacterId);
 
+internal sealed record SecurityProfileData(
+    int Id, string? Phone, string Username, bool IsActive, bool PhoneVerified,
+    string? RecoveryPhone, bool RecoveryPhoneVerified, bool RecoveryKeyConfigured, bool RecoveryKeyAcknowledged);
+internal sealed record RecoveryKeyStatusData(bool Configured, bool Acknowledged, int? Version, string? IssuedAt);
+internal sealed record SecuritySessionData(int Id, string CreatedAt, string ExpiresAt, string? IpAddress, string? UserAgent);
+internal sealed record RecoveryKeyIssueData(string RecoveryKey, bool AcknowledgementRequired, int MinimumDisplaySeconds);
+
 internal sealed class BloodrusherApiClient : IDisposable
 {
     public const string BaseUrl = "https://api.bloodrusher.ru/";
@@ -258,6 +265,172 @@ internal sealed class BloodrusherApiClient : IDisposable
             FindBool(json, "has_skin", "hasSkin") == true || skin is not null,
             skin,
             createdUtc);
+    }
+
+
+    public async Task<SecurityProfileData?> GetSecurityProfileAsync(string accessToken, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/users/me");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var json = Parse(body);
+        if (json is null) return null;
+        return new SecurityProfileData(
+            FindInt(json, "id") ?? 0,
+            FindString(json, "phone"),
+            FindString(json, "username") ?? "Игрок",
+            FindBool(json, "is_active") == true,
+            FindBool(json, "phone_verified") == true,
+            FindString(json, "recovery_phone"),
+            FindBool(json, "recovery_phone_verified") == true,
+            FindBool(json, "recovery_key_configured") == true,
+            FindBool(json, "recovery_key_acknowledged") == true);
+    }
+
+    public async Task<RecoveryKeyStatusData?> GetRecoveryKeyStatusAsync(string accessToken, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/users/me/recovery-key/status");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return null;
+        var json = Parse(body);
+        if (json is null) return null;
+        return new RecoveryKeyStatusData(
+            FindBool(json, "configured") == true,
+            FindBool(json, "acknowledged") == true,
+            FindInt(json, "version"),
+            FindString(json, "issued_at"));
+    }
+
+    public async Task<IReadOnlyList<SecuritySessionData>?> GetSecuritySessionsAsync(string accessToken, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "api/v1/users/me/sessions");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode || Parse(body) is not JsonArray items) return null;
+        var sessions = new List<SecuritySessionData>();
+        foreach (var item in items)
+        {
+            if (item is null) continue;
+            sessions.Add(new SecuritySessionData(
+                FindInt(item, "id") ?? 0,
+                FindString(item, "created_at") ?? "",
+                FindString(item, "expires_at") ?? "",
+                FindString(item, "ip_address"),
+                FindString(item, "user_agent")));
+        }
+        return sessions;
+    }
+
+    public async Task<(AuthTokens? Tokens, string Message)> ChangePasswordAsync(
+        string accessToken, string currentPassword, string newPassword, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/password",
+            new { current_password = currentPassword, new_password = newPassword }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var tokens = ReadTokens(Parse(body));
+        return tokens is null
+            ? (null, "Пароль изменён, но сервер не вернул новую сессию.")
+            : (tokens, "Пароль изменён. Текущая сессия обновлена.");
+    }
+
+    public async Task<(FlashCallRequest? Request, string Message)> RequestPrimaryPhoneChangeAsync(
+        string accessToken, string phone, string password, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/phone-change/request",
+            new { phone, password }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var call = ReadFlashCallRequest(Parse(body));
+        return call is null ? (null, "Сервер не вернул данные FlashCall.")
+            : (call, "Позвоните на показанный номер с нового основного телефона.");
+    }
+
+    public async Task<(bool Success, string Message)> ConfirmPrimaryPhoneChangeAsync(
+        string accessToken, string verificationId, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/phone-change/confirm",
+            new { verification_id = verificationId }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return (response.IsSuccessStatusCode,
+            response.IsSuccessStatusCode ? (FindString(Parse(body), "message") ?? "Основной телефон изменён.")
+                : ReadError(body, response.StatusCode));
+    }
+
+    public async Task<(FlashCallRequest? Request, string Message)> RequestRecoveryPhoneChangeAsync(
+        string accessToken, string phone, string password, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/recovery-phone/request",
+            new { phone, password }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var call = ReadFlashCallRequest(Parse(body));
+        return call is null ? (null, "Сервер не вернул данные FlashCall.")
+            : (call, "Позвоните на показанный номер с резервного телефона.");
+    }
+
+    public async Task<(bool Success, string Message)> ConfirmRecoveryPhoneChangeAsync(
+        string accessToken, string verificationId, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/recovery-phone/confirm",
+            new { verification_id = verificationId }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return (response.IsSuccessStatusCode,
+            response.IsSuccessStatusCode ? "Резервный телефон подтверждён."
+                : ReadError(body, response.StatusCode));
+    }
+
+    public async Task<(bool Success, string Message)> RemoveRecoveryPhoneAsync(
+        string accessToken, string password, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/recovery-phone/remove",
+            new { password }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        return (response.IsSuccessStatusCode,
+            response.IsSuccessStatusCode ? "Резервный телефон удалён."
+                : ReadError(body, response.StatusCode));
+    }
+
+    public async Task<(FlashCallRequest? Request, string Message)> RequestRecoveryKeyRotationAsync(
+        string accessToken, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/recovery-key/rotate/phone/request",
+            new { }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var call = ReadFlashCallRequest(Parse(body));
+        return call is null ? (null, "Сервер не вернул данные FlashCall.")
+            : (call, "Подтвердите получение нового Recovery Key звонком на основной телефон.");
+    }
+
+    public async Task<(RecoveryKeyIssueData? Key, string Message)> RotateRecoveryKeyAsync(
+        string accessToken, string verificationId, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/recovery-key/rotate",
+            new { verification_id = verificationId }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var json = Parse(body);
+        var key = FindString(json, "recovery_key");
+        if (string.IsNullOrWhiteSpace(key)) return (null, "Сервер не вернул новый Recovery Key.");
+        return (new RecoveryKeyIssueData(key,
+            FindBool(json, "recovery_key_ack_required") == true,
+            FindInt(json, "recovery_key_min_display_seconds") ?? 15), "Новый Recovery Key создан.");
+    }
+
+    public async Task<(bool Success, int Revoked, string Message)> RevokeAllSecuritySessionsAsync(
+        string accessToken, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/users/me/sessions/revoke-all",
+            new { }, accessToken, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (false, 0, ReadError(body, response.StatusCode));
+        return (true, FindInt(Parse(body), "revoked_sessions") ?? 0, "Все сеансы завершены.");
     }
 
     public async Task LogoutAsync(string refreshToken, string accessToken, CancellationToken ct = default)
