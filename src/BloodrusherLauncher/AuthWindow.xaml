@@ -12,7 +12,7 @@
  <Grid Margin="34">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <StackPanel Margin="0,10,0,24">
-   <TextBlock Text="◢ BLOODRUSHER" Foreground="#FFE34A59" FontSize="13" FontWeight="Bold" CharacterSpacing="180"/>
+   <TextBlock Text="◢ BLOODRUSHER" Foreground="#FFE34A59" FontSize="13" FontWeight="Bold"/>
    <TextBlock Text="Твой аккаунт. Твой мир." Foreground="White" FontSize="27" FontWeight="Bold" Margin="0,12,0,4"/>
    <TextBlock Text="Войди или создай аккаунт Bloodrusher" Foreground="#FF9D9299" FontSize="12"/>
   </StackPanel>
