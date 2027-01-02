@@ -36,8 +36,15 @@ public sealed record TokenResponse(
     [property: JsonPropertyName("recovery_key_ack_required")] bool RecoveryKeyAckRequired = false,
     [property: JsonPropertyName("recovery_key_min_display_seconds")] int? RecoveryKeyMinDisplaySeconds = null);
 
-public sealed record RegistrationResponse : TokenResponse
+public sealed record RegistrationResponse
 {
+    [JsonPropertyName("access_token")] public string AccessToken { get; init; } = "";
+    [JsonPropertyName("refresh_token")] public string RefreshToken { get; init; } = "";
+    [JsonPropertyName("token_type")] public string TokenType { get; init; } = "bearer";
+    [JsonPropertyName("expires_in")] public int ExpiresIn { get; init; }
+    [JsonPropertyName("recovery_key")] public string? RecoveryKey { get; init; }
+    [JsonPropertyName("recovery_key_ack_required")] public bool RecoveryKeyAckRequired { get; init; }
+    [JsonPropertyName("recovery_key_min_display_seconds")] public int? RecoveryKeyMinDisplaySeconds { get; init; }
     [JsonPropertyName("id")] public int Id { get; init; }
     [JsonPropertyName("phone")] public string? Phone { get; init; }
     [JsonPropertyName("username")] public string Username { get; init; } = "";
