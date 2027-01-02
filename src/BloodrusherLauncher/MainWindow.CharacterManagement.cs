@@ -1182,8 +1182,9 @@ public partial class MainWindow
         {
             // The chosen file is read directly and sent to Bridge. It is never copied
             // into the launcher's LocalAppData or written to a character folder.
-            var bitmap = LoadLocalSkin(dialog.FileName);
+            var bitmap = LoadSkinPng(File.ReadAllBytes(dialog.FileName));
             var png = EncodeSkinPng(bitmap);
+            var modelType = await Task.Run(() => PreparedMinecraftSkin.Prepare(bitmap).ModelType);
             var accessToken = await GetCharacterAccessTokenAsync();
             if (string.IsNullOrWhiteSpace(accessToken))
             {
@@ -1195,7 +1196,7 @@ public partial class MainWindow
                 accessToken,
                 character.Id,
                 png,
-                profileSkinViewer.ModelType);
+                modelType);
 
             if (result.Character is null)
             {
