@@ -202,7 +202,15 @@ internal sealed class BloodrusherApiClient : IDisposable
         return null;
     }
 
-    private static int? FindInt(JsonNode? node, params string[] names)\n    {\n        if (node is not JsonObject obj) return null;\n        foreach (var name in names)\n            if (obj[name] is JsonValue value && value.TryGetValue<int>(out var number)) return number;\n        return null;\n    }\n\n    private static bool? FindBool(JsonNode? node, params string[] names)
+    private static int? FindInt(JsonNode? node, params string[] names)
+    {
+        if (node is not JsonObject obj) return null;
+        foreach (var name in names)
+            if (obj[name] is JsonValue value && value.TryGetValue<int>(out var number)) return number;
+        return null;
+    }
+
+    private static bool? FindBool(JsonNode? node, params string[] names)
     {
         if (node is not JsonObject obj) return null;
         foreach (var name in names)
