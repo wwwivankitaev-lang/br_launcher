@@ -171,7 +171,7 @@
          <Button Tag="Register" Content="◉" Width="42" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="#FFD9AAB5" FontSize="17" ToolTip="Показать или скрыть пароль" Click="TogglePassword_Click"/>
         </Grid>
         <TextBlock Text="Основной номер телефона" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,6"/>
-        <TextBox x:Name="PhoneBox" Style="{StaticResource FieldBox}" MaxLength="20" Text="+7" TextChanged="RegistrationField_Changed" Margin="0,0,0,10"/>
+        <TextBox x:Name="PhoneBox" Style="{StaticResource FieldBox}" MaxLength="24" Text="" ToolTip="Например, +79991234567" TextChanged="RegistrationField_Changed" Margin="0,0,0,10"/>
         <TextBlock Text="После проверки полей мы отправим запрос FlashCall для подтверждения номера." Foreground="#FF8F858D" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"/>
         <Button x:Name="RegisterButton" Style="{StaticResource PrimaryButton}" Content="Создать аккаунт" Click="Register_Click"/>
        </StackPanel>
