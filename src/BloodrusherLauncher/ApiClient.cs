@@ -108,6 +108,25 @@ internal sealed class BloodrusherApiClient : IDisposable
         return (true, "Пароль изменён. Теперь войдите с новым паролем.");
     }
 
+    public async Task<(bool Ok, string Message, string? VerificationId)> RequestTrustedPhoneRecoveryAsync(string username, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/recovery/phone/request", new { username }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (false, ReadError(body, response.StatusCode), null);
+        var id = FindString(Parse(body), "verification_id", "verificationId", "id");
+        return id is null ? (false, "Сервер принял запрос, но не вернул идентификатор подтверждения.", null)
+            : (true, "Запрос подтверждения доверенного резервного номера отправлен.", id);
+    }
+
+    public async Task<(string? RecoveryToken, string Message)> ConfirmTrustedPhoneRecoveryAsync(string verificationId, CancellationToken ct = default)
+    {
+        using var response = await PostAsync("api/v1/auth/recovery/phone/confirm", new { verification_id = verificationId }, null, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) return (null, ReadError(body, response.StatusCode));
+        var token = FindString(Parse(body), "recovery_token");
+        return token is null ? (null, "Сервер не вернул токен восстановления.") : (token, "Доверенный номер подтверждён.");
+    }
+
     public async Task<(string? RecoveryToken, string Message)> StartRecoveryWithKeyAsync(string username, string recoveryKey, CancellationToken ct = default)
     {
         using var response = await PostAsync("api/v1/auth/recovery/key/start", new { username, recovery_key = recoveryKey }, null, ct);
