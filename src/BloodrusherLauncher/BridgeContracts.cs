@@ -10,7 +10,6 @@ public sealed record FlashCallChallenge(
     [property: JsonPropertyName("resumed")] bool Resumed = false);
 
 public sealed record FlashCallStatus(
-    [property: JsonPropertyName("verification_id")] string VerificationId,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("expires_in")] int? ExpiresIn = null,
     [property: JsonPropertyName("call_number")] string? CallNumber = null);
