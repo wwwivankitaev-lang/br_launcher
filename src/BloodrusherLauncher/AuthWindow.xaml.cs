@@ -614,7 +614,6 @@ public partial class AuthWindow : Window
         }
         catch (Exception ex)
         {
-            SetStatus("Не удалось завершить следующий шаг: " + ex.Message, false);
             switch (flow)
             {
                 case VerificationFlow.Registration:
@@ -631,6 +630,8 @@ public partial class AuthWindow : Window
                     ShowRecoveryPrimaryPhone();
                     break;
             }
+
+            SetStatus("Не удалось завершить следующий шаг: " + ex.Message, false);
         }
         finally
         {
