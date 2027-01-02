@@ -114,6 +114,12 @@ public partial class MainWindow
             if (isClosing)
                 return false;
 
+            foreach (var previousCharacter in accountCharacters)
+            {
+                if (previousCharacter.SkinPng is { Length: > 0 } previousSkin)
+                    CryptographicOperations.ZeroMemory(previousSkin);
+                previousCharacter.SkinPng = null;
+            }
             accountCharacters.Clear();
             foreach (var character in response.Data.Characters.Take(MaxAccountCharacters))
             {
@@ -147,6 +153,8 @@ public partial class MainWindow
         finally
         {
             charactersLoading = false;
+            if (!isClosing)
+                RefreshCharacterControls();
         }
     }
 
@@ -1244,6 +1252,7 @@ public partial class MainWindow
 
         accountCharacters.Clear();
         characterHeadBitmapCache.Clear();
+        profileSkinBitmap = null;
         characterApi.Dispose();
     }
 }
