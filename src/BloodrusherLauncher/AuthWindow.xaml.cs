@@ -90,9 +90,12 @@ public partial class AuthWindow : Window
             if (!string.IsNullOrWhiteSpace(result.Tokens.RecoveryKey))
             {
                 var keyDialog = new RecoveryKeyDialog(result.Tokens.RecoveryKey) { Owner = this };
-                keyDialog.ShowDialog();
-                var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
-                if (!acknowledged) SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+                var saved = keyDialog.ShowDialog() == true;
+                if (saved)
+                {
+                    var acknowledged = await api.AcknowledgeRecoveryKeyAsync(result.Tokens.AccessToken);
+                    if (!acknowledged) SetStatus("Аккаунт создан. Сервер пока не подтвердил сохранение Recovery Key; повторим это в настройках безопасности.", false);
+                }
             }
             CompleteAuthentication(result.Tokens, result.Message);
         }
