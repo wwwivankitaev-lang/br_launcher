@@ -7,7 +7,7 @@
  BorderBrush="#FF4A2731" BorderThickness="1" Foreground="#FFF7F1F2">
  <Grid ClipToBounds="True">
   <Grid.RowDefinitions><RowDefinition Height="42"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <Border Background="#F00B0B10" BorderBrush="#FF30232A" BorderThickness="0,0,0,1">
+  <Border Background="#F00B0B10" BorderBrush="#FF30232A" BorderThickness="0,0,0,1" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
    <Grid Margin="16,0"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <TextBlock Text="◢" Foreground="#FFE33D48" FontSize="19" FontWeight="Bold" Margin="0,0,8,0"/>
     <TextBlock Text="BLOODRUSHER" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
