@@ -53,37 +53,7 @@ public partial class MainWindow : Window
             statGrid.Children.Add(C(S(T(st.Item1, 9, false, "#FFB8ADB5"), T(st.Item2, 15, true)), new Thickness(9)));
         right.Children.Add(statGrid);
 
-        var security = S(T("Аккаунт и безопасность", 15, true),
-            T("Управление доступом и защитой учётной записи", 9, false, "#FFB8ADB5"));
-        foreach (var item in new[] { ("Пароль", "Изменение пароля аккаунта", "Настроено"),
-            ("Электронная почта", "Привязка и подтверждение почты", "Не привязана"),
-            ("Телефон", "Привязка номера для защиты", "Не привязан"),
-            ("Двухфакторная аутентификация", "Дополнительная защита аккаунта", "Не настроена") })
-        {
-            var rowContent = new Grid { Margin = new Thickness(2, 5, 2, 5) };
-            rowContent.ColumnDefinitions.Add(new ColumnDefinition());
-            rowContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var labels = S(T(item.Item1, 11, true), T(item.Item2, 9, false, "#FFB8ADB5"));
-            Grid.SetColumn(labels, 0);
-            rowContent.Children.Add(labels);
-            var state = T(item.Item3, 9, true,
-                item.Item3 == "Настроено" ? "#FF69D889" : "#FFB8ADB5");
-            state.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(state, 1);
-            rowContent.Children.Add(state);
-
-            var rowButton = B("", (_, _) =>
-                ShowModal(item.Item1, item.Item2 + ". Настройка будет подключена на следующем этапе."), true);
-            rowButton.Content = rowContent;
-            rowButton.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            rowButton.Padding = new Thickness(10, 5, 10, 5);
-            rowButton.Margin = new Thickness(0, 3, 0, 0);
-            rowButton.MinHeight = 48;
-            rowButton.BorderBrush = line;
-            rowButton.BorderThickness = new Thickness(1);
-            security.Children.Add(rowButton);
-        }
-        right.Children.Add(C(security, new Thickness(10)));
+        right.Children.Add(BuildSecurityCenter());
         Grid.SetColumn(right, 1);
         columns.Children.Add(right);
         PageContent.Children.Add(columns);
