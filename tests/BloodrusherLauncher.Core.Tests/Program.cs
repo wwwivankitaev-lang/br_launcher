@@ -122,7 +122,7 @@ internal static class Program
         Equal(true, primary.Request is not null, "new primary phone returns FlashCall request");
         Equal("+74953334455", primary.Request!.CallNumber, "new primary phone call number");
 
-        var confirmed = await api.ConfirmPasswordResetAsync(reset.Request.VerificationId, "correct horse battery staple");
+        var confirmed = await api.ConfirmPasswordResetAsync(reset.Request!.VerificationId, "correct horse battery staple");
         Equal(true, confirmed.Tokens is not null, "password reset returns session tokens");
         Equal("access-token", confirmed.Tokens!.AccessToken, "password reset access token");
     }
