@@ -170,12 +170,6 @@
          <TextBox x:Name="RegisterPasswordVisibleBox" Style="{StaticResource FieldBox}" Padding="14,11,48,11" Visibility="Collapsed" TextChanged="RegistrationVisiblePassword_Changed"/>
          <Button Tag="Register" Content="◉" Width="42" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="#FFD9AAB5" FontSize="17" ToolTip="Показать или скрыть пароль" Click="TogglePassword_Click"/>
         </Grid>
-        <TextBlock Text="Повторите пароль" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,6"/>
-        <Grid Height="44" Margin="0,0,0,11">
-         <PasswordBox x:Name="ConfirmPasswordBox" Style="{StaticResource PasswordField}" Padding="14,11,48,11" PasswordChanged="RegistrationField_Changed"/>
-         <TextBox x:Name="ConfirmPasswordVisibleBox" Style="{StaticResource FieldBox}" Padding="14,11,48,11" Visibility="Collapsed" TextChanged="ConfirmVisiblePassword_Changed"/>
-         <Button Tag="Confirm" Content="◉" Width="42" Height="40" HorizontalAlignment="Right" VerticalAlignment="Center" Background="Transparent" BorderThickness="0" Foreground="#FFD9AAB5" FontSize="17" ToolTip="Показать или скрыть пароль" Click="TogglePassword_Click"/>
-        </Grid>
         <TextBlock Text="Основной номер телефона" Foreground="#FFB8ADB5" FontSize="11" Margin="0,0,0,6"/>
         <TextBox x:Name="PhoneBox" Style="{StaticResource FieldBox}" MaxLength="20" Text="+7" TextChanged="RegistrationField_Changed" Margin="0,0,0,10"/>
         <TextBlock Text="После проверки полей мы отправим запрос FlashCall для подтверждения номера." Foreground="#FF8F858D" FontSize="10" TextWrapping="Wrap" Margin="0,0,0,10"/>
