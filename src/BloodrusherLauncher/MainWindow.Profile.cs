@@ -223,7 +223,7 @@ public partial class MainWindow : Window
 
     private string GetPreparedProfileSkinKey(BitmapSource source)
     {
-        var characterId = ActiveLocalCharacter?.Id ?? "empty-profile";
+        var characterId = ActiveAccountCharacter?.Id ?? "empty-profile";
         return characterId + "|" + GetSkinContentKey(source);
     }
 
